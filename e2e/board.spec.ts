@@ -286,6 +286,112 @@ test.describe('saving: speed, failure and conflict', () => {
   });
 });
 
+test.describe('the card drawer', () => {
+  test('sets a workstream, a decision kind and a checklist, and the card face shows them', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Book fictional vendor call', exact: true }).click();
+    await page.getByLabel('Workstream').selectOption({ label: 'Regulatory' });
+    await page.getByLabel('Kind').selectOption('Decision');
+    await page.getByLabel('New checklist item').fill('Ask for a quote');
+    await page.keyboard.press('Enter'); // adds the item; does not save the card
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByLabel('New checklist item').fill('Compare two options');
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByLabel('Done: Ask for a quote').check();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const card = cards(page, 'Backlog').getByRole('article', { name: 'Book fictional vendor call' });
+    await expect(card).toContainText('Regulatory');
+    await expect(card).toContainText('Decision');
+    await expect(card).toContainText('1/2');
+    await expect.poll(() => item(b, b.ids.vendor).fields.Kind).toBe('Decision');
+    expect(item(b, b.ids.vendor).fields.WorkstreamId).toBeTruthy();
+    expect(JSON.parse(String(item(b, b.ids.vendor).fields.Checklist))).toEqual([{ text: 'Ask for a quote', done: true }, { text: 'Compare two options', done: false }]);
+    expect(item(b, b.ids.vendor).fields.LastTouched).toBeTruthy(); // stamped on every write
+  });
+
+  test('changing the status in the drawer lands the card at the end of its new column', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Book fictional vendor call', exact: true }).click();
+    await page.getByLabel('Status').selectOption('In progress');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(cards(page, 'In progress').getByRole('article').nth(1)).toContainText('Book fictional vendor call');
+    await expect.poll(() => item(b, b.ids.vendor).fields.Status).toBe('In progress');
+    expect(item(b, b.ids.vendor).fields.SortKey).toBe(2048);
+  });
+
+  test('the Status list offers the new statuses', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Book fictional vendor call', exact: true }).click();
+    const options = await page.getByLabel('Status').locator('option').allInnerTexts();
+    expect(options).toEqual(expect.arrayContaining(['Backlog', 'This week', 'In progress', 'Waiting']));
+    expect(options).not.toContain('Inbox');
+    expect(options).not.toContain('Done');
+  });
+
+  test('closing the drawer with Escape returns focus to the card that opened it', async ({ page }) => {
+    await open(page);
+    const opener = page.getByRole('button', { name: 'Book fictional vendor call', exact: true });
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+});
+
+test.describe('workstreams in Admin', () => {
+  test('a founder adds a workstream, it is usable in quick add at once, and can be retired', async ({ page }) => {
+    const b = await open(page);
+    await page.goto('./#/admin');
+    const panel = page.getByLabel('Workstreams', { exact: true });
+    await expect(panel.getByRole('list', { name: 'Current workstreams' })).toContainText('Fundraising');
+    await panel.getByLabel('New workstream').fill('Reimbursement');
+    await panel.getByRole('button', { name: 'Add workstream' }).click();
+    await expect(panel.getByRole('list', { name: 'Current workstreams' })).toContainText('Reimbursement');
+    const labels = b.env.fake.state.lists.find((l) => l.displayName === 'Labels')!.items;
+    expect(labels.find((i) => i.fields.Value === 'Reimbursement')!.fields).toMatchObject({ Facet: 'Workstream', Active: true });
+    await page.goto('./#/tasks/board');
+    await column(page, 'Backlog').getByRole('button', { name: /Add a card/ }).click();
+    await page.getByLabel('Add a card to Backlog').fill('File claim #reimb');
+    await expect(page.getByRole('list', { name: 'Understood from the line' })).toContainText('Workstream: Reimbursement');
+    await page.goto('./#/admin');
+    await panel.getByRole('button', { name: 'Retire Reimbursement' }).click();
+    await expect(panel.getByRole('list', { name: 'Current workstreams' })).not.toContainText('Reimbursement');
+  });
+});
+
+test.describe('browser cache', () => {
+  const snapshot = (page: Page) => page.evaluate(() => new Promise<string>((resolve) => {
+    const req = indexedDB.open('ops-cache-v1');
+    req.onerror = () => resolve('');
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('snapshots')) { db.close(); return resolve(''); }
+      const get = db.transaction('snapshots').objectStore('snapshots').get('current');
+      get.onsuccess = () => { db.close(); resolve(JSON.stringify(get.result ?? null)); };
+      get.onerror = () => { db.close(); resolve(''); };
+    };
+  }));
+
+  test('a visit saves the board, never a restricted card, and the next visit paints from it before Graph answers', async ({ page }) => {
+    await open(page);
+    await expect.poll(async () => (await snapshot(page)).length, { timeout: 5000 }).toBeGreaterThan(100);
+    const saved = await snapshot(page);
+    expect(saved).toContain('Send fictional follow-up');
+    expect(saved).not.toContain('Restricted fictional item'); // restricted records never reach the cache
+    expect(saved).not.toContain('"Sensitivity":"restricted"');
+    // Slow every list read down to four seconds: the board must still appear from the cache.
+    await page.route('**/items?*', async (route) => { await new Promise((r) => setTimeout(r, 4000)); await route.fallback(); });
+    await page.route('**/columns?*', async (route) => { await new Promise((r) => setTimeout(r, 4000)); await route.fallback(); });
+    await page.reload();
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Send fictional follow-up' })).toBeVisible({ timeout: 2500 });
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Restricted fictional item' })).toHaveCount(0); // not cached, so not shown until Graph answers
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Restricted fictional item' })).toBeVisible({ timeout: 9000 }); // and then it is
+  });
+});
+
 test.describe('quality', () => {
   test('no serious axe findings on the board, including while a card is picked up', async ({ page }) => {
     await open(page);

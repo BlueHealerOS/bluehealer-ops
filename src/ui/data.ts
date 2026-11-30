@@ -7,11 +7,37 @@ import { addDays, etToday, mondayOf } from '../domain/time';
 import { DONE_WINDOW_DAYS } from '../domain/board';
 import { READY_COLUMNS, v2State, type V2State } from '../domain/v2';
 import { useBoardOptional } from './board/context';
+import { indexedDbCacheStore, loadCache, saveCache, type CachedRecord } from '../data/cache';
+import { APP_VERSION } from '../appVersion';
 import { validateTransition } from '../domain/tasks';
 import { closeTask } from '../domain/closeTask';
 import type { LogEntry } from '../reminders/rules';
 
 export type TaskItem = Decoded<Task>;
+
+// ---- Browser cache for first paint (docs/PLAN-v2.md section 5.2). Restricted records never reach it; it is cleared on sign-out. ----
+const cacheStore = indexedDbCacheStore();
+const toSave: { account: string; collections: Record<string, CachedRecord[]>; timer?: ReturnType<typeof setTimeout> } = { account: '', collections: {} };
+
+/** Remember a list for the next visit. Saved together with the other lists after half a second. */
+function remember(account: string, name: string, rows: CachedRecord[]) {
+  if (toSave.account !== account) { toSave.account = account; toSave.collections = {}; }
+  toSave.collections[name] = rows;
+  clearTimeout(toSave.timer);
+  toSave.timer = setTimeout(() => { void saveCache(cacheStore, { account, version: APP_VERSION, now: new Date(), collections: { ...toSave.collections } }); }, 500);
+}
+
+/** What the last visit saved, to show at once while the real data loads. */
+function useSeed<T>(name: string): T | undefined {
+  const { account } = useOps();
+  const key = account.username.toLowerCase();
+  const q = useQuery({
+    queryKey: ['cache-seed', key], staleTime: Infinity, gcTime: Infinity,
+    queryFn: async () => (await loadCache(cacheStore, { account: key, version: APP_VERSION, now: new Date() }))?.collections ?? null,
+  });
+  return q.data?.[name] as T | undefined;
+}
+
 const FIVE_MIN = 5 * 60 * 1000;
 
 /** Re-render each minute so "today" and quiet hours stay current while the app is open. */
@@ -25,12 +51,14 @@ export function useNow(): Date {
 }
 
 export function useTasks() {
-  const { store } = useOps();
+  const { store, account } = useOps();
   const today = etToday(useNow());
+  const seed = useSeed<TaskItem[]>('tasks');
   return useQuery({
     queryKey: ['tasks', today],
     refetchInterval: FIVE_MIN,
     refetchIntervalInBackground: false,
+    placeholderData: seed,
     queryFn: async () => {
       const [open, done] = await Promise.all([
         store.items<Task>('Tasks', { filter: "fields/Status ne 'Done' and fields/Status ne 'Dropped'" }),
@@ -38,7 +66,9 @@ export function useTasks() {
       ]);
       const byId = new Map<number, TaskItem>();
       for (const t of [...open, ...done]) byId.set(t.id, t);
-      return [...byId.values()];
+      const all = [...byId.values()];
+      remember(account.username.toLowerCase(), 'tasks', all as unknown as CachedRecord[]);
+      return all;
     },
   });
 }
@@ -51,15 +81,17 @@ export function useLookup(list: 'Milestones' | 'KeyResults' | 'Applications' | '
 
 /** Whether the lists carry the v2 columns and the migration has been recorded. Until then the old board stays. */
 export function useV2Ready() {
-  const { store } = useOps();
+  const { store, account } = useOps();
+  const seed = useSeed<V2State[]>('v2ready');
   return useQuery<V2State>({
     queryKey: ['v2ready'],
     staleTime: 60_000,
+    placeholderData: seed?.[0],
     queryFn: async () => {
       const have = await Promise.all(READY_COLUMNS.map((c) => store.hasColumn('Tasks', c)));
-      if (have.includes(false)) return v2State(false, false);
-      const rows = await store.items<{ Key?: string }>('Settings', { filter: "fields/Key eq 'migrationV2'" });
-      return v2State(true, rows.length > 0);
+      const state = have.includes(false) ? v2State(false, false) : v2State(true, (await store.items<{ Key?: string }>('Settings', { filter: "fields/Key eq 'migrationV2'" })).length > 0);
+      remember(account.username.toLowerCase(), 'v2ready', [state as unknown as CachedRecord]);
+      return state;
     },
   });
 }
@@ -67,14 +99,19 @@ export function useV2Ready() {
 export interface Workstream { id: number; name: string; color?: string }
 /** Active workstreams: the Labels facet "Workstream", in the order the founders set. */
 export function useWorkstreams(enabled = true) {
-  const { store } = useOps();
+  const { store, account } = useOps();
+  const seed = useSeed<Workstream[]>('workstreams');
   return useQuery({
     queryKey: ['workstreams'],
     enabled,
     staleTime: 60_000,
+    placeholderData: seed,
     queryFn: async (): Promise<Workstream[]> => {
-      const rows = await store.items<{ Title: string; Value?: string; Color?: string; SortOrder?: number; Active?: boolean }>('Labels', { filter: "fields/Facet eq 'Workstream'" });
-      return rows.filter((r) => r.Active !== false).sort((a, b) => (a.SortOrder ?? 999) - (b.SortOrder ?? 999) || a.id - b.id).map((r) => ({ id: r.id, name: r.Value ?? r.Title, color: r.Color }));
+      const rows = await store.items<{ Title: string; Value?: string; Color?: string; SortOrder?: number; Active?: boolean; Sensitivity?: string }>('Labels', { filter: "fields/Facet eq 'Workstream'" });
+      const list = rows.filter((r) => r.Active !== false).sort((a, b) => (a.SortOrder ?? 999) - (b.SortOrder ?? 999) || a.id - b.id).map((r) => ({ id: r.id, name: r.Value ?? r.Title, color: r.Color }));
+      const restricted = new Set(rows.filter((r) => r.Sensitivity === 'restricted').map((r) => r.id));
+      remember(account.username.toLowerCase(), 'workstreams', list.filter((w) => !restricted.has(w.id)) as unknown as CachedRecord[]);
+      return list;
     },
   });
 }
@@ -175,7 +212,7 @@ export function useItems<T>(list: string, filter?: string, enabled = true) {
 export function useWrite() {
   const { store } = useOps();
   const qc = useQueryClient();
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['items'] }), qc.invalidateQueries({ queryKey: ['tasks'] }), qc.invalidateQueries({ queryKey: ['lookup'] }), qc.invalidateQueries({ queryKey: ['nav'] })]);
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['items'] }), qc.invalidateQueries({ queryKey: ['tasks'] }), qc.invalidateQueries({ queryKey: ['lookup'] }), qc.invalidateQueries({ queryKey: ['nav'] }), qc.invalidateQueries({ queryKey: ['workstreams'] })]);
   return {
     create: async <T,>(list: string, fields: Record<string, unknown>) => { const r = await store.create<T>(list, fields); await refresh(); return r; },
     update: async (list: string, id: number, fields: Record<string, unknown>) => { await store.update(list, id, fields); await refresh(); },

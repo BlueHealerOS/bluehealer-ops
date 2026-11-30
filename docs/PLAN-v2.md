@@ -117,7 +117,7 @@ Facts below come from the npm registry (queried 2026-11-26) and the vendors' own
 
 **Choice (recommended, provisional): `@dnd-kit/core` and `@dnd-kit/sortable`, pinned to exact versions, behind a single adapter `src/ui/board/useBoardDnd.ts`.** Reasons: the v2 plan asks for keyboard pick-up and drop with screen-reader announcements, which dnd-kit ships and Pragmatic leaves to us; touch matters because Today and the board must work on a phone. The adapter is the only file that imports the library, so moving to `@dnd-kit/dom` once it reaches 1.0, or to Pragmatic, is a one-file change. The "Move to" menu stays the primary accessible path, as WCAG 2.2 requires a single-pointer alternative to dragging (this guidance is cited in the v2 plan; I did not re-read it for this document, so it is **provisional**).
 
-**Phase A spike before committing (half a day):** a throwaway branch proves multi-container keyboard moves, an axe pass with zero serious findings on the board, and a touch drag on an iPhone in the installed PWA. If the spike fails, switch to Pragmatic with a hand-built keyboard path (about two extra days).
+**Spike result (2026-11-30, throwaway branch, run against the production build with its Content Security Policy): the choice stands.** Verified with Playwright: mouse and touch drags (a 200 ms hold) and keyboard moves between columns, including into an empty column and back; the announcements are read from the live region by card title and column; zero serious or critical axe findings, also while a card is picked up; no Content Security Policy violation; the bundle grows by about 17 kB gzip (190.4 kB against 173.1 kB for the main chunk). Four things the spike taught, now built into `src/ui/board/useBoardDnd.tsx`: (1) dnd-kit does not undo a cross-column move when a drag is cancelled, so the order at pick-up is kept and restored; (2) the element that carries `role="button"` must not contain other buttons or axe reports nested interactive controls, and putting it on a list item breaks list semantics, so a separate drag handle carries it; (3) the default announcements say "Picked up" and are replaced at once by "is over" for the card's own place, so that message is suppressed; (4) the keyboard sensor listens for arrow keys one tick after activation, so a key pressed within a few milliseconds is ignored, which a person never does. A touch drag on a real iPhone is still Santiago's check: the browser emulation proves the sensor, not Safari.
 
 ## 5. Cache and write queue
 
@@ -126,7 +126,7 @@ Goal: Linear-like speed without a sync engine, and no change is ever lost quietl
 ### 5.1 Layers
 
 1. **Server state** (`OpsStore`, existing). The item ETag is already kept as `_etag` by `src/graph/codec.ts`, which accepts either `eTag` or `@odata.etag` (smoke test 3 settles which name real Graph uses). `OpsStore.update` takes an `ifMatch` option and returns the new ETag when the response has one; `OpsStore.getItem` reads one item and its ETag; `OpsStore.hasColumn` tells code whether a v2 column exists yet, so code deployed before provisioning does not write a column that is not there.
-2. **Memory store** (new in phase A2, `src/data/memoryStore.ts`; not part of A1, which has no reader for it yet): normalised maps of open tasks, Done items from the last 14 days, workstreams, milestones. It replaces the per-view `useQuery` calls in `src/ui/data.ts`; react-query stays for the smaller lists.
+2. **Memory store**: the react-query cache is the in-memory store, so no separate store was built. `src/ui/board/BoardProvider.tsx` changes that cache at once (`setQueriesData` on the `tasks` queries) and hands the same patch to the write queue; `src/ui/data.ts` reads the lists and seeds them from the browser cache for first paint (tasks, workstreams and whether the board is ready).
 3. **IndexedDB cache** (new, `src/data/cache.ts`): a copy for fast first paint. Raw `indexedDB`, so no new dependency (`idb`, ISC licence, is an optional convenience).
 4. **Write queue** (new, `src/data/writeQueue.ts`): applies an edit to the memory store at once, then writes to Graph in the background.
 
@@ -266,7 +266,7 @@ Reference date for all expectations: Thursday 2026-11-26 (America/New_York); sig
 | 4 | `Review budget notes @both nov 30` | Review budget notes | Both | none | 2026-11-30 | |
 | 5 | `Send agenda @santiago #regulatory mon` | Send agenda | Santiago | Regulatory | 2026-11-30 | |
 | 6 | `Prepare slides !decision #fundraising` | Prepare slides | Santiago | Fundraising | none | Kind Decision |
-| 7 | `Chase quote wait:"Example Vendor" #hardware` | Chase quote | Santiago | Hardware | none | Waiting dialog: who Example Vendor, check again 2026-12-04 |
+| 7 | `Chase quote wait:"Example Vendor" #hardware` | Chase quote | Santiago | Hardware | none | Waiting dialog: who Example Vendor, check again 2026-12-03 (five working days from Thursday 2026-11-26) |
 | 8 | `Fix login typo #workspace` | Fix login typo | Santiago | Workspace and AI (unique prefix) | none | |
 | 9 | `Avery Placeholder in december` | Avery Placeholder | n/a | n/a | 2026-12-01 | Offer reminder on person; no card unless declined |
 | 10 | `Pay invoice #unknown` | Pay invoice #unknown | Santiago | none | none | warning chip; Needs attention |

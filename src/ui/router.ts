@@ -29,11 +29,16 @@ export function legacyRedirect(hash: string): string | null {
   return target === undefined ? null : '#' + target + (query ? `?${query}` : '');
 }
 
+/** Where Tasks opens when no view is named: the Board on a desktop, Today on a phone (docs/PLAN-v2.md R24). */
+const isDesktop = () => typeof matchMedia === 'function' && matchMedia('(min-width: 768px)').matches;
+const isTasksHome = (hash: string) => ['', '#', '#/', '#/tasks'].includes(hash);
+
 export function useHashRoute() {
   const [hash, setHash] = useState(() => location.hash);
   useEffect(() => {
     const on = () => {
-      const to = legacyRedirect(location.hash);
+      const redirect = legacyRedirect(location.hash);
+      const to = redirect === '#/tasks/today' && isTasksHome(location.hash) && isDesktop() ? '#/tasks/board' : redirect;
       if (to) { history.replaceState(null, '', to); setHash(to); return; }
       setHash(location.hash);
     };

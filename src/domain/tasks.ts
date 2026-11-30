@@ -101,7 +101,12 @@ export const inThisWeek = (t: Pick<Task, 'Status' | 'ThisWeek'>) => t.Status ===
  * The current value is always kept so that an existing card still shows its own status.
  */
 export const PICKABLE_STATUS: readonly Task['Status'][] = ['Proposed', 'Inbox', 'Next', 'In progress', 'Waiting', 'Dropped'];
-export const statusOptions = (current?: Task['Status']): readonly Task['Status'][] => (current && !PICKABLE_STATUS.includes(current) ? [...PICKABLE_STATUS, current] : PICKABLE_STATUS);
+/** Once the lists carry the v2 statuses (the new board is ready), these are offered instead. */
+export const BOARD_PICKABLE_STATUS: readonly Task['Status'][] = ['Proposed', 'Backlog', 'This week', 'In progress', 'Waiting', 'Dropped'];
+export const statusOptions = (current?: Task['Status'], boardReady = false): readonly Task['Status'][] => {
+  const base = boardReady ? BOARD_PICKABLE_STATUS : PICKABLE_STATUS;
+  return current && !base.includes(current) ? [...base, current] : base;
+};
 
 /** Today: pinned for today, plus This week or due items that are actionable, capped. */
 export function proposeToday(tasks: Task[], today: string, cap = 7): Task[] {

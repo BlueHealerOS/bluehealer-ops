@@ -4,6 +4,7 @@ import { LISTS, schemaHash, validateSchema } from '../schema/lists';
 import { applyProvision, planProvision, type ProvisionPlan } from '../provision/provision';
 import { applyMigrationV2, prepareMigrationV2, restoreMigrationV2, type PreparedMigration } from '../provision/migrateV2';
 import { parseRollbackReport } from '../domain/migrateV2';
+import { useWorkstreams, useWrite } from './data';
 import { parseHubExport, planHubImport, planCuratedImport, planTrelloImport, seedMilestones } from './importRunner';
 
 export function AdminPage() {
@@ -47,12 +48,52 @@ export function AdminPage() {
       )}
       {log.length > 0 && <pre className="card overflow-x-auto text-xs" aria-label="Provisioning log">{log.join('\n')}</pre>}
       <MigrationPanel />
+      <WorkstreamPanel />
       <ImportPanel />
       <div className="card space-y-2 text-sm">
         <h2 className="font-semibold">Version history checklist (manual)</h2>
         <p>Microsoft Graph cannot change versioning. After provisioning, open each list in Microsoft Lists, choose List settings, then Versioning settings, and confirm that item version history is on. The record history tab depends on it.</p>
       </div>
     </section>
+  );
+}
+
+/** The workstreams every card belongs to (Labels facet Workstream). The founders choose the names. */
+const PALETTE: readonly (readonly [string, string])[] = [['#2F80C9', 'Blue'], ['#B45309', 'Amber'], ['#0F766E', 'Teal'], ['#6D28D9', 'Violet'], ['#BE185D', 'Pink'], ['#4D7C0F', 'Green']];
+
+function WorkstreamPanel() {
+  const q = useWorkstreams();
+  const write = useWrite();
+  const [name, setName] = useState('');
+  const [colour, setColour] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const list = q.data ?? [];
+  async function guarded(fn: () => Promise<void>) { setBusy(true); setError(undefined); try { await fn(); } catch (e) { setError(`${(e as Error).message} If the Workstream choice is missing, please apply the lists above first.`); } finally { setBusy(false); } }
+  const chosen = colour || PALETTE[list.length % PALETTE.length]![0];
+  return (
+    <div className="card space-y-3 text-sm" aria-label="Workstreams">
+      <h2 className="font-semibold">Workstreams</h2>
+      <p>Every card belongs to a workstream, for example fundraising or regulatory. You and Jay choose the names; they appear on cards and as rows in the timeline. A card without one is still saved and is listed under Needs attention.</p>
+      {list.length > 0 && (
+        <ul className="space-y-1" aria-label="Current workstreams">
+          {list.map((w) => (
+            <li key={w.id} className="flex items-center gap-2">
+              <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full" style={{ backgroundColor: w.color }} />
+              <span className="flex-1">{w.name}</span>
+              <button type="button" className="btn !min-h-8 !px-2 !py-1 text-xs" disabled={busy} aria-label={`Retire ${w.name}`} onClick={() => guarded(() => write.update('Labels', w.id, { Active: false }))}>Retire</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (!name.trim()) return; void guarded(async () => { await write.create('Labels', { Title: name.trim(), Facet: 'Workstream', Value: name.trim(), Color: chosen, SortOrder: list.length + 1, Active: true, Sensitivity: 'normal' }); setName(''); setColour(''); }); }}>
+        <div><label htmlFor="ws-name" className="mb-1 block font-medium">New workstream</label><input id="ws-name" className="input w-56" value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div><label htmlFor="ws-colour" className="mb-1 block font-medium">Colour</label>
+          <select id="ws-colour" className="input w-32" value={chosen} onChange={(e) => setColour(e.target.value)}>{PALETTE.map(([hex, label]) => <option key={hex} value={hex}>{label}</option>)}</select></div>
+        <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>Add workstream</button>
+      </form>
+      {error && <p role="alert" className="rounded-md bg-danger-soft p-2 text-danger">{error}</p>}
+    </div>
   );
 }
 

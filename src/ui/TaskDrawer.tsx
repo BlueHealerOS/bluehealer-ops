@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useOps } from './ctx';
-import { useLookup, useTaskActions, useTasks, type TaskItem } from './data';
+import { useLookup, useTaskActions, useTasks, useWorkstreams, type TaskItem } from './data';
 import type { Task } from '../domain/types';
 import { statusOptions } from '../domain/tasks';
+import { columnOf, parseChecklist, type ChecklistItem } from '../domain/board';
+import { SORT_STEP } from '../domain/sortKey';
+import { etToday } from '../domain/time';
 import * as C from '../schema/choices';
 import { DealDataError } from '../graph/store';
 import { Select } from './parts';
@@ -22,12 +25,16 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
   const actions = useTaskActions();
   const board = useBoardOptional();
   const existing = id === 'new' ? undefined : tasks.data?.find((t) => t.id === id);
-  const [draft, setDraft] = useState<Partial<Task>>(() => (existing ? { ...existing } : { Title: '', Status: 'Inbox', Priority: 'P2' }));
+  const [draft, setDraft] = useState<Partial<Task>>(() => (existing ? { ...existing } : { Title: '', Status: board?.ready ? 'Backlog' : 'Inbox', Priority: 'P2' }));
   const [error, setError] = useState<string>();
   const [tab, setTab] = useState<'edit' | 'history'>('edit');
   const [outcome, setOutcome] = useState('');
 
   useEffect(() => { if (existing && !draft.id) setDraft({ ...existing }); }, [existing, draft.id]);
+  // Closing returns focus to whatever opened the drawer, so a keyboard user is not sent back to the top of the page.
+  const opener = useRef<Element | null>(document.activeElement);
+  useEffect(() => () => { (opener.current as HTMLElement | null)?.focus?.(); }, []);
+  const workstreams = useWorkstreams(board?.ready === true).data ?? [];
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
@@ -51,6 +58,13 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
         changed[k] = norm === undefined ? null : norm;
       }
       for (const k of Object.keys(existing ?? {})) if (!(k in draft) && !k.startsWith('_') && k !== 'id') changed[k] = null;
+      if (board?.ready && typeof changed.Status === 'string' && changed.Status !== 'Done' && existing) {
+        // Changing the status here lands the card at the end of its new column.
+        const today = etToday(new Date());
+        const there = (tasks.data ?? []).filter((t) => columnOf(t, today) === changed.Status && t.id !== existing.id);
+        changed.SortKey = there.reduce((m, c) => Math.max(m, c.SortKey ?? 0), 0) + SORT_STEP;
+        if (changed.Status !== 'This week' && existing.ThisWeek) changed.ThisWeek = false;
+      }
       const clean = changed;
       await actions.save.mutateAsync({ id: id === 'new' ? null : id, before: existing, fields: clean as Partial<Task> });
       onClose();
@@ -100,11 +114,24 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
             <div><label className={lab} htmlFor="t-title">Title</label><input id="t-title" className="input" value={draft.Title ?? ''} onChange={(e) => set('Title', e.target.value)} autoFocus /></div>
             <div><label className={lab} htmlFor="t-desc">Description</label><textarea id="t-desc" className="input" rows={3} value={draft.Description ?? ''} onChange={(e) => set('Description', e.target.value)} /></div>
             <div className="grid grid-cols-2 gap-3">
-              <Select label="Status" value={draft.Status} options={statusOptions(existing?.Status ?? draft.Status)} onChange={(v) => set('Status', v as Task['Status'])} />
+              <Select label="Status" value={draft.Status} options={statusOptions(existing?.Status ?? draft.Status, board?.ready === true)} onChange={(v) => set('Status', v as Task['Status'])} />
               <Select label="Priority" value={draft.Priority} options={C.PRIORITY} onChange={(v) => set('Priority', v as Task['Priority'])} />
               <Select label="Owner" value={draft.Owner} options={C.OWNERS} onChange={(v) => set('Owner', v as Task['Owner'])} blank />
               <Select label="Contribution type" value={draft.ContributionType} options={C.CONTRIBUTION} onChange={(v) => set('ContributionType', v as Task['ContributionType'])} blank />
             </div>
+            {board?.ready && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={lab} htmlFor="t-ws">Workstream</label>
+                  <select id="t-ws" className="input" value={draft.WorkstreamId ?? ''} onChange={(e) => set('WorkstreamId', e.target.value ? Number(e.target.value) : undefined)}>
+                    <option value="">None yet</option>
+                    {workstreams.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                </div>
+                <Select label="Kind" value={draft.Kind ?? 'Task'} options={C.TASK_KIND} onChange={(v) => set('Kind', v as Task['Kind'])} />
+              </div>
+            )}
+            <ChecklistEditor value={draft.Checklist} onChange={(v) => set('Checklist', v)} />
             {req && (
               <div>
                 <label className={lab} htmlFor="t-link">{req.label} link (recommended)</label>
@@ -163,6 +190,33 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
         <p className="mt-4 text-xs text-ink-muted">{existing?._modified ? `Last modified ${existing._modified.slice(0, 16).replace('T', ' ')} UTC` : ''}</p>
       </aside>
     </div>
+  );
+}
+
+/** Checklist stored as JSON text: [{"text": "...", "done": true}]. Enter adds an item without saving the card. */
+function ChecklistEditor({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+  const items = parseChecklist(value);
+  const [text, setText] = useState('');
+  const write = (next: ChecklistItem[]) => onChange(next.length ? JSON.stringify(next) : undefined);
+  const add = () => { if (text.trim()) { write([...items, { text: text.trim(), done: false }]); setText(''); } };
+  const done = items.filter((i) => i.done).length;
+  return (
+    <fieldset>
+      <legend className="mb-1 block text-sm font-medium text-ink">Checklist{items.length ? ` (${done} of ${items.length})` : ''}</legend>
+      <ul className="space-y-1">
+        {items.map((it, i) => (
+          <li key={i} className="flex items-center gap-2">
+            <input type="checkbox" aria-label={`Done: ${it.text}`} checked={it.done} onChange={(e) => write(items.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)))} />
+            <input className="input !min-h-8 flex-1" aria-label={`Checklist item ${i + 1}`} value={it.text} onChange={(e) => write(items.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+            <button type="button" className="btn btn-quiet !min-h-8 !px-2" aria-label={`Remove ${it.text}`} onClick={() => write(items.filter((_, j) => j !== i))}>×</button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex gap-2">
+        <input className="input" aria-label="New checklist item" placeholder="Add an item" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+        <button type="button" className="btn" onClick={add}>Add item</button>
+      </div>
+    </fieldset>
   );
 }
 

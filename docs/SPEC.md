@@ -11,6 +11,7 @@ Status: revision 3, 2026-11-22, approved by Santiago together with `docs/PLAN.md
 6. People gain IntroChannel and IntroDate columns. A ReminderLog list is added (17 lists in total).
 7. The branch named `plan/spec` is replaced by the session branch `claude/dazzling-carson-7wb70t` for this first commit.
 8. After Phase 1 ships, a hub pull request (Santiago approves) must amend SHARED-RULES, whose Tasks section names Trello. Not part of this work.
+9. **v2 task manager (2026-11-26, `docs/PLAN-v2.md`).** The Task Manager section below changes as follows. Statuses are Backlog, This week, In progress, Waiting and Done, plus Proposed and Dropped; Inbox and Next are read as Backlog and This week until the status migration has run. A contribution type is no longer required to leave Inbox: the column stays and is optional, and a strategic card without its link is listed under Needs attention. Only a founder closes a card, and the card records who (`ClosedBy`). Every card carries a workstream; a card without one is still saved and is listed under Needs attention. Views are layouts (Board, Today, List, Calendar) with filter chips on the Board instead of separate queue tabs. The earlier text below describes the Phase 1 build.
 
 ---
 

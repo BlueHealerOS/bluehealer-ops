@@ -57,13 +57,22 @@ test.describe('desktop shell', () => {
   test('every earlier route redirects to its place in the workspaces', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await setup(page);
-    for (const [from, to] of [['#/triage', '#/tasks/triage'], ['#/milestones', '#/tasks/milestones'], ['#/meetings', '#/tasks/meetings'], ['#/crm', '#/crm/today'], ['#/crm/investors', '#/crm/people?relationship=investor'], ['#/crm/overdue', '#/crm/today'], ['#/crm/due', '#/crm/today'], ['#/tasks', '#/tasks/today'], ['', '#/tasks/today'], ['#/triage?x=1', '#/tasks/triage?x=1']] as const) {
+    for (const [from, to] of [['#/triage', '#/tasks/triage'], ['#/milestones', '#/tasks/milestones'], ['#/meetings', '#/tasks/meetings'], ['#/crm', '#/crm/today'], ['#/crm/investors', '#/crm/people?relationship=investor'], ['#/crm/overdue', '#/crm/today'], ['#/crm/due', '#/crm/today'], ['#/tasks', '#/tasks/board'], ['', '#/tasks/board'], ['#/triage?x=1', '#/tasks/triage?x=1']] as const) {
       await page.goto(`./${from}`);
       await expect(page).toHaveURL(new RegExp(to.replace(/[?#/]/g, '\\$&') + '$'));
     }
     for (const same of ['#/tasks/proposed', '#/crm/organizations', '#/settings', '#/admin', '#/engineering/graph']) {
       await page.goto(`./${same}`);
       await expect(page).toHaveURL(new RegExp(same.replace(/[?#/]/g, '\\$&') + '$'));
+    }
+  });
+
+  test('Tasks opens on Today on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await setup(page);
+    for (const from of ['', '#/tasks']) {
+      await page.goto(`./${from}`);
+      await expect(page).toHaveURL(/#\/tasks\/today$/);
     }
   });
 
