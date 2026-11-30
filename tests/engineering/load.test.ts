@@ -10,7 +10,7 @@ describe('loadBundle with the dummy bracket fixture', () => {
     expect(b.problems).toEqual([]);
     expect(b.manifest.bundle_id).toBe('dummy-bracket');
     expect(b.manifest.classification).toBe('public-fixture');
-    expect(b.trace).toHaveLength(9);
+    expect(b.trace).toHaveLength(10);
     expect(b.reviews.map((r) => r.id)).toEqual(['R-0001', 'R-0002']);
     expect(b.graph?.gaps).toEqual([{ id: 'DEMO-DO-002', reason: 'no_verification' }]);
     expect(modelFiles(b)).toEqual(['models/bracket.glb']);
@@ -44,7 +44,7 @@ describe('versions and validation', () => {
   it('reports a trace file that breaks the schema', async () => {
     const files = { ...base.files, 'trace/demo-x.md': '---\nid: DEMO-X-1\ntype: nonsense\ntitle: x\nlinks: []\nstatus: draft\n---\n' };
     const b = await loadBundle(memoryFS(files));
-    expect(b.trace).toHaveLength(9);
+    expect(b.trace).toHaveLength(10);
     expect(b.problems.join(' ')).toContain('trace schema');
   });
 });

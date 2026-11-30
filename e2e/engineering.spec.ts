@@ -95,7 +95,7 @@ test.describe('engineering workspace', () => {
     await page.getByRole('button', { name: /DEMO-DI-001/ }).click();
     const chain = page.getByText(/^Chain:/);
     await expect(chain).toContainText('DEMO-UN-001');
-    for (const id of ['DEMO-DO-001', 'DEMO-DO-002', 'DEMO-VER-001']) await expect(chain).toContainText(id);
+    for (const id of ['DEMO-DO-001', 'DEMO-DO-002', 'DEMO-VER-001', 'DEMO-VER-003']) await expect(chain).toContainText(id);
     await expect(chain).not.toContainText('DEMO-UN-002');
     await expect(chain).not.toContainText('DEMO-VER-002');
 

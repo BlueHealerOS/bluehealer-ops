@@ -1,6 +1,6 @@
 {
   "schema": "graph/0.1",
-  "generated": "2026-11-26T02:49:51+00:00",
+  "generated": "2026-11-30T02:49:07+00:00",
   "nodes": [
     {
       "id": "DEMO-DI-001",
@@ -55,6 +55,12 @@
       "type": "verification",
       "title": "Envelope check",
       "file": "trace/demo-ver-002.md"
+    },
+    {
+      "id": "DEMO-VER-003",
+      "type": "verification",
+      "title": "Fillet stress concentration screening C-002",
+      "file": "trace/demo-ver-003.md"
     }
   ],
   "edges": [
@@ -91,6 +97,11 @@
     {
       "from": "DEMO-VER-002",
       "to": "DEMO-DO-003",
+      "type": "traces_to"
+    },
+    {
+      "from": "DEMO-VER-003",
+      "to": "DEMO-DO-001",
       "type": "traces_to"
     }
   ],

@@ -5,4 +5,4 @@ title: Hand calculation C-001
 links: [DEMO-DO-001]
 status: draft
 ---
-Bending stress 100 MPa, safety factor 2.76. See calcs/c-001.json.
+Nominal bending stress and safety factor on yield. Results are in calcs/c-001.json.
