@@ -71,6 +71,16 @@ describe('write queue: coalescing and ETag', () => {
     expect(server.writes[0]?.patch).toEqual({ Priority: 'P1', LastTouched: '2026-12-01T10:00:00Z' });
   });
 
+  it('reports each saved card with its new ETag and fields', async () => {
+    const server = fakeServer({ Title: 'Reply', Priority: 'P2' });
+    const clock = manualClock();
+    const saved: { id: number; etag?: string; fields: Record<string, unknown> }[] = [];
+    const q = new WriteQueue({ ...server.deps(), schedule: clock.schedule, onSaved: (id, k) => saved.push({ id, etag: k.etag, fields: k.fields }) });
+    q.enqueue(1, { Priority: 'P1' }, { known: known(server) });
+    await clock.advance(400);
+    expect(saved).toEqual([{ id: 1, etag: '"2"', fields: { Title: 'Reply', Priority: 'P1' } }]);
+  });
+
   it('notifies subscribers and counts unsaved cards', async () => {
     const { server, clock, q } = make();
     const seen: number[] = [];
