@@ -133,11 +133,12 @@ Gap rules in v0.1: a design output with no verification; a design input with no 
 - Geometry (build123d): base 60 x 20 x 6 mm, upright arm 60 mm tall, 20 mm wide, 6 mm thick, inside fillet 2 mm, two 5 mm holes. Driven parameters: arm length, thickness, fillet radius.
 - Material: aluminium 6061-T6, yield 276 MPa (public handbook value).
 - Load case C-001: 200 N at the arm tip, cantilever. Hand calculation: bending stress = 6FL / (b t^2) = 6 x 200 x 60 / (20 x 36) = 100 MPa; safety factor = 2.76.
+- Added after the MVP: calculation C-002, a hand screening value for the root fillet from a published stress concentration chart for a stepped flat bar in bending (Peterson's Stress Concentration Factors, Chart 3.7). It credits a fillet only up to r/d = 0.30, the limit of the chart, and lists its assumptions in `calcs/c-002.json`. For the default bracket the peak-stress safety factor is below 2 while the nominal one (C-001) is 2.76; the file states this and leaves the decision to the owner.
 - Trace items (prefix DEMO, never real DHF prefixes):
   - DEMO-UN-001 Carries the service load; DEMO-UN-002 Fits the mounting envelope.
   - DEMO-DI-001 Safety factor of 2 or more on yield (links UN-001); DEMO-DI-002 Fits a 70 mm envelope (links UN-002).
   - DEMO-DO-001 Thickness 6 mm (links DI-001); DEMO-DO-002 Aluminium 6061-T6 (links DI-001); DEMO-DO-003 Overall height 66 mm (links DI-002).
-  - DEMO-VER-001 Hand calculation C-001 (links DO-001); DEMO-VER-002 Envelope check (links DO-003).
+  - DEMO-VER-001 Hand calculation C-001 (links DO-001); DEMO-VER-002 Envelope check (links DO-003); DEMO-VER-003 Fillet stress concentration screening C-002 (links DO-001; added after the MVP, see below).
   - Deliberate gap: DEMO-DO-002 has no verification.
 - Review items: R-0001 on the inside fillet (open), R-0002 on the material choice (open).
 

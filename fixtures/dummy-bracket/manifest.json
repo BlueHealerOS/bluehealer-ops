@@ -3,7 +3,7 @@
   "bundle_id": "dummy-bracket",
   "title": "Dummy L-bracket (invented data)",
   "classification": "public-fixture",
-  "created": "2026-11-26T02:49:51+00:00",
+  "created": "2026-11-30T02:49:07+00:00",
   "files": [
     {
       "path": "models/bracket.glb",
@@ -13,7 +13,7 @@
       "source": [
         "src/params.json"
       ],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "calcs/c-001.json",
@@ -23,7 +23,18 @@
       "source": [
         "src/params.json"
       ],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
+    },
+    {
+      "path": "calcs/c-002.json",
+      "kind": "calc",
+      "tool": "pint",
+      "sha256": "68d37026eb320e30b402a25d4aca392bc4302fb1ee30fd772eab0d7046b9095a",
+      "source": [
+        "src/params.json",
+        "calcs/c-001.json"
+      ],
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "src/params.json",
@@ -31,13 +42,13 @@
       "tool": "eng-bundle",
       "sha256": "3a20ce1e0b9f53b8c0e7b66c986253e187fdcb62a3b78e4725f1eb30466bca33",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "graph.json",
       "kind": "graph",
       "tool": "eng-bundle",
-      "sha256": "546526dcf2f7c66845972c31e9d102f96eb73d1749adb741c34c1f757cae977c",
+      "sha256": "fe99a39c7733b0f76a6421ee6033ad4a5794b6a215b783c1ff365791424c8fff",
       "source": [
         "trace/demo-di-001.md",
         "trace/demo-di-002.md",
@@ -47,9 +58,10 @@
         "trace/demo-un-001.md",
         "trace/demo-un-002.md",
         "trace/demo-ver-001.md",
-        "trace/demo-ver-002.md"
+        "trace/demo-ver-002.md",
+        "trace/demo-ver-003.md"
       ],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-di-001.md",
@@ -57,7 +69,7 @@
       "tool": "eng-bundle",
       "sha256": "2a1476d349002a561c1a66d17eee848763890bad9c5453641b13eaf0aa3c8eee",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-di-002.md",
@@ -65,7 +77,7 @@
       "tool": "eng-bundle",
       "sha256": "be75f19bda9f5d0cb6a16b61c3d4d4a3bc3089bff26056c7c372dc5c1459e9f1",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-do-001.md",
@@ -73,7 +85,7 @@
       "tool": "eng-bundle",
       "sha256": "4e5829129bc906c3b56b8c2b094f1f1649dac532606cae52fe543f64655bbe23",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-do-002.md",
@@ -81,7 +93,7 @@
       "tool": "eng-bundle",
       "sha256": "af815388527baa0f39e931063f1f6ecff326418c53b9d86ffd8ea2bb9ddcbaca",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-do-003.md",
@@ -89,7 +101,7 @@
       "tool": "eng-bundle",
       "sha256": "a5d7a30e0f7694c4191b98450a552c911f3b52333448bca0d709617ed5127833",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-un-001.md",
@@ -97,7 +109,7 @@
       "tool": "eng-bundle",
       "sha256": "3a6a5296dce9121fa0573a2931872591caa8c880635293ed85811c1a8fd9f219",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-un-002.md",
@@ -105,15 +117,15 @@
       "tool": "eng-bundle",
       "sha256": "0b76a3718695eb1566fee7e7167d1debd4b3db21ef94cf671e86d1070fc80edd",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-ver-001.md",
       "kind": "trace",
       "tool": "eng-bundle",
-      "sha256": "58423e38822f52f398fae3462aa5915e6c2e3ee913b7124d5c8c54cb27589cb2",
+      "sha256": "7582b99ffb6a579750e17a85785170a1f0960f487228d908bf81a0cf76d1a357",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
     },
     {
       "path": "trace/demo-ver-002.md",
@@ -121,7 +133,15 @@
       "tool": "eng-bundle",
       "sha256": "d2b81b1405df7653005c816ba531946f3244b2abca89008f97a2521debe85933",
       "source": [],
-      "created": "2026-11-26T02:49:51+00:00"
+      "created": "2026-11-30T02:49:07+00:00"
+    },
+    {
+      "path": "trace/demo-ver-003.md",
+      "kind": "trace",
+      "tool": "eng-bundle",
+      "sha256": "5f7523d20f33db458600c6f9e8aadd904bbb17e1071d51571552a55e7b244104",
+      "source": [],
+      "created": "2026-11-30T02:49:07+00:00"
     }
   ]
 }

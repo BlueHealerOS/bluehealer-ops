@@ -1,0 +1,61 @@
+{
+  "schema": "calc/0.1",
+  "id": "C-002",
+  "title": "Root fillet stress concentration (hand screening value)",
+  "method": "peak = Kt * sigma_nom; sigma_nom as C-001; Kt from the stepped flat bar in bending fit; safety factor = yield / peak",
+  "source": "Pilkey (1997), Peterson's Stress Concentration Factors, 2nd ed., Chart 3.7 (p. 159) and fit on p. 160",
+  "inputs": {
+    "fillet_radius": {
+      "value": 2.0,
+      "unit": "mm"
+    },
+    "d_smaller_width": {
+      "value": 6.0,
+      "unit": "mm"
+    },
+    "H_larger_width_assumed": {
+      "value": 18.0,
+      "unit": "mm"
+    },
+    "yield_strength": {
+      "value": 276.0,
+      "unit": "MPa"
+    },
+    "sigma_nominal_from": "calcs/c-001.json"
+  },
+  "results": {
+    "radius_credited": {
+      "value": 1.8,
+      "unit": "mm"
+    },
+    "r_over_d_credited": {
+      "value": 0.3,
+      "unit": "1"
+    },
+    "kt": {
+      "value": 1.418,
+      "unit": "1"
+    },
+    "nominal_stress": {
+      "value": 100.0,
+      "unit": "MPa"
+    },
+    "peak_stress": {
+      "value": 141.79,
+      "unit": "MPa"
+    },
+    "safety_factor_on_peak": {
+      "value": 1.95,
+      "unit": "1"
+    }
+  },
+  "radius_capped_at_chart_limit": true,
+  "assumptions": [
+    "Screening value from published chart data; not an FEA result and not a fatigue assessment.",
+    "The L-bracket root is treated as a stepped flat bar in bending; the chart is for two-sided shoulders and the bracket has one.",
+    "H/d is taken as 3, the largest curve of the chart; a larger real H/d changes Kt little.",
+    "The chart ends at r/d = 0.3. A larger fillet is not credited beyond that limit, which is conservative.",
+    "The bracket shoulder is narrower than the chart's shoulder-width condition; narrower shoulders give lower Kt, so the value is conservative.",
+    "Safety factor on the local peak is stricter than a static ductile check; compare with C-001 and decide with the owner."
+  ]
+}
