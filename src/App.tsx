@@ -16,6 +16,8 @@ import { CrmWorkspace } from './crm/ui/CrmWorkspace';
 import { TriagePage } from './ui/TriagePage';
 import { MeetingsPage } from './ui/MeetingsPage';
 import { TaskDrawer } from './ui/TaskDrawer';
+import { ToastProvider } from './ui/toast';
+import { BoardRoot } from './ui/board/BoardProvider';
 import { EngineeringProvider } from './engineering/session';
 import { EngineeringPage } from './engineering/EngineeringPage';
 import { QuickAdd } from './ui/QuickAdd';
@@ -92,6 +94,8 @@ function Authed({ store, account, signOut }: { store: OpsStore; account: Account
   const view = segments[1];
   return (
     <OpsContext.Provider value={{ store, account, founder, setFounder, signOut: () => void signOut(), search, setSearch, quickAdd: () => setAdding(true), openTask: setOpen }}>
+      <ToastProvider>
+      <BoardRoot>
       <EngineeringProvider active={page === 'engineering'}>
         <Shell>
           {page === 'settings' ? <SettingsPage /> : page === 'admin' ? <AdminPage /> : page === 'engineering' ? <EngineeringPage /> : page === 'crm' ? <CrmWorkspace />
@@ -100,6 +104,8 @@ function Authed({ store, account, signOut }: { store: OpsStore; account: Account
       </EngineeringProvider>
       {adding && <QuickAdd onClose={() => setAdding(false)} />}
       {open !== null && <TaskDrawer id={open} onClose={() => setOpen(null)} />}
+      </BoardRoot>
+      </ToastProvider>
     </OpsContext.Provider>
   );
 }

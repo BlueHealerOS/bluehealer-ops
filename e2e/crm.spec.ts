@@ -169,11 +169,24 @@ test.describe('CRM in fixture mode (invented data, fixed date)', () => {
     const store = await page.evaluate(async () => ({
       local: Object.keys(localStorage), session: Object.keys(sessionStorage), idb: (await indexedDB.databases()).map((d) => d.name),
       blob: JSON.stringify({ ...localStorage, ...sessionStorage }),
+      // The app's own task cache may exist (docs/PLAN-v2.md section 5.2); what matters is that no CRM record is in it.
+      cache: await new Promise<string>((resolve) => {
+        const req = indexedDB.open('ops-cache-v1');
+        req.onerror = () => resolve('');
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('snapshots')) { db.close(); return resolve(''); }
+          const get = db.transaction('snapshots').objectStore('snapshots').get('current');
+          get.onsuccess = () => { db.close(); resolve(JSON.stringify(get.result ?? '')); };
+          get.onerror = () => { db.close(); resolve(''); };
+        };
+      }),
     }));
     expect(store.local).toEqual(['ops-founder']);
     expect(store.session).toEqual(['e2e-account']);
-    expect(store.idb).toEqual([]);
+    expect(store.idb.filter((n) => n !== 'ops-cache-v1')).toEqual([]);
     expect(store.blob).not.toMatch(/Gray Sample|Intro call|Fixture/);
+    expect(store.cache).not.toMatch(/Gray Sample|Intro call|Fixture/);
   });
 
   test('keyboard: every row action is reachable, the focus ring shows, Escape closes a sheet and returns focus', async ({ page }) => {

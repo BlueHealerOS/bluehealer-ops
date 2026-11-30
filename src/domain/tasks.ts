@@ -23,7 +23,7 @@ export function canLeaveInbox(t: Task): { ok: true } | { ok: false; reason: stri
 }
 
 export function validateTransition(t: Task, to: Task['Status']): { ok: true } | { ok: false; reason: string } {
-  if (t.Status === 'Inbox' && !['Inbox', 'Dropped', 'Proposed'].includes(to)) return canLeaveInbox(t);
+  // Decision 6 of the v2 plan: a contribution type is no longer required to leave Inbox. The column stays, optional.
   if (to === 'Waiting' && !t.WaitingOn) return { ok: false, reason: 'Please say who or what this task is waiting on.' };
   if (to === 'Dropped' && !t.DropReason) return { ok: false, reason: 'Please give a short reason for dropping this task.' };
   return { ok: true };
@@ -52,7 +52,7 @@ export interface Completion {
 }
 
 /** Complete a task. A recurring task yields the next instance in the same call. */
-export function completeTask(t: Task, today: string, nowIso: string, outcome?: string): Completion {
+export function completeTask(t: Task, today: string, nowIso: string, outcome?: string, nextStatus: Task['Status'] = 'Next'): Completion {
   const update: Partial<Task> = { Status: 'Done', CompletedAt: nowIso, ...(outcome ? { OutcomeNote: outcome } : {}) };
   if (!t.Recurrence) return { update };
   const base = t.DueDate ?? today;
@@ -62,7 +62,7 @@ export function completeTask(t: Task, today: string, nowIso: string, outcome?: s
   return {
     update,
     next: {
-      Title: t.Title, Description: t.Description, Status: 'Next', Priority: t.Priority, DueDate: due,
+      Title: t.Title, Description: t.Description, Status: nextStatus, Priority: t.Priority, DueDate: due,
       ...(shift !== undefined ? { StartDate: addDays(due, -shift) } : {}),
       EstimateMinutes: t.EstimateMinutes, Recurrence: t.Recurrence, ContributionType: t.ContributionType,
       MilestoneLookupId: t.MilestoneLookupId, KeyResultLookupId: t.KeyResultLookupId, ApplicationLookupId: t.ApplicationLookupId,
@@ -101,7 +101,12 @@ export const inThisWeek = (t: Pick<Task, 'Status' | 'ThisWeek'>) => t.Status ===
  * The current value is always kept so that an existing card still shows its own status.
  */
 export const PICKABLE_STATUS: readonly Task['Status'][] = ['Proposed', 'Inbox', 'Next', 'In progress', 'Waiting', 'Dropped'];
-export const statusOptions = (current?: Task['Status']): readonly Task['Status'][] => (current && !PICKABLE_STATUS.includes(current) ? [...PICKABLE_STATUS, current] : PICKABLE_STATUS);
+/** Once the lists carry the v2 statuses (the new board is ready), these are offered instead. */
+export const BOARD_PICKABLE_STATUS: readonly Task['Status'][] = ['Proposed', 'Backlog', 'This week', 'In progress', 'Waiting', 'Dropped'];
+export const statusOptions = (current?: Task['Status'], boardReady = false): readonly Task['Status'][] => {
+  const base = boardReady ? BOARD_PICKABLE_STATUS : PICKABLE_STATUS;
+  return current && !base.includes(current) ? [...base, current] : base;
+};
 
 /** Today: pinned for today, plus This week or due items that are actionable, capped. */
 export function proposeToday(tasks: Task[], today: string, cap = 7): Task[] {

@@ -1,19 +1,14 @@
 import { useOps } from './ctx';
 import { useQuery } from '@tanstack/react-query';
 import { useNow, useSettings, useTasks, type TaskItem } from './data';
-import { DEFAULT_VIEWS } from '../domain/filters';
 import { doneThisWeek, hygiene, proposeToday, proposed, thisWeek, waitingOnOthers } from '../domain/tasks';
 import { etToday } from '../domain/time';
 import type { IntakeItem } from '../domain/types';
 import { Icon } from './icons';
-import { CRM_SECTIONS, ENGINEERING_SECTIONS, QUEUES, SECTIONS, TRIAGE_OPEN_FILTER, sidebarWorkspace } from './nav';
+import { CRM_SECTIONS, ENGINEERING_SECTIONS, TRIAGE_OPEN_FILTER, sidebarWorkspace } from './nav';
 import { useHashRoute } from './router';
 import { TOPBAR_H } from './TopBar';
 import { useEngineering } from '../engineering/session';
-
-/** Saved views that duplicate a queue are listed once, as queues. */
-const QUEUE_PATHS = new Set(QUEUES.map((q) => `/tasks/${q[0]}`));
-const SAVED = DEFAULT_VIEWS.filter((v) => !QUEUE_PATHS.has(v.path));
 
 export function useNavCounts() {
   const { founder } = useOps();
@@ -38,52 +33,6 @@ export function useNavCounts() {
 }
 
 const SH = 'px-3 pb-1 !font-sans text-xs !font-semibold uppercase tracking-wider text-ink-muted';
-
-function TasksSections() {
-  const { segments, query } = useHashRoute();
-  const { counts, signal } = useNavCounts();
-  const page = segments[0] ?? 'tasks';
-  const view = segments[1] ?? 'today';
-  const current = `/${segments.join('/')}${query ? `?${query}` : ''}`;
-  const Count = ({ k }: { k: string }) => (
-    <span className="nav-count">{counts[k] ?? 0}{signal[k] && <span className="nav-dot" role="img" aria-label="needs attention" />}</span>
-  );
-  return (
-    <>
-      <div>
-        <h2 className={SH}>Tasks</h2>
-        <ul className="space-y-0.5">
-          {QUEUES.map(([key, label, icon]) => (
-            <li key={key}>
-              <a className="nav-link" href={`#/tasks/${key}`} aria-current={page === 'tasks' && view === key && !query ? 'page' : undefined}>
-                <Icon name={icon} />{label}<Count k={key} />
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <ul className="space-y-0.5">
-        {SECTIONS.map(([href, label, key, icon]) => (
-          <li key={key}>
-            <a className="nav-link" href={`#/${href}`} aria-current={page === 'tasks' && view === key ? 'page' : undefined}>
-              <Icon name={icon} />{label}{key === 'triage' && <Count k="triage" />}
-            </a>
-          </li>
-        ))}
-      </ul>
-      <div>
-        <h2 className={SH}>Saved views</h2>
-        <ul className="space-y-0.5">
-          {SAVED.map((v) => (
-            <li key={v.name}>
-              <a className="nav-link" href={`#${v.path}`} aria-current={current === v.path ? 'page' : undefined}><Icon name="view" />{v.name}</a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </>
-  );
-}
 
 function CrmSections() {
   const { segments } = useHashRoute();
@@ -126,10 +75,11 @@ export function Sidebar() {
   const { segments } = useHashRoute();
   const ws = sidebarWorkspace(segments);
   const page = segments[0] ?? 'tasks';
+  // Tasks has its own bar inside the page (TasksSubbar); the sidebar remains for the CRM and Engineering workspaces.
+  if (ws === 'tasks') return null;
   return (
     <aside style={{ top: TOPBAR_H, height: `calc(100vh - ${TOPBAR_H}px)` }} className="sticky hidden w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-hairline bg-surface p-3 md:flex">
       <nav aria-label="Main" className="flex flex-1 flex-col gap-4">
-        {ws === 'tasks' && <TasksSections />}
         {ws === 'crm' && <CrmSections />}
         {ws === 'engineering' && <EngineeringSections />}
         <ul className="mt-auto">

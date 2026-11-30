@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -25,8 +26,12 @@ const csp = (): Plugin => ({
   transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`) },
 });
 
+/** The commit this build was made from. Shown with a request and used to start a new build with an empty browser cache. */
+const appVersion = (() => { try { return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'dev'; } catch { return 'dev'; } })();
+
 export default defineConfig({
   base: '/bluehealer-ops/',
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   plugins: [react(), tailwindcss(), csp()],
   build: { sourcemap: false },
   test: { include: ['tests/**/*.test.ts'], environment: 'node' },

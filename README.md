@@ -23,6 +23,8 @@ A top-bar workspace (Tasks, Engineering, CRM, More). Engineering opens a bundle 
 ## Status
 Phase 1 is built: sign-in gate, list provisioning from a schema, tasks (Today, This week, Board, List, Calendar, Waiting, Suggested, Done, Needs attention), facet filters, quick add, notifications with snooze, record history, milestones with timeline, relationships (people, organizations, investor follow-ups, overdue contacts), interaction logging, Outlook drafts, intake triage, meetings with agendas, one-time imports (hub and Trello) and Settings and Admin. Phases 2 and 3 (applications, answer bank, meeting-pack flows, OKRs, KPIs) are next. See `docs/PLAN.md`.
 
+**v2 task manager** (`docs/PLAN-v2.md`): phase A1 (data layer, schema, migration) and A2 (the board with drag, keyboard and menu moves, one-line quick add, Done with undo, conflicts and failed saves, workstreams, first paint from a browser cache) are built. The new board appears once an administrator has applied the lists and the status migration on the Admin page; until then the earlier board stays. Demo: [phase A](docs/demo/phase-A.md). The request button and command menu (A3), Today, Waiting on and aging (B), and the timeline (C) follow.
+
 ## Development
 ```bash
 npm ci

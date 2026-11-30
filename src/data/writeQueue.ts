@@ -45,6 +45,8 @@ export interface WriteDeps {
   schedule?(fn: () => void, ms: number): () => void;
   /** Extra fields added to every outgoing patch, for example LastTouched. */
   stamp?(): Fields;
+  /** Called after each successful write with the card's new ETag and fields, so the screen can keep its copy current. */
+  onSaved?(id: number, known: KnownState): void;
   debounceMs?: number;
 }
 
@@ -221,6 +223,7 @@ export class WriteQueue {
       e.known = { etag, fields: applyPatch(e.known.fields, sent) };
       e.attempts = 0;
       e.error = undefined;
+      this.deps.onSaved?.(e.id, e.known);
       return 'ok';
     } catch (err) {
       e.patch = { ...sent, ...e.patch }; // keep the edit; edits made meanwhile win

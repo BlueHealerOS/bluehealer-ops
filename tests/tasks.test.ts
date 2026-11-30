@@ -18,8 +18,9 @@ describe('contribution gate', () => {
     expect(canLeaveInbox(T({ id: 1, ContributionType: 'Fundraising follow-up' })).ok).toBe(false);
     expect(canLeaveInbox(T({ id: 1, ContributionType: 'Relationship', PersonLookupId: 9 })).ok).toBe(true);
   });
-  it('blocks Inbox to Next without type, Waiting without waiting-on, Dropped without reason', () => {
-    expect(validateTransition(T({ id: 1, Status: 'Inbox' }), 'Next').ok).toBe(false);
+  it('lets a card leave Inbox without a type (decision 6 of the v2 plan), but blocks Waiting without waiting-on and Dropped without reason', () => {
+    expect(validateTransition(T({ id: 1, Status: 'Inbox' }), 'Next').ok).toBe(true);
+    expect(validateTransition(T({ id: 1, Status: 'Inbox' }), 'Backlog').ok).toBe(true);
     expect(validateTransition(T({ id: 1, Status: 'Inbox', DropReason: 'Duplicate' }), 'Dropped').ok).toBe(true);
     expect(validateTransition(T({ id: 1 }), 'Waiting').ok).toBe(false);
     expect(validateTransition(T({ id: 1, WaitingOn: 'Vendor' }), 'Waiting').ok).toBe(true);
