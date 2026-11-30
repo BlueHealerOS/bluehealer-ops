@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useOps } from './ctx';
-import { useNow, useSettings, useTaskActions, useTasks, type TaskItem } from './data';
+import { useNow, useSettings, useTaskActions, useTasks, useV2Ready, type TaskItem } from './data';
 import { applyFacets, DUE_WINDOWS, facetsFromQuery, facetsToQuery, type FacetKey, type FacetState } from '../domain/filters';
 import { doneThisWeek, hygiene, proposeToday, proposed, statusOptions, thisWeek, waitingOnOthers } from '../domain/tasks';
 import { addDays, etToday, weekdayOf } from '../domain/time';
 import * as C from '../schema/choices';
 import { navigate, useHashRoute } from './router';
 import { Empty, Loading } from './parts';
-import { Icon } from './icons';
-import { LAYOUTS, queueLabel, statusLabel } from './nav';
+import { queueLabel, statusLabel } from './nav';
+import { TasksSubbar } from './shell/TasksSubbar';
+import { ArchiveView, BoardView } from './board/BoardView';
 
 const FACETS: { key: FacetKey; label: string; options: readonly string[] }[] = [
   { key: 'owner', label: 'Owner', options: C.OWNERS }, { key: 'status', label: 'Status', options: C.TASK_STATUS },
@@ -25,6 +26,7 @@ export function TasksPage() {
   const now = useNow();
   const today = etToday(now);
   const tasksQ = useTasks();
+  const v2 = useV2Ready();
   const { settings } = useSettings();
   const facets = facetsFromQuery(query);
   const [everyone, setEveryone] = useState(false);
@@ -52,26 +54,26 @@ export function TasksPage() {
     navigate(`/tasks/${view}${q ? `?${q}` : ''}`);
   };
 
+  if (view === 'archive') return <><TasksSubbar /><ArchiveView /></>;
+  const boardReady = view === 'board' && v2.data?.ready === true;
   return (
     <section aria-labelledby="tasks-h">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 id="tasks-h" className="text-[1.75rem] md:text-display">{queueLabel(view) ?? 'All open tasks'}</h1>
-        <nav aria-label="Task layouts" className="seg">
-          {LAYOUTS.map(([k, label, icon]) => (
-            <a key={k} href={`#/tasks/${k}`} aria-current={view === k ? 'page' : undefined}><Icon name={icon} className="h-4 w-4" />{label}</a>
-          ))}
-        </nav>
-      </div>
-      {['week', 'list', 'board', 'waiting', 'proposed', 'done'].includes(view) && <FacetBar facets={facets} setFacet={setFacet} />}
+      <TasksSubbar />
+      <h1 id="tasks-h" className="mb-4 text-[1.75rem] md:text-display">{queueLabel(view) ?? 'All open tasks'}</h1>
+      {['week', 'list', 'waiting', 'proposed', 'done'].includes(view) || (view === 'board' && !boardReady && !v2.isLoading) ? <FacetBar facets={facets} setFacet={setFacet} /> : null}
+      {view === 'board' && !boardReady && !v2.isLoading && (
+        <p role="status" className="card mb-3 text-sm">The new board needs a one-time update by an administrator. Please open <a className="underline" href="#/admin">Admin</a>, apply the lists, and then move the cards to the new board. The earlier board is shown until then.</p>
+      )}
       {view === 'today' && (
         <div className="mb-3 flex items-center justify-between text-sm">
           <p>Capped at {settings.todayCap} tasks. Pinned tasks come first, then priority and due date.</p>
           <label className="flex items-center gap-2"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /> Show everyone</label>
         </div>
       )}
-      {tasksQ.isLoading && <Loading what="tasks" />}
+      {(tasksQ.isLoading || (view === 'board' && v2.isLoading)) && <Loading what="tasks" />}
       {tasksQ.error && <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger">Tasks could not be loaded. {(tasksQ.error as Error).message}</p>}
-      {!tasksQ.isLoading && !tasksQ.error && (
+      {!tasksQ.isLoading && !tasksQ.error && !(view === 'board' && v2.isLoading) && (
+        boardReady ? <BoardView tasks={all} /> :
         view === 'board' ? <Board tasks={rows} /> :
         view === 'calendar' ? <Calendar tasks={rows} today={today} /> :
         view === 'hygiene' ? <NeedsAttention tasks={all} today={today} /> :

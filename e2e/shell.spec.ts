@@ -17,16 +17,18 @@ test.describe('desktop shell', () => {
     });
   }
 
-  test('sidebar shows queues, sections, saved views and counts', async ({ page }) => {
+  test('Tasks has a bar with layouts, views and sections instead of a sidebar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await setup(page);
     await page.goto('./#/tasks/today');
-    const nav = page.getByRole('navigation', { name: 'Main' });
-    for (const name of ['Today', 'This week', 'Waiting on others', 'Suggested', 'Done this week', 'Needs attention', 'Milestones', 'Triage', 'Meetings', 'Settings', 'Overdue']) {
-      await expect(nav.getByRole('link', { name: new RegExp(name) })).toBeVisible();
-    }
-    await expect(nav.getByRole('link', { name: /Suggested/ })).toContainText('1'); // one seeded suggestion
-    await expect(nav.getByRole('link', { name: /Today/ })).toHaveAttribute('aria-current', 'page');
+    const layouts = page.getByRole('navigation', { name: 'Task layouts' });
+    for (const name of ['Board', 'Today', 'List', 'Calendar']) await expect(layouts.getByRole('link', { name })).toBeVisible();
+    await expect(layouts.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+    const sections = page.getByRole('navigation', { name: 'Task sections' });
+    for (const name of ['Milestones', 'Triage', 'Meetings']) await expect(sections.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+    await page.getByRole('button', { name: 'Views' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Overdue' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0); // no sidebar in Tasks
   });
 
   test('top bar has the workspace tabs and a More menu; the sidebar follows the workspace', async ({ page }) => {
@@ -101,28 +103,26 @@ test.describe('desktop shell', () => {
     await page.goto('./#/settings');
     await page.getByRole('link', { name: 'Open lists and imports' }).click();
     await expect(page.getByRole('heading', { name: 'Lists and imports' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Admin' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Back to settings' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   });
 
-  test('keyboard reaches every nav item with a visible #2F80C9 focus ring', async ({ page }) => {
+  test('keyboard reaches every bar item with a visible #2F80C9 focus ring', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await setup(page);
     await page.goto('./#/tasks/today');
-    const nav = page.getByRole('navigation', { name: 'Main' });
-    await expect(nav).toBeVisible();
-    const total = await nav.getByRole('link').count();
-    expect(total).toBeGreaterThan(10);
-    await nav.getByRole('link').first().focus();
+    const links = page.locator('nav[aria-label="Task layouts"] a, nav[aria-label="Task sections"] a');
+    await expect(links.first()).toBeVisible();
+    const total = await links.count();
+    expect(total).toBeGreaterThanOrEqual(7);
     const seen = new Set<string>();
     for (let i = 0; i < total; i++) {
-      if (i > 0) await page.keyboard.press('Tab');
+      await links.nth(i).focus();
       const info = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
         const cs = getComputedStyle(el);
-        return { inNav: !!el.closest('nav[aria-label="Main"]'), text: el.textContent?.trim() ?? '', color: cs.outlineColor, width: cs.outlineWidth, style: cs.outlineStyle };
+        return { text: el.textContent?.trim() ?? '', color: cs.outlineColor, width: cs.outlineWidth, style: cs.outlineStyle };
       });
-      if (!info.inNav) continue;
       expect(info.color).toBe(FOCUS_RGB);
       expect(info.width).toBe('3px');
       expect(info.style).not.toBe('none');

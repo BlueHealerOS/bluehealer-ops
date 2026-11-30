@@ -17,7 +17,7 @@ test.describe('tasks', () => {
   test('quick add with the n key creates an Inbox task', async ({ page }) => {
     await setup(page);
     await page.goto('./#/tasks/board');
-    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Task layouts' })).toBeVisible();
     // The shortcut handler attaches just after first paint; retry the key until it is listening (a race that also exists on main).
     await expect(async () => {
       await page.keyboard.press('n');
@@ -29,20 +29,21 @@ test.describe('tasks', () => {
     await expect(inbox.getByRole('button', { name: 'Call fictional contact' })).toBeVisible();
   });
 
-  test('a task cannot leave Inbox without a contribution type, and strategic types need a link', async ({ page }) => {
+  test('a card can leave Inbox without a contribution type; the check moves to Needs attention (decision 6)', async ({ page }) => {
     await setup(page);
     await page.goto('./#/tasks/board');
     await page.getByRole('button', { name: 'Untyped inbox item' }).click();
     await page.getByLabel('Status').selectOption('Next');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('alert')).toContainText('contribution type');
-    await page.getByLabel('Contribution type').selectOption('Milestone');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('alert')).toContainText('link to the matching record');
-    await page.getByLabel('Contribution type').selectOption('Operations');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('listitem', { name: 'Next' }).getByRole('button', { name: 'Untyped inbox item' })).toBeVisible();
+    // A strategic type without its link is still saved, and still listed as needing attention.
+    await page.getByRole('button', { name: 'Untyped inbox item' }).click();
+    await page.getByLabel('Contribution type').selectOption('Milestone');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goto('./#/tasks/hygiene');
+    await expect(page.getByText('Untyped inbox item')).toBeVisible();
   });
 
   test('completing a recurring task creates the next instance', async ({ page }) => {
@@ -50,7 +51,7 @@ test.describe('tasks', () => {
     await page.goto('./#/tasks/list');
     await page.getByLabel('Mark "Weekly review" done').check();
     await expect(page.getByText('Weekly review')).toHaveCount(1); // the next instance replaces it
-    await page.getByRole('link', { name: 'Done this week' }).click();
+    await page.goto('./#/tasks/done');
     await expect(page.getByText('Weekly review')).toBeVisible();
   });
 
@@ -59,7 +60,7 @@ test.describe('tasks', () => {
     await page.goto('./#/tasks/list');
     await page.getByRole('button', { name: 'Prepare benchtop summary' }).click();
     await page.getByLabel('Description').fill('They proposed $50,000');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('currency figure');
   });
 
@@ -87,7 +88,7 @@ test.describe('tasks', () => {
     await page.goto('./#/tasks/list');
     await page.getByRole('button', { name: 'Prepare benchtop summary' }).click();
     await page.getByLabel('Title').fill('Prepare benchtop summary v2');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: 'Prepare benchtop summary v2' }).click();
     await page.getByRole('tab', { name: 'History' }).click();
     await expect(page.getByRole('list', { name: 'Version history' }).getByRole('listitem')).toHaveCount(2);

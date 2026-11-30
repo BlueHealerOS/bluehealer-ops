@@ -7,6 +7,7 @@ import { statusOptions } from '../domain/tasks';
 import * as C from '../schema/choices';
 import { DealDataError } from '../graph/store';
 import { Select } from './parts';
+import { useBoardOptional } from './board/context';
 
 const REQUIRED: Record<string, { key: keyof Task; list: 'Milestones' | 'KeyResults' | 'Applications' | 'People'; label: string } | undefined> = {
   Milestone: { key: 'MilestoneLookupId', list: 'Milestones', label: 'Milestone' },
@@ -19,6 +20,7 @@ const REQUIRED: Record<string, { key: keyof Task; list: 'Milestones' | 'KeyResul
 export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () => void }) {
   const tasks = useTasks();
   const actions = useTaskActions();
+  const board = useBoardOptional();
   const existing = id === 'new' ? undefined : tasks.data?.find((t) => t.id === id);
   const [draft, setDraft] = useState<Partial<Task>>(() => (existing ? { ...existing } : { Title: '', Status: 'Inbox', Priority: 'P2' }));
   const [error, setError] = useState<string>();
@@ -70,6 +72,22 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
           <h2 className="text-lg font-semibold">{id === 'new' ? 'New task' : 'Task'}</h2>
           <button className="btn" onClick={onClose} aria-label="Close">Close</button>
         </div>
+        {typeof id === 'number' && board?.queue.items[id]?.state === 'conflict' && (
+          <div role="alert" className="mb-3 rounded-card border border-hairline bg-canvas p-3 text-sm">
+            <p className="font-medium">Another founder changed this card first.</p>
+            <p className="text-ink-muted">Their version is shown. Nothing has been overwritten. Please choose for each changed field.</p>
+            <ul className="mt-2 list-disc pl-5">
+              {board.queue.items[id]!.conflicts?.map((c) => <li key={c.field}>{c.field}: theirs {String(c.theirs ?? 'empty')}, yours {String(c.mine ?? 'empty')}</li>)}
+            </ul>
+            <div className="mt-2 flex gap-2">
+              <button type="button" className="btn" onClick={() => board.resolveConflict(id, 'theirs')}>Keep theirs</button>
+              <button type="button" className="btn btn-primary" onClick={() => board.resolveConflict(id, 'mine')}>Use mine</button>
+            </div>
+          </div>
+        )}
+        {typeof id === 'number' && board?.queue.items[id]?.state === 'failed' && (
+          <p className="mb-3 rounded-card bg-canvas p-3 text-sm">This card could not be saved. <button type="button" className="underline" onClick={() => board.retry(id)}>Retry</button></p>
+        )}
         {existing && (
           <div role="tablist" className="mb-3 flex gap-2">
             {(['edit', 'history'] as const).map((t) => (
@@ -89,7 +107,7 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
             </div>
             {req && (
               <div>
-                <label className={lab} htmlFor="t-link">{req.label} link (required)</label>
+                <label className={lab} htmlFor="t-link">{req.label} link (recommended)</label>
                 <select id="t-link" className="input" value={String(draft[req.key] ?? '')} onChange={(e) => set(req.key, (e.target.value ? Number(e.target.value) : undefined) as never)}>
                   <option value="">Choose…</option>
                   {(lookup.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.Title}</option>)}

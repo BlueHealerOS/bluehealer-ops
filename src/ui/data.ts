@@ -4,6 +4,9 @@ import { useOps } from './ctx';
 import type { Decoded } from '../graph/codec';
 import type { Task } from '../domain/types';
 import { addDays, etToday, mondayOf } from '../domain/time';
+import { DONE_WINDOW_DAYS } from '../domain/board';
+import { READY_COLUMNS, v2State, type V2State } from '../domain/v2';
+import { useBoardOptional } from './board/context';
 import { validateTransition } from '../domain/tasks';
 import { closeTask } from '../domain/closeTask';
 import type { LogEntry } from '../reminders/rules';
@@ -31,7 +34,7 @@ export function useTasks() {
     queryFn: async () => {
       const [open, done] = await Promise.all([
         store.items<Task>('Tasks', { filter: "fields/Status ne 'Done' and fields/Status ne 'Dropped'" }),
-        store.items<Task>('Tasks', { filter: `fields/CompletedAt ge '${mondayOf(today)}T00:00:00Z'` }),
+        store.items<Task>('Tasks', { filter: `fields/CompletedAt ge '${addDays(today, -DONE_WINDOW_DAYS)}T00:00:00Z'` }),
       ]);
       const byId = new Map<number, TaskItem>();
       for (const t of [...open, ...done]) byId.set(t.id, t);
@@ -44,6 +47,36 @@ export function useTasks() {
 export function useLookup(list: 'Milestones' | 'KeyResults' | 'Applications' | 'People') {
   const { store } = useOps();
   return useQuery({ queryKey: ['lookup', list], staleTime: 60_000, queryFn: () => store.items<{ Title: string }>(list) });
+}
+
+/** Whether the lists carry the v2 columns and the migration has been recorded. Until then the old board stays. */
+export function useV2Ready() {
+  const { store } = useOps();
+  return useQuery<V2State>({
+    queryKey: ['v2ready'],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const have = await Promise.all(READY_COLUMNS.map((c) => store.hasColumn('Tasks', c)));
+      if (have.includes(false)) return v2State(false, false);
+      const rows = await store.items<{ Key?: string }>('Settings', { filter: "fields/Key eq 'migrationV2'" });
+      return v2State(true, rows.length > 0);
+    },
+  });
+}
+
+export interface Workstream { id: number; name: string; color?: string }
+/** Active workstreams: the Labels facet "Workstream", in the order the founders set. */
+export function useWorkstreams(enabled = true) {
+  const { store } = useOps();
+  return useQuery({
+    queryKey: ['workstreams'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async (): Promise<Workstream[]> => {
+      const rows = await store.items<{ Title: string; Value?: string; Color?: string; SortOrder?: number; Active?: boolean }>('Labels', { filter: "fields/Facet eq 'Workstream'" });
+      return rows.filter((r) => r.Active !== false).sort((a, b) => (a.SortOrder ?? 999) - (b.SortOrder ?? 999) || a.id - b.id).map((r) => ({ id: r.id, name: r.Value ?? r.Title, color: r.Color }));
+    },
+  });
 }
 
 export interface Settings { todayCap: number; sendInternalDigests: boolean }
@@ -88,13 +121,15 @@ export function useReminderLog() {
 export function useTaskActions() {
   const { store, founder } = useOps();
   const qc = useQueryClient();
+  const board = useBoardOptional();
   const refresh = () => qc.invalidateQueries({ queryKey: ['tasks'] });
   const now = () => new Date();
   return {
     save: useMutation({
       mutationFn: async (a: { id: number | null; before?: Task; fields: Partial<Task> }) => {
         if (a.id === null) {
-          await store.create('Tasks', { Source: 'manual', Owner: founder, Status: 'Inbox', ...a.fields });
+          if (board?.ready) await board.createCard({ Owner: founder, ...a.fields });
+          else await store.create('Tasks', { Source: 'manual', Owner: founder, Status: 'Inbox', ...a.fields });
         } else {
           // Only a founder closes a card, and only through `complete` below (closeTask records who).
           if (a.fields.Status === 'Done' && a.before?.Status !== 'Done') throw new Error('Only a founder can mark a card done. Please use Mark done.');
@@ -102,13 +137,15 @@ export function useTaskActions() {
             const v = validateTransition({ ...a.before, ...a.fields, Status: a.before.Status } as Task, a.fields.Status);
             if (!v.ok) throw new Error(v.reason);
           }
-          await store.update('Tasks', a.id, a.fields);
+          if (board?.ready && a.before) board.patchCard(a.before as TaskItem, a.fields as Record<string, unknown>);
+          else await store.update('Tasks', a.id, a.fields);
         }
       },
       onSuccess: refresh,
     }),
     complete: useMutation({
       mutationFn: async (a: { task: Task & { id: number }; outcome?: string }) => {
+        if (board?.ready) { board.closeCard(a.task as TaskItem, a.outcome); return; }
         const c = closeTask(a.task, founder, etToday(now()), now().toISOString(), a.outcome);
         // ClosedBy exists only after provisioning has run (docs/PLAN-v2.md section 6); until then closing works as before.
         const update = { ...c.update };

@@ -1,0 +1,327 @@
+// The v2 board (docs/PLAN-v2.md phase A2): columns, moves by mouse, keyboard and menu, quick add, Done with undo, conflicts, failed saves.
+import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { setupBoard } from './support';
+
+type Board = Awaited<ReturnType<typeof setupBoard>>;
+const column = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+const cards = (page: Page, name: string) => page.getByRole('list', { name: `${name} cards` });
+const item = (b: Board, id: number) => b.env.fake.state.lists.find((l) => l.displayName === 'Tasks')!.items.find((i) => i.id === id)!;
+const say = (page: Page) => page.locator('[id^="DndLiveRegion"]'); // the drag and drop live region
+
+async function open(page: Page) {
+  const b = await setupBoard(page);
+  await page.goto('./#/tasks/board');
+  await expect(page.getByRole('heading', { name: 'Backlog', level: 2 })).toBeVisible();
+  return b;
+}
+
+test.describe('the board', () => {
+  test('shows five columns with cards in key order, Done for the last 14 days, and nothing proposed', async ({ page }) => {
+    await open(page);
+    await expect(cards(page, 'Backlog').getByRole('article').first()).toContainText('Send fictional follow-up');
+    await expect(cards(page, 'Backlog').getByRole('article')).toHaveCount(5);
+    await expect(cards(page, 'This week').getByRole('article')).toHaveCount(2);
+    await expect(cards(page, 'In progress').getByRole('article')).toHaveCount(1);
+    await expect(cards(page, 'Waiting').getByRole('article')).toHaveCount(1);
+    await expect(cards(page, 'Done').getByRole('article')).toHaveCount(1); // the one from 40 days ago is in the archive
+    await expect(page.getByText('Machine proposed task')).toHaveCount(0); // Proposed is not a column
+    await expect(page.getByText('Old finished fictional item')).toHaveCount(0);
+  });
+
+  test('a card shows its workstream, due date, checklist progress, waiting badge, decision badge and lock', async ({ page }) => {
+    await open(page);
+    const follow = cards(page, 'Backlog').getByRole('article', { name: 'Send fictional follow-up' });
+    await expect(follow).toContainText('Fundraising');
+    await expect(follow).toContainText(/Due /);
+    await expect(cards(page, 'In progress').getByRole('article', { name: 'Draft fictional protocol' })).toContainText('1/2');
+    await expect(cards(page, 'Waiting').getByRole('article')).toContainText('Waiting on Example Vendor');
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Choose fictional supplier' })).toContainText('Decision');
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Restricted fictional item' }).getByLabel('Restricted', { exact: true })).toBeVisible();
+    await expect(column(page, 'This week')).toContainText('1 of 7 for you'); // a soft target, an indicator
+  });
+
+  test('Move to menu moves a card, and its place survives a reload', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to In progress' }).click();
+    await expect(cards(page, 'In progress').getByRole('article', { name: 'Send fictional follow-up' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.followUp).fields.Status).toBe('In progress');
+    expect(item(b, b.ids.followUp).fields.SortKey).toBeGreaterThan(1024); // placed after the card already there
+    await page.reload();
+    await expect(cards(page, 'In progress').getByRole('article').nth(1)).toContainText('Send fictional follow-up');
+  });
+
+  test('keyboard alone: space picks up a card by its handle, arrows move it, space drops it', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Reorder Send fictional follow-up' }).focus();
+    await page.keyboard.press('Space');
+    await expect(say(page)).toContainText('Picked up Send fictional follow-up');
+    await page.waitForTimeout(100); // the keyboard sensor listens from the next tick
+    await page.keyboard.press('ArrowRight');
+    await expect(say(page)).toContainText('Send fictional follow-up is over This week');
+    await page.keyboard.press('Space');
+    await expect(say(page)).toContainText('Dropped Send fictional follow-up in This week');
+    await expect(cards(page, 'This week').getByRole('article', { name: 'Send fictional follow-up' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.followUp).fields.Status).toBe('This week');
+  });
+
+  test('keyboard: Escape cancels a move and nothing changes or is written', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Reorder Send fictional follow-up' }).focus();
+    await page.keyboard.press('Space');
+    await expect(say(page)).toContainText('Picked up');
+    await page.waitForTimeout(100);
+    await page.keyboard.press('ArrowRight');
+    await expect(say(page)).toContainText('is over This week');
+    await page.keyboard.press('Escape');
+    await expect(say(page)).toContainText('Moving Send fictional follow-up was cancelled');
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Send fictional follow-up' })).toBeVisible();
+    expect(item(b, b.ids.followUp).fields.Status).toBe('Backlog');
+  });
+
+  test('mouse: dragging a card by its handle to another column writes one item', async ({ page }) => {
+    const b = await open(page);
+    const handle = (await page.getByRole('button', { name: 'Reorder Book fictional vendor call' }).boundingBox())!;
+    const target = (await cards(page, 'In progress').boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 12, handle.y + 12, { steps: 3 });
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height + 5, { steps: 15 });
+    await page.mouse.up();
+    await expect(cards(page, 'In progress').getByRole('article', { name: 'Book fictional vendor call' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.vendor).fields.Status).toBe('In progress');
+    const patches = b.env.fake.state.requests.filter((r) => r.method === 'PATCH' && r.path.endsWith('/fields'));
+    expect(patches).toHaveLength(1); // a drag writes one item
+    expect(patches[0]!.ifMatch).toBeTruthy(); // with the ETag
+  });
+
+  test('moving a card to Waiting without saying who asks for it first, and does not move it', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to Waiting' }).click();
+    await expect(page.getByText('Please say who or what this task is waiting on.').first()).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeVisible(); // the card opens so the answer can be entered
+    expect(item(b, b.ids.followUp).fields.Status).toBe('Backlog');
+  });
+});
+
+test.describe('closing a card', () => {
+  test('Mark done closes it with the founder recorded, and Undo brings it back', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Mark "Book fictional vendor call" done' }).click();
+    await expect(cards(page, 'Done').getByRole('article', { name: 'Book fictional vendor call' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.vendor).fields.Status).toBe('Done');
+    expect(item(b, b.ids.vendor).fields).toMatchObject({ ClosedBy: 'Santiago' });
+    await expect(page.getByText('Closed "Book fictional vendor call".')).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Book fictional vendor call' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.vendor).fields.Status).toBe('Backlog');
+    expect(item(b, b.ids.vendor).fields.ClosedBy).toBeUndefined();
+  });
+
+  test('dragging into Done is a founder action too', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Move "Book fictional vendor call" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Mark done' }).click();
+    await expect.poll(() => item(b, b.ids.vendor).fields.Status).toBe('Done');
+    expect(item(b, b.ids.vendor).fields.ClosedBy).toBe('Santiago');
+  });
+
+  test('a recurring card makes its next instance in Backlog', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Mark "Weekly review" done' }).click();
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Weekly review' })).toBeVisible(); // the next instance
+    await expect(cards(page, 'Done').getByRole('article', { name: 'Weekly review' })).toBeVisible();
+    await expect.poll(() => b.env.fake.state.lists.find((l) => l.displayName === 'Tasks')!.items.filter((i) => i.fields.Title === 'Weekly review').map((r) => r.fields.Status).sort()).toEqual(['Backlog', 'Done']);
+  });
+
+  test('the Status list never offers Done', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Send fictional follow-up', exact: true }).click();
+    expect(await page.getByLabel('Status').locator('option').allInnerTexts()).not.toContain('Done');
+  });
+});
+
+test.describe('quick add', () => {
+  test('a line at the foot of a column creates a correct card with chips shown first', async ({ page }) => {
+    const b = await open(page);
+    await column(page, 'Backlog').getByRole('button', { name: /Add a card/ }).click();
+    await page.getByLabel('Add a card to Backlog').fill('Reply to Avery @jay #fundraising fri');
+    const chips = page.getByRole('list', { name: 'Understood from the line' });
+    await expect(chips).toContainText('Owner: Jay');
+    await expect(chips).toContainText('Workstream: Fundraising');
+    await expect(chips).toContainText(/Due Fri/);
+    await page.keyboard.press('Enter');
+    const card = cards(page, 'Backlog').getByRole('article', { name: 'Reply to Avery' });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Fundraising');
+    const made = b.env.fake.state.lists.find((l) => l.displayName === 'Tasks')!.items.find((i) => i.fields.Title === 'Reply to Avery')!;
+    expect(made.fields).toMatchObject({ Owner: 'Jay', Status: 'Backlog', Kind: 'Task', WorkstreamId: b.fundraising });
+    expect(made.fields.SortKey).toBeGreaterThan(5120); // at the end of the column
+    expect(String(made.fields.DueDate)).toMatch(/^\d{4}-\d{2}-\d{2}T12:00:00Z$/);
+  });
+
+  test('without a workstream a card is still saved, and appears under Needs attention', async ({ page }) => {
+    await open(page);
+    await column(page, 'Backlog').getByRole('button', { name: /Add a card/ }).click();
+    await page.getByLabel('Add a card to Backlog').fill('Draft fictional protocol notes');
+    await expect(page.getByText('No workstream yet')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Draft fictional protocol notes' })).toBeVisible();
+    await page.getByRole('button', { name: /Needs attention/ }).click();
+    await expect(page).toHaveURL(/chip=attention/);
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Draft fictional protocol notes' })).toBeVisible();
+  });
+
+  test('the n key opens quick add anywhere; a wait: line lands in Waiting', async ({ page }) => {
+    const b = await open(page);
+    await expect(async () => {
+      await page.keyboard.press('n');
+      await expect(page.getByRole('dialog', { name: 'Quick add' })).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    await page.getByLabel('Add a card to Backlog').fill('Chase fictional quote wait:"Example Vendor" #hardware');
+    await expect(page.getByRole('list', { name: 'Understood from the line' })).toContainText('Waiting on Example Vendor');
+    await page.keyboard.press('Enter');
+    await expect(cards(page, 'Waiting').getByRole('article', { name: 'Chase fictional quote' })).toBeVisible();
+    const made = b.env.fake.state.lists.find((l) => l.displayName === 'Tasks')!.items.find((i) => i.fields.Title === 'Chase fictional quote')!;
+    expect(made.fields).toMatchObject({ Status: 'Waiting', WaitingOn: 'Example Vendor' });
+    expect(made.fields.CheckAgain).toBeTruthy();
+  });
+
+  test('a removed chip puts its words back in the title', async ({ page }) => {
+    await open(page);
+    await column(page, 'Backlog').getByRole('button', { name: /Add a card/ }).click();
+    await page.getByLabel('Add a card to Backlog').fill('Reply to Avery @jay');
+    await page.getByRole('button', { name: 'Remove Owner: Jay' }).click();
+    await page.getByRole('button', { name: 'Add card' }).click();
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Reply to Avery @jay' })).toBeVisible();
+  });
+});
+
+test.describe('filters and archive', () => {
+  test('filter chips live in the URL, combine, and survive a reload', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: /Deciding/ }).click();
+    await expect(page).toHaveURL(/chip=deciding/);
+    await expect(page.getByRole('article')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Deciding/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('article')).toHaveCount(1);
+    await page.getByRole('button', { name: /Deciding/ }).click();
+    await page.getByRole('button', { name: /Suggested/ }).click();
+    await expect(page.getByRole('article', { name: 'Machine proposed task' })).toBeVisible();
+  });
+
+  test('the archive lists cards closed more than 14 days ago', async ({ page }) => {
+    await open(page);
+    await page.getByRole('link', { name: 'Archive' }).click();
+    await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Archived cards' })).toContainText('Old finished fictional item');
+    await expect(page.getByRole('list', { name: 'Archived cards' })).toContainText('Closed');
+    await expect(page.getByText('Finished fictional item', { exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe('saving: speed, failure and conflict', () => {
+  test('the screen updates before SharePoint answers, and the write finishes in the background', async ({ page }) => {
+    const b = await setupBoard(page);
+    // Delay every write by 1.5 seconds. The card must still move at once.
+    await page.route('**/items/*/fields', async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.fallback(); });
+    await page.goto('./#/tasks/board');
+    await expect(page.getByRole('heading', { name: 'Backlog', level: 2 })).toBeVisible();
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    const t0 = Date.now();
+    await page.getByRole('menuitem', { name: 'Move to In progress' }).click();
+    await expect(cards(page, 'In progress').getByRole('article', { name: 'Send fictional follow-up' })).toBeVisible({ timeout: 800 });
+    expect(Date.now() - t0).toBeLessThan(800);
+    expect(item(b, b.ids.followUp).fields.Status).toBe('Backlog'); // not written yet
+    await expect(page.getByRole('status').filter({ hasText: 'not saved yet' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.followUp).fields.Status, { timeout: 8000 }).toBe('In progress');
+  });
+
+  test('a write that cannot be saved stays on screen, marked, and Retry saves it', async ({ page }) => {
+    const b = await setupBoard(page);
+    let fail = true;
+    await page.route('**/items/*/fields', (route) => (fail ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 'accessDenied', message: 'Access denied' } }) }) : route.fallback()));
+    await page.goto('./#/tasks/board');
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to In progress' }).click();
+    const card = cards(page, 'In progress').getByRole('article', { name: 'Send fictional follow-up' });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Not saved.');
+    await expect(page.getByRole('status').filter({ hasText: 'could not be saved' })).toBeVisible();
+    expect(item(b, b.ids.followUp).fields.Status).toBe('Backlog');
+    fail = false;
+    await card.getByRole('button', { name: 'Retry' }).click();
+    await expect.poll(() => item(b, b.ids.followUp).fields.Status).toBe('In progress');
+    await expect(card).not.toContainText('Not saved.');
+  });
+
+  test('another founder changed a different field first: the move is merged and nothing is lost', async ({ page }) => {
+    const b = await open(page);
+    b.env.fake.touch('Tasks', b.ids.followUp); // the ETag the page holds is now stale
+    const f = item(b, b.ids.followUp).fields; f.Priority = 'P0'; // and the other founder changed priority
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to In progress' }).click();
+    await expect.poll(() => item(b, b.ids.followUp).fields.Status).toBe('In progress');
+    expect(item(b, b.ids.followUp).fields.Priority).toBe('P0'); // theirs kept
+    await expect(page.getByRole('status').filter({ hasText: 'not saved yet' })).toHaveCount(0);
+  });
+
+  test('both founders changed the status: theirs is shown, and the drawer lets a person choose', async ({ page }) => {
+    const b = await open(page);
+    b.env.fake.touch('Tasks', b.ids.followUp);
+    item(b, b.ids.followUp).fields.Status = 'Waiting'; // the other founder moved it somewhere else
+    item(b, b.ids.followUp).fields.WaitingOn = 'Example Vendor';
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to In progress' }).click();
+    await expect(page.getByText('Another founder changed this card first.').first()).toBeVisible();
+    await expect(cards(page, 'Waiting').getByRole('article', { name: 'Send fictional follow-up' })).toBeVisible(); // theirs on screen
+    expect(item(b, b.ids.followUp).fields.Status).toBe('Waiting'); // nothing overwritten
+    await cards(page, 'Waiting').getByRole('button', { name: 'Open to choose' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Another founder changed this card first.' })).toContainText('Status: theirs Waiting, yours In progress');
+    await page.getByRole('button', { name: 'Use mine' }).click();
+    await expect.poll(() => item(b, b.ids.followUp).fields.Status).toBe('In progress');
+  });
+});
+
+test.describe('quality', () => {
+  test('no serious axe findings on the board, including while a card is picked up', async ({ page }) => {
+    await open(page);
+    const serious = async () => (await new AxeBuilder({ page: page as never }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0]?.html}`);
+    expect(await serious()).toEqual([]);
+    await page.getByRole('button', { name: 'Reorder Send fictional follow-up' }).focus();
+    await page.keyboard.press('Space');
+    await expect(say(page)).toContainText('Picked up');
+    await page.waitForTimeout(100);
+    await page.keyboard.press('ArrowRight');
+    expect(await serious()).toEqual([]);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    expect(await serious()).toEqual([]);
+  });
+
+  test('cards carry no red: no danger styling anywhere on the board', async ({ page }) => {
+    await open(page);
+    expect(await page.locator('main [class*="danger"]').count()).toBe(0);
+  });
+
+  test('on a phone the columns scroll sideways and the menu moves a card', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to This week' }).click();
+    await expect.poll(() => item(b, b.ids.followUp).fields.Status).toBe('This week');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true); // the page itself does not scroll sideways
+  });
+});
+
+test('before the lists are updated the earlier board stays, with a note for the administrator', async ({ page }) => {
+  const { setup } = await import('./support');
+  await setup(page);
+  await page.goto('./#/tasks/board');
+  await expect(page.getByText('The new board needs a one-time update')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Admin' })).toBeVisible();
+  await expect(page.getByRole('listitem', { name: 'Inbox' })).toBeVisible(); // the earlier columns
+});

@@ -23,7 +23,7 @@ export function canLeaveInbox(t: Task): { ok: true } | { ok: false; reason: stri
 }
 
 export function validateTransition(t: Task, to: Task['Status']): { ok: true } | { ok: false; reason: string } {
-  if (t.Status === 'Inbox' && !['Inbox', 'Dropped', 'Proposed'].includes(to)) return canLeaveInbox(t);
+  // Decision 6 of the v2 plan: a contribution type is no longer required to leave Inbox. The column stays, optional.
   if (to === 'Waiting' && !t.WaitingOn) return { ok: false, reason: 'Please say who or what this task is waiting on.' };
   if (to === 'Dropped' && !t.DropReason) return { ok: false, reason: 'Please give a short reason for dropping this task.' };
   return { ok: true };
@@ -52,7 +52,7 @@ export interface Completion {
 }
 
 /** Complete a task. A recurring task yields the next instance in the same call. */
-export function completeTask(t: Task, today: string, nowIso: string, outcome?: string): Completion {
+export function completeTask(t: Task, today: string, nowIso: string, outcome?: string, nextStatus: Task['Status'] = 'Next'): Completion {
   const update: Partial<Task> = { Status: 'Done', CompletedAt: nowIso, ...(outcome ? { OutcomeNote: outcome } : {}) };
   if (!t.Recurrence) return { update };
   const base = t.DueDate ?? today;
@@ -62,7 +62,7 @@ export function completeTask(t: Task, today: string, nowIso: string, outcome?: s
   return {
     update,
     next: {
-      Title: t.Title, Description: t.Description, Status: 'Next', Priority: t.Priority, DueDate: due,
+      Title: t.Title, Description: t.Description, Status: nextStatus, Priority: t.Priority, DueDate: due,
       ...(shift !== undefined ? { StartDate: addDays(due, -shift) } : {}),
       EstimateMinutes: t.EstimateMinutes, Recurrence: t.Recurrence, ContributionType: t.ContributionType,
       MilestoneLookupId: t.MilestoneLookupId, KeyResultLookupId: t.KeyResultLookupId, ApplicationLookupId: t.ApplicationLookupId,

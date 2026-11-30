@@ -22,8 +22,8 @@ export interface Closing extends Completion {
 }
 
 /** Fields to write when a founder closes a card: Done, who and when, an optional outcome note, and the next instance of a recurring card. */
-export function closeTask(task: Task, founder: ClosingFounder, today: string, nowIso: string, outcome?: string): Closing {
-  const c = completeTask(task, today, nowIso, outcome);
+export function closeTask(task: Task, founder: ClosingFounder, today: string, nowIso: string, outcome?: string, nextStatus?: Task['Status']): Closing {
+  const c = completeTask(task, today, nowIso, outcome, nextStatus);
   const close: FounderClose = Object.freeze({ founder, at: nowIso });
   issued.add(close);
   return { ...c, update: { ...c.update, ClosedBy: founder }, close };
