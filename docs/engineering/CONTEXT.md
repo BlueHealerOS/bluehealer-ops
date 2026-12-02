@@ -81,19 +81,21 @@ Rules: `rev` increases by one on every write, by either side. Only the `santiago
 ```yaml
 ---
 id: DEMO-DI-001
-type: user_need | design_input | design_output | verification | validation | risk | risk_control
+type: user_need | design_input | design_output | verification | validation | risk | risk_control | assumption | glossary
 title: Safety factor of 2 or more on yield
 links: [DEMO-UN-001]
 status: draft | approved
 ---
 Free text body.
 ```
-`links` point upstream (an input links to its need, an output to its input, a verification to the output it verifies).
+`links` point upstream (an input links to its need, an output to its input, a verification to the output it verifies; an item that rests on an assumption or uses a glossary term links to it).
 
-### graph/0.1
+Trace schema 0.2 (additive): ids may contain `.` (for example `DEMO-AS-1.1`); the new types `assumption` and `glossary` are accepted; the graph schema is 0.2 with the same two types. Status is `draft` or `approved`; a source that has other states maps them before export (provisional and placeholder to `draft`, locked to `approved`) and keeps its own status in the body. Assumptions and glossary terms never create gaps. Version 0.1 files still load: the app reads any 0.x.
+
+### graph/0.2
 ```json
 {
-  "schema": "graph/0.1",
+  "schema": "graph/0.2",
   "generated": "...",
   "nodes": [ { "id": "DEMO-DI-001", "type": "design_input", "title": "...", "file": "trace/demo-di-001.md" } ],
   "edges": [ { "from": "DEMO-DI-001", "to": "DEMO-UN-001", "type": "traces_to" } ],
@@ -104,7 +106,7 @@ Gap rules in v0.1: a design output with no verification; a design input with no 
 
 ## 7. Viewer stack
 - 3D: three.js with GLTFLoader, OrbitControls, one clipping plane, point-to-point measure, part tree from GLB node names, pins rendered as HTML overlays. Clicking a pin restores its saved camera.
-- Graph: Cytoscape.js, four-column layout (need, input, output, verification), click to highlight everything upstream and downstream, gaps outlined in the danger colour.
+- Graph: Cytoscape.js, six-column layout (need, input, output, verification, assumption, glossary), click to highlight everything upstream and downstream, gaps outlined in the danger colour.
 - Both bundled with the app through npm and Vite, pinned versions, no CDN at runtime.
 - Deferred: STEP in the browser (occt-import-js is LGPL-2.1; licence review first), FEA fields (vtk.js), KiCanvas, evidence and coupling panels.
 

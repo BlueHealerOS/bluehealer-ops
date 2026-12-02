@@ -48,13 +48,15 @@
       "path": "graph.json",
       "kind": "graph",
       "tool": "eng-bundle",
-      "sha256": "fe99a39c7733b0f76a6421ee6033ad4a5794b6a215b783c1ff365791424c8fff",
+      "sha256": "c0687b824e8700ea1c493f27bab652c9d5e930f62e15854d3aa7b386aaf7ec5e",
       "source": [
+        "trace/demo-as-1.1.md",
         "trace/demo-di-001.md",
         "trace/demo-di-002.md",
         "trace/demo-do-001.md",
         "trace/demo-do-002.md",
         "trace/demo-do-003.md",
+        "trace/demo-gl-1.md",
         "trace/demo-un-001.md",
         "trace/demo-un-002.md",
         "trace/demo-ver-001.md",
@@ -67,7 +69,7 @@
       "path": "trace/demo-di-001.md",
       "kind": "trace",
       "tool": "eng-bundle",
-      "sha256": "2a1476d349002a561c1a66d17eee848763890bad9c5453641b13eaf0aa3c8eee",
+      "sha256": "20d2b468c2a7811f75a47f7d82eed0d8c22a3ceb28d8500ead8202ca27d2ffd7",
       "source": [],
       "created": "2026-11-30T02:49:07+00:00"
     },
@@ -75,7 +77,7 @@
       "path": "trace/demo-di-002.md",
       "kind": "trace",
       "tool": "eng-bundle",
-      "sha256": "be75f19bda9f5d0cb6a16b61c3d4d4a3bc3089bff26056c7c372dc5c1459e9f1",
+      "sha256": "a0dd399bcb10d547fad10f040aeecb4ee78529fc8b1017af33519e0cf3487dd2",
       "source": [],
       "created": "2026-11-30T02:49:07+00:00"
     },
@@ -140,6 +142,22 @@
       "kind": "trace",
       "tool": "eng-bundle",
       "sha256": "5f7523d20f33db458600c6f9e8aadd904bbb17e1071d51571552a55e7b244104",
+      "source": [],
+      "created": "2026-11-30T02:49:07+00:00"
+    },
+    {
+      "path": "trace/demo-as-1.1.md",
+      "kind": "trace",
+      "tool": "eng-bundle",
+      "sha256": "5690a0fe8ecd69b351d9d536acc02a7824084f44e36508c560ba3c94f30717dc",
+      "source": [],
+      "created": "2026-11-30T02:49:07+00:00"
+    },
+    {
+      "path": "trace/demo-gl-1.md",
+      "kind": "trace",
+      "tool": "eng-bundle",
+      "sha256": "04865573a141adf264ea304ca001ee672a914bcc4d9d65ae751bd7c6b332bece",
       "source": [],
       "created": "2026-11-30T02:49:07+00:00"
     }
