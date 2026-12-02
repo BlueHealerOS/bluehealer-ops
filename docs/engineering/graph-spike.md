@@ -1,6 +1,6 @@
 # Graph spike: Engineering Bundles library
 
-Status: first run complete (development server, role `owner`); a second run on a production build is needed for the Content Security Policy verdict and for one conditional-write case. Labels: V verified by a test or call, D derived from code or documentation, U unverified.
+Status: two runs complete (development server, then a production build with the Content Security Policy active). The policy verdict is in: file reads need one more allowed connection host, added in a separate change. Labels: V verified by a test or call, D derived from code or documentation, U unverified.
 
 ## Purpose
 Establish how the signed-in user's delegated token behaves against the document library "Engineering Bundles" on the BlueHealerOps site, before the Engineering tab depends on it. The spike changes nothing user-facing and adds no scope: the scopes stay `User.Read` and `Sites.Selected`.
@@ -37,10 +37,18 @@ The app is granted `owner` on the site (D: stated by the owner; `docs/SETUP.md` 
 - V: 30 reads in a burst produced no 429. The rising latency in the report comes from the client's limit of 4 concurrent requests, not from throttling. 429 behaviour in production stays U.
 - V: cleanup removed every test file and the `_spike` folder (204 for each; `workspace/` held one item afterwards).
 
+## Results of the second run (production build, policy active)
+- V: all four `/content` reads (the two bundle files, the 1 MiB file, the binary file) failed with a network error, and the page recorded four `connect-src` violations. Every other Graph call on the same origin succeeded, so the block is the redirect to the SharePoint download host (D: inferred, since the violation names the original Graph address, and the first run saw the redirect go to `bluehealer.sharepoint.com`). Under the policy as it was, the deployed app could not read files from the library.
+- Decision: the owner chose to allow exactly `https://bluehealer.sharepoint.com` for connections only (separate change, merged by the owner). No wildcard, no other directive, no scope change, no unauthenticated link.
+- V: conditional writes behave as follows. `If-None-Match: *` is ignored again (the repeat create returned 200). `conflictBehavior=fail` on an existing file returns 409. A create returns 201. An update with the current `If-Match` returns 200 (this positive case is now verified), a stale `If-Match` returns 412, and an update with the new eTag returns 200.
+- V: the granted role for the app on the site is `fullcontrol`, read from the permissions endpoint. `docs/SETUP.md` step 4 starts with `owner`, so the two differ. Whether `write` is enough remains U, and lowering the grant is a tenant change reserved for the owner.
+- V: writes were fast in this run (1 MiB in 3.7 s, 300 KiB in 2.1 s), so the long times in the first run reflected the network, not the service.
+- V: delta, the 30-read burst (no 429) and cleanup matched the first run.
+
 ## Not yet established
-- U: the Content Security Policy verdict. The policy is added to built pages only, so the development server enforced none and the empty violation list proves nothing. In a build, `connect-src` does not list `bluehealer.sharepoint.com`, so the `/content` redirect may be blocked. The production-build run decides this. If it is blocked, the exact directive and host are reported to the owner; no policy change and no unauthenticated link is used as a workaround.
-- U: the positive `If-Match` case (current eTag, expect 200). In the first run it returned 412 only because the earlier duplicate create had already replaced the file and changed the eTag. The steps are reordered for the second run.
-- U: the role names returned by the permissions endpoint, whether `write` is enough, and whether `Retry-After` is readable by the page.
+- U: that file reads succeed in the deployed app once the host is allowed. This needs the change deployed and one run of the Engineering tab or of the spike on a production build.
+- U: whether the role `write` is enough for reads, creates, updates and delta.
+- U: whether `Retry-After` is readable by the page, and how the service behaves under real throttling (no 429 was seen).
 
 ## Open questions
-- Whether review items stay in each bundle's `review/` folder or move to an app-owned folder in cloud mode.
+- Decided: review items stay in each bundle's `review/` folder in cloud mode, with the revision check and the eTag guard.
