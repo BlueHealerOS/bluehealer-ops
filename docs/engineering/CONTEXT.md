@@ -7,14 +7,15 @@ Add an Engineering workspace to bluehealer-ops. The tab is for seeing and readin
 
 ## 2. Design decisions
 - Shell: a top bar with workspace tabs (Tasks, Engineering, CRM, More) replaces the sidebar-only shell. The left sidebar stays and shows the sections of the active workspace. Earlier shell rules do not bind where they conflict with this specification.
-- Hosting: the app stays on GitHub Pages from this public repository, with the minimum necessary in it: application code, the schemas and one invented fixture. Anything sensitive or proprietary lives in private repositories or in the company document sites, and reaches the tab only as a local folder opened on the owner's computer.
+- Hosting: the app stays on GitHub Pages from this public repository, with the minimum necessary in it: application code, the schemas and one invented fixture. Anything sensitive or proprietary lives in private repositories or in the company document sites, and reaches the tab from a founders-only document library in the company's own Microsoft 365 tenant, through the app's existing Microsoft Graph client, or, as an optional offline mode, as a local folder opened on the owner's computer.
 - Skills: two in-house skills, `eng-bundle` and `eng-review`, run in the owner's private engineering tools sandbox provided they meet the safety rules in section 8.
 
 ## 3. Where things live
 - This public repository: code, JSON schemas, `fixtures/dummy-bracket/` (invented data only).
 - A private repository (later, not in the MVP): real bundles, trace files and review items.
 - Company document sites: released documents and licensed standards. The tab never calls them for engineering data in the MVP.
-- The owner's computer: the opened folder. Nothing in it is uploaded.
+- A founders-only document library on the BlueHealerOps site (company Microsoft 365 tenant): real bundles for the tab, read and written by the signed-in owner through Microsoft Graph. This is the company's own infrastructure, not an external service.
+- The owner's computer: an opened folder, optional (offline and development mode). Nothing in it is uploaded.
 
 ## 4. How it works
 1. Claude Code runs `eng-bundle`, which writes a bundle folder (models, calculations, trace files, manifest, graph).
@@ -112,9 +113,9 @@ Gap rules in v0.1: a design output with no verification; a design input with no 
 
 ## 8. Safety rules
 ### Web app
-- The Engineering workspace makes no network requests. Engineering code must not call `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `navigator.sendBeacon`; a lint rule or test enforces it.
+- The Engineering workspace makes no requests to third-party services. Engineering code must not call `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `navigator.sendBeacon` directly. Its only network route is the app's shared Microsoft Graph client, used by the cloud bundle source to reach the company's own tenant; a lint rule or test enforces this, with that client as the single allowed route.
 - A Content Security Policy meta tag for the whole app: `default-src 'self'`; `connect-src` limited to `'self'` and the Microsoft sign-in and Graph endpoints the app already uses; no third-party script or font origins.
-- Folder access only through the File System Access API after a user gesture; the folder handle is kept in IndexedDB on the device. Nothing from the folder is written to `localStorage`, analytics or logs.
+- Local folder mode (optional): folder access only through the File System Access API after a user gesture; the folder handle is kept in IndexedDB on the device. Nothing from the folder is written to `localStorage`, analytics or logs.
 - Model and trace text is rendered as text, never as HTML (no `innerHTML` with file content). Markdown bodies go through a sanitiser or are shown as plain text.
 - CI fails if any `.glb`, `.step`, `.stp`, `review/*.json` or `graph.json` is committed outside `fixtures/`. Bundle folders are in `.gitignore`.
 
