@@ -33,6 +33,7 @@ jobs:
           npm run build
           ! grep -rl "e2e-token" dist
           ! grep -rl "Avery Fixture" dist
+          ! grep -rl "workspace/_spike" dist
   intake:
     runs-on: ubuntu-latest
     steps:

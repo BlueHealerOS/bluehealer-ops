@@ -53,18 +53,34 @@ export class GraphClient {
     }
   }
 
-  async request<T = unknown>(method: string, pathOrUrl: string, opts: { body?: unknown; scopes?: readonly string[]; headers?: Record<string, string> } = {}): Promise<T> {
-    const url = pathOrUrl.startsWith('http') ? pathOrUrl : this.baseUrl + pathOrUrl;
+  /**
+   * One authenticated call. JSON by default. For file content, pass `rawBody` (sent as is, with the Content-Type in `headers`)
+   * and `responseType` ('text' or 'arrayBuffer'). `maxRetries` overrides the client default for this call only.
+   */
+  async request<T = unknown>(method: string, pathOrUrl: string, opts: {
+    body?: unknown; rawBody?: string | ArrayBuffer | Blob; responseType?: 'json' | 'text' | 'arrayBuffer'; maxRetries?: number;
+    scopes?: readonly string[]; headers?: Record<string, string>;
+  } = {}): Promise<T> {
+    const url = this.url(pathOrUrl);
+    const type = opts.responseType ?? 'json';
+    const limit = opts.maxRetries ?? this.maxRetries;
     return this.slot(async () => {
       for (let attempt = 0; ; attempt++) {
         const token = await this.o.getToken([...(opts.scopes ?? SCOPES.core)]);
+        const hasBody = opts.body !== undefined || opts.rawBody !== undefined;
         const res = await this.fetchFn(url, {
           method,
-          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...opts.headers },
-          ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
+          headers: {
+            Authorization: `Bearer ${token}`, Accept: type === 'json' ? 'application/json' : '*/*',
+            ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...opts.headers,
+          },
+          ...(hasBody ? { body: opts.rawBody ?? JSON.stringify(opts.body) } : {}),
         });
-        if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
-        if (RETRYABLE.has(res.status) && attempt < this.maxRetries) {
+        if (res.ok) {
+          if (res.status === 204) return undefined as T;
+          return (type === 'text' ? await res.text() : type === 'arrayBuffer' ? await res.arrayBuffer() : await res.json()) as T;
+        }
+        if (RETRYABLE.has(res.status) && attempt < limit) {
           const ra = Number(res.headers.get('Retry-After'));
           const backoff = Number.isFinite(ra) && ra > 0 ? ra * 1000 : Math.min(30_000, 500 * 2 ** attempt);
           await this.sleep(backoff + Math.floor(Math.random() * 250));
@@ -80,6 +96,17 @@ export class GraphClient {
       }
     });
   }
+
+  /** One authenticated call whose Response is returned untouched: no retry, no throw on error statuses. For diagnostics. */
+  async raw(method: string, pathOrUrl: string, opts: { rawBody?: string | ArrayBuffer | Blob; scopes?: readonly string[]; headers?: Record<string, string> } = {}): Promise<Response> {
+    const url = this.url(pathOrUrl);
+    return this.slot(async () => {
+      const token = await this.o.getToken([...(opts.scopes ?? SCOPES.core)]);
+      return this.fetchFn(url, { method, headers: { Authorization: `Bearer ${token}`, ...opts.headers }, ...(opts.rawBody !== undefined ? { body: opts.rawBody } : {}) });
+    });
+  }
+
+  private url(pathOrUrl: string) { return pathOrUrl.startsWith('http') ? pathOrUrl : this.baseUrl + pathOrUrl; }
 
   /** Follow @odata.nextLink until exhausted. */
   async getAll<T>(path: string, opts: { headers?: Record<string, string> } = {}): Promise<T[]> {

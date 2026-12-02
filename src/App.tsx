@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createAuth } from './auth';
 import type { Account, AuthAdapter } from './auth/types';
@@ -18,6 +18,9 @@ import { MeetingsPage } from './ui/MeetingsPage';
 import { TaskDrawer } from './ui/TaskDrawer';
 import { ToastProvider } from './ui/toast';
 import { BoardRoot } from './ui/board/BoardProvider';
+
+// Development spike, present only when VITE_GRAPH_SPIKE=1 (the condition is replaced at build time, so production has no trace of it).
+const GraphSpikePage = import.meta.env.VITE_GRAPH_SPIKE === '1' ? lazy(() => import('./dev/GraphSpikePage')) : null;
 import { EngineeringProvider } from './engineering/session';
 import { EngineeringPage } from './engineering/EngineeringPage';
 import { QuickAdd } from './ui/QuickAdd';
@@ -98,7 +101,7 @@ function Authed({ store, account, signOut }: { store: OpsStore; account: Account
       <BoardRoot>
       <EngineeringProvider active={page === 'engineering'}>
         <Shell>
-          {page === 'settings' ? <SettingsPage /> : page === 'admin' ? <AdminPage /> : page === 'engineering' ? <EngineeringPage /> : page === 'crm' ? <CrmWorkspace />
+          {page === 'dev' && GraphSpikePage ? <Suspense fallback={null}><GraphSpikePage /></Suspense> : page === 'settings' ? <SettingsPage /> : page === 'admin' ? <AdminPage /> : page === 'engineering' ? <EngineeringPage /> : page === 'crm' ? <CrmWorkspace />
             : page === 'tasks' && view === 'milestones' ? <MilestonesPage /> : page === 'tasks' && view === 'triage' ? <TriagePage /> : page === 'tasks' && view === 'meetings' ? <MeetingsPage /> : <TasksPage />}
         </Shell>
       </EngineeringProvider>
