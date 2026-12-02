@@ -4,10 +4,12 @@ import { SCOPES } from '../graph/client';
 import type { Account, AuthAdapter } from './types';
 
 /**
- * Where Microsoft returns the browser. In development this is the local origin: a fixed production address would send the sign-in
- * response to the deployed site, and the local app would never see an account (a sign-in loop). Production uses the configured address.
+ * Where Microsoft returns the browser. On a local address (the dev server, or a production build served locally) this is the local
+ * origin: a fixed production address would send the sign-in response to the deployed site, and the local app would never see an
+ * account (a sign-in loop). Anywhere else the configured address is used.
  */
-const redirectUri = () => (import.meta.env.DEV ? location.origin + import.meta.env.BASE_URL : config.redirectUri);
+const isLocalHost = () => ['localhost', '127.0.0.1'].includes(location.hostname);
+const redirectUri = () => (isLocalHost() ? location.origin + import.meta.env.BASE_URL : config.redirectUri);
 
 /** Authorization code flow with PKCE, single tenant, no client secret. Tokens live in sessionStorage only. */
 export function createMsalAdapter(): AuthAdapter {
