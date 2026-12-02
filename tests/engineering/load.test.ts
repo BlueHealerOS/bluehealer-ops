@@ -10,7 +10,7 @@ describe('loadBundle with the dummy bracket fixture', () => {
     expect(b.problems).toEqual([]);
     expect(b.manifest.bundle_id).toBe('dummy-bracket');
     expect(b.manifest.classification).toBe('public-fixture');
-    expect(b.trace).toHaveLength(10);
+    expect(b.trace).toHaveLength(12);
     expect(b.reviews.map((r) => r.id)).toEqual(['R-0001', 'R-0002']);
     expect(b.graph?.gaps).toEqual([{ id: 'DEMO-DO-002', reason: 'no_verification' }]);
     expect(modelFiles(b)).toEqual(['models/bracket.glb']);
@@ -44,7 +44,7 @@ describe('versions and validation', () => {
   it('reports a trace file that breaks the schema', async () => {
     const files = { ...base.files, 'trace/demo-x.md': '---\nid: DEMO-X-1\ntype: nonsense\ntitle: x\nlinks: []\nstatus: draft\n---\n' };
     const b = await loadBundle(memoryFS(files));
-    expect(b.trace).toHaveLength(10);
+    expect(b.trace).toHaveLength(12);
     expect(b.problems.join(' ')).toContain('trace schema');
   });
 });
@@ -63,5 +63,25 @@ describe('front matter', () => {
   it('keeps markup in the body as plain text', () => {
     const { body } = parseFrontMatter('---\nid: A\n---\n<img src=x onerror=alert(1)>\n');
     expect(body).toContain('<img');
+  });
+});
+
+describe('trace schema 0.2', () => {
+  const base = fixtureFS();
+  it('loads assumption and glossary items and ids that contain a dot', async () => {
+    const b = await loadBundle(base);
+    expect(b.problems).toEqual([]);
+    const byId = new Map(b.trace.map((t) => [t.id, t]));
+    expect(byId.get('DEMO-AS-1.1')?.type).toBe('assumption');
+    expect(byId.get('DEMO-GL-1')?.type).toBe('glossary');
+    expect(b.graph?.nodes.map((n) => n.id)).toContain('DEMO-AS-1.1');
+    expect(b.graph?.edges).toContainEqual({ from: 'DEMO-DI-001', to: 'DEMO-AS-1.1', type: 'traces_to' });
+  });
+  it('still rejects an id with a space, a lower-case letter or a leading dot', async () => {
+    for (const id of ['DEMO AS-1', 'demo-as-1', '.DEMO-AS-1']) {
+      const files = { ...base.files, 'trace/demo-bad.md': `---\nid: ${id}\ntype: assumption\ntitle: x\nlinks: []\nstatus: draft\n---\n` };
+      const b = await loadBundle(memoryFS(files));
+      expect(b.problems.join(' ')).toContain('trace schema');
+    }
   });
 });

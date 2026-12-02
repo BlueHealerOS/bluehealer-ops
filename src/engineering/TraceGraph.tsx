@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import cytoscape, { type Core } from 'cytoscape';
 import type { Bundle, TraceType } from './types';
 
-const COLUMN: Record<TraceType, number> = { user_need: 0, design_input: 1, design_output: 2, verification: 3, validation: 3, risk: 3, risk_control: 3 };
-const COLUMN_LABEL = ['User needs', 'Design inputs', 'Design outputs', 'Verification'];
+const COLUMN: Record<TraceType, number> = { user_need: 0, design_input: 1, design_output: 2, verification: 3, validation: 3, risk: 3, risk_control: 3, assumption: 4, glossary: 5 };
+const COLUMN_LABEL = ['User needs', 'Design inputs', 'Design outputs', 'Verification', 'Assumptions', 'Glossary'];
 export const TYPE_LABEL: Record<TraceType, string> = {
-  user_need: 'User need', design_input: 'Design input', design_output: 'Design output', verification: 'Verification', validation: 'Validation', risk: 'Risk', risk_control: 'Risk control',
+  user_need: 'User need', design_input: 'Design input', design_output: 'Design output', verification: 'Verification', validation: 'Validation', risk: 'Risk', risk_control: 'Risk control', assumption: 'Assumption', glossary: 'Glossary term',
 };
 const GAP_LABEL = { no_verification: 'No verification', no_design_output: 'No design output', no_design_input: 'No design input' } as const;
 const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -41,7 +41,7 @@ export default function TraceGraph({ bundle }: { bundle: Bundle }) {
       const stub = document.createElement('meta'); stub.id = '__________cytoscape_stylesheet'; document.head.appendChild(stub);
     }
     const danger = token('--color-danger', '#b42318'), primary = token('--color-primary', '#2f80c9'), ink = token('--color-ink', '#414042'), hair = token('--color-hairline', '#dcdce0');
-    const rows = [0, 0, 0, 0];
+    const rows = COLUMN_LABEL.map(() => 0);
     const nodes = [...graph.nodes].sort((a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id)).map((n) => {
       const col = COLUMN[n.type];
       const gap = gaps.get(n.id);
@@ -88,8 +88,8 @@ export default function TraceGraph({ bundle }: { bundle: Bundle }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink-muted">Click an item to highlight everything upstream and downstream of it. Items with a red outline and a bracketed note have a gap.</p>
-      <div className="overflow-x-auto rounded-card border border-hairline bg-surface">
-        <div ref={el} role="img" aria-label={`Trace graph with ${graph.nodes.length} items and ${graph.gaps.length} gaps. The list below has the same items.`} style={{ height: 460, minWidth: 900 }} />
+      <div className="overflow-x-auto rounded-card border border-hairline bg-surface" role="region" aria-label="Trace graph, scrolls sideways" tabIndex={0}>
+        <div ref={el} role="img" aria-label={`Trace graph with ${graph.nodes.length} items and ${graph.gaps.length} gaps. The list below has the same items.`} style={{ height: 460, minWidth: 1360 }} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <section aria-labelledby="items-h" className="card">

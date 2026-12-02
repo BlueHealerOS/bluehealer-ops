@@ -1,6 +1,6 @@
 export type Vec3 = [number, number, number];
 export type ReviewStatus = 'open' | 'agent_replied' | 'proposed_resolved' | 'resolved' | 'wont_fix';
-export type TraceType = 'user_need' | 'design_input' | 'design_output' | 'verification' | 'validation' | 'risk' | 'risk_control';
+export type TraceType = 'user_need' | 'design_input' | 'design_output' | 'verification' | 'validation' | 'risk' | 'risk_control' | 'assumption' | 'glossary';
 
 export interface Manifest {
   schema: string; bundle_id: string; title: string; classification: 'public-fixture' | 'private'; created: string;

@@ -1,7 +1,13 @@
 {
-  "schema": "graph/0.1",
+  "schema": "graph/0.2",
   "generated": "2026-11-30T02:49:07+00:00",
   "nodes": [
+    {
+      "id": "DEMO-AS-1.1",
+      "type": "assumption",
+      "title": "Service load is 400 N",
+      "file": "trace/demo-as-1.1.md"
+    },
     {
       "id": "DEMO-DI-001",
       "type": "design_input",
@@ -31,6 +37,12 @@
       "type": "design_output",
       "title": "Overall height 66 mm",
       "file": "trace/demo-do-003.md"
+    },
+    {
+      "id": "DEMO-GL-1",
+      "type": "glossary",
+      "title": "Envelope",
+      "file": "trace/demo-gl-1.md"
     },
     {
       "id": "DEMO-UN-001",
@@ -102,6 +114,16 @@
     {
       "from": "DEMO-VER-003",
       "to": "DEMO-DO-001",
+      "type": "traces_to"
+    },
+    {
+      "from": "DEMO-DI-001",
+      "to": "DEMO-AS-1.1",
+      "type": "traces_to"
+    },
+    {
+      "from": "DEMO-DI-002",
+      "to": "DEMO-GL-1",
       "type": "traces_to"
     }
   ],
