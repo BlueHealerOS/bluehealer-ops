@@ -33,7 +33,7 @@ D20 to D22 stand. D28 to D33 are the recommended options from the considerations
 
 ## 3. Architecture
 - Code in the public repo `BlueHealerOS/bluehealer-ops`: `src/crm/` (UI), `src/crm/model/` (pure functions: ranking, dedupe, derived fields, waiting-on, effectiveness), `src/crm/graph/` (List client), `config/crm-ranking.json` (weights, versioned), `fixtures/crm/` (invented data), `scripts/crm/` (provisioning, pilot, import, export).
-- Data in three SharePoint Lists on the founders-only site the app already uses (Stage 0 confirms which): `CRM Organizations`, `CRM People`, `CRM Interactions`, plus `CRM Merge Log`.
+- Data in three SharePoint Lists on the founders-only site the app already uses (Stage 0 confirms which): `CRM Organizations`, `CRM People`, `CRM Interactions`, plus `CRM Merge Log`. These four are the only record of contacts: Tasks (Person), Programs (Organization) and Triage (CRM interaction) use them too, and Admin provisions them together with the other lists, CRM lists first.
 - Data access: Microsoft Graph `sites/{site}/lists/{list}/items` with `expand=fields`, paged through `@odata.nextLink`. Writes use PATCH with `If-Match` on the item eTag; a 412 shows "This record changed. Reload to see the update." No new Graph scopes without asking.
 - Records are held in memory for the session only. Nothing from the Lists is written to localStorage, IndexedDB, analytics, logs or the console. Reload re-fetches.
 - Fixture mode: when the app runs on localhost with `?fixture=crm`, or in tests, the Graph client is replaced by an in-memory adapter seeded from `fixtures/crm/`. All screenshots and recordings use fixture mode.
@@ -131,6 +131,7 @@ Export
 Accessibility and layout: keyboard reach for every row action, visible focus ring, works at 390 px with Today as a single column and actions in a sheet; UI copy in sentence case, no em dashes.
 
 ## 7. Import from the hub (dry-run first)
+- The preferred path is the Admin page (Seed and one-time imports, Hub export): choose the JSON written by `scripts/hub-export.mjs`, read the dry-run counts, download the report, type its confirmation code, then Import now. It uses the same planner as the script, needs no token, creates new rows only, and choosing the file again afterwards shows 0 new. The script below remains for dry runs and as an alternative.
 - `scripts/crm/import-hub.mjs --hub <path> --out <gitignored dir>` reads frontmatter only from `registers/People/*.md` and `registers/Companies/*.md`, maps fields (mapping table written in Stage 0 and approved by Santiago), normalizes, and runs the dedupe rules against each other and against the current Lists (read-only Graph call with Santiago's signed-in token, or an exported CSV if the script cannot sign in).
 - Output: a report with counts and a row per record: new, match (with which field), conflict (identity field differs), skipped (with reason). Imported people get Stage Mapped by default unless the hub note shows a contact in the last 12 months, in which case Active, with that date as LastTwoWayAt and an Interaction "Imported last contact" of type email, direction two-way.
 - `--apply` writes only after Santiago has read the report and typed the report's hash as `--confirm <hash>`. Santiago runs `--apply` himself. Claude Code never runs it.

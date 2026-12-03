@@ -1,6 +1,6 @@
 # Provisioning the CRM lists (Santiago runs this)
 
-Claude Code never runs provisioning. Nothing here deletes, renames or edits an existing list. Only four new lists are created: `CRM Organizations`, `CRM People`, `CRM Interactions`, `CRM Merge Log`. The Phase 1 lists (People, Organizations, Interactions and the rest) are not touched.
+Claude Code never runs provisioning. Nothing here deletes, renames or edits an existing list. Only four new lists are created: `CRM Organizations`, `CRM People`, `CRM Interactions`, `CRM Merge Log`. The other lists are not touched. Contacts exist only in these four lists; the older People, Organizations and Interactions lists are no longer part of the schema. The Admin page now creates these four first and then the rest, so the script is an alternative, not a requirement. If a real Tasks or Programs list was created earlier with a lookup to the old lists, the Admin Activation check shows it under Wrong lookups; provisioning never edits an existing column.
 Schemas: [lists/README.md](lists/README.md) and one JSON file per list in [lists/](lists/). The schema version printed below must match the one in that README.
 
 ## Before you start

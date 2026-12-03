@@ -53,7 +53,7 @@ In the BlueHealerOps site, Documents library, create `routine` and inside it `pr
 3. Open a pull request that sets `config/tenant.json` to the real tenant ID, client ID and site path. Identifiers only.
 
 ## 8. Provision the lists
-Sign in to the deployed app as Santiago, open Admin, press Dry run, review, then Apply. Run it a second time: it must report that everything is up to date. Then, in Microsoft Lists, open each list, List settings, Versioning settings, and confirm item version history is on (to verify the default).
+Sign in to the deployed app as Santiago and open Admin. First press Run activation check: it reads the site and lists without writing anything and shows, for every list, whether it exists, how many columns or choices are missing, whether a lookup points at the wrong list, and how many items it holds. Contacts live only in the four CRM lists (`CRM Organizations`, `CRM People`, `CRM Interactions`, `CRM Merge Log`); Admin creates them first because Tasks and Programs look them up. Then press Dry run, review, then Apply. Run it a second time: it must report that everything is up to date. Then, in Microsoft Lists, open each list, List settings, Versioning settings, and confirm item version history is on (Graph cannot read this, so the check panel cannot show it). The full ordered activation sequence, with what to paste back, is in [ACTIVATION.md](ACTIVATION.md).
 
 ## 9. Smoke tests that settle the open items
 1. Role: after provisioning succeeds with `owner`, change the grant to `write` (delete and re-create it) and press Dry run. If reading and writing items still work, keep `write`. If list creation is the only thing that fails, keep `write` and use `owner` only when the schema changes.
