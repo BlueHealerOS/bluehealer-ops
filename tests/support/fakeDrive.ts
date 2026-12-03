@@ -6,7 +6,8 @@ export interface DriveRequest { method: string; path: string; query: string; hea
 
 export function createFakeDrive(init: { pageSize?: number; throttleNext?: number; library?: string } = {}) {
   const files = new Map<string, DFile>();
-  const state = { pageSize: init.pageSize ?? 200, throttleNext: init.throttleNext ?? 0, requests: [] as DriveRequest[] };
+  const state = { pageSize: init.pageSize ?? 200, throttleNext: init.throttleNext ?? 0, omitParentPath: false, requests: [] as DriveRequest[] };
+  const log: { path: string; deleted: boolean }[] = []; // change feed, in order
   const library = init.library ?? 'Engineering Bundles';
   let ids = 0;
   const etag = (f: DFile) => `"{${f.id}},${f.seq}"`;
@@ -22,8 +23,18 @@ export function createFakeDrive(init: { pageSize?: number; throttleNext?: number
     const f: DFile = { id: old?.id ?? `item-${++ids}`, seq: (old?.seq ?? 0) + 1, modified: new Date(1_700_000_000_000 + (old?.seq ?? 0) * 1000 + ids).toISOString() };
     if (typeof content === 'string') f.text = content; else f.bytes = content;
     files.set(path, f);
+    log.push({ path, deleted: false });
     return f;
   }
+  /** Remove a file as if another writer had deleted it. */
+  function drop(path: string) { const f = files.get(path); files.delete(path); if (f) log.push({ path, deleted: true }); deletedIds.set(path, f?.id ?? ''); }
+  const deletedIds = new Map<string, string>();
+  const feedItem = (path: string, deleted: boolean) => {
+    const name = path.split('/').pop()!; const dir = path.split('/').slice(0, -1).join('/');
+    if (deleted) return { id: deletedIds.get(path) ?? '', name, deleted: {} };
+    const f = files.get(path)!;
+    return { ...item(name, f), ...(state.omitParentPath ? {} : { parentReference: { path: `/drives/drive-1/root:/${dir}` } }) };
+  };
   const dirExists = (dir: string) => dir === '' || [...files.keys()].some((k) => k.startsWith(dir + '/'));
 
   const fetchFn: typeof fetch = async (input, init) => {
@@ -36,8 +47,16 @@ export function createFakeDrive(init: { pageSize?: number; throttleNext?: number
 
     const p = u.pathname.replace(/^\/v1\.0/, '');
     if (/^\/sites\/[^/]+:\/sites\/\w+$/.test(p)) return json(200, { id: 'site-1' });
-    if (p === '/sites/site-1/drives') return json(200, { value: [{ id: 'drive-0', name: 'Documents' }, { id: 'drive-1', name: library }] });
+    if (/^\/sites\/[^/]+\/drives$/.test(p)) return json(200, { value: [{ id: 'drive-0', name: 'Documents' }, { id: 'drive-1', name: library }] });
 
+    if (p === '/drives/drive-1/root/delta') {
+      const token = u.searchParams.get('token');
+      const since = token === null ? 0 : Number(token);
+      const latest = new Map<string, boolean>();
+      if (token === null) for (const k of files.keys()) latest.set(k, false);
+      else for (const e of log.slice(since)) latest.set(e.path, e.deleted);
+      return json(200, { value: [...latest].map(([path, deleted]) => feedItem(path, deleted)), '@odata.deltaLink': `${u.origin}/v1.0/drives/drive-1/root/delta?token=${log.length}` });
+    }
     const m = /^\/drives\/drive-1\/root:\/(.+?)(?::\/(content|children))?$/.exec(p);
     if (!m) return err(400, 'unsupported');
     const path = m[1]!.split('/').map(decodeURIComponent).join('/');
@@ -77,5 +96,5 @@ export function createFakeDrive(init: { pageSize?: number; throttleNext?: number
     return json(200, item(path.split('/').pop()!, f));
   }
   ;
-  return { fetchFn, files, put, state, etagOf: (path: string) => (files.get(path) ? etag(files.get(path)!) : undefined) };
+  return { fetchFn, files, put, drop, state, etagOf: (path: string) => (files.get(path) ? etag(files.get(path)!) : undefined) };
 }

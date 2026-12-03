@@ -31,7 +31,7 @@ export function ReviewPage({ session, bundle }: { session: Session; bundle: Bund
   const model = useModel(session, bundle);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ placement: Placement | null; title: string; text: string } | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<{ message: string; changed: boolean } | null>(null);
 
   const pins = useMemo(() => bundle.reviews
     .filter((r) => r.anchor.type === 'model' && r.anchor.point && r.status !== 'resolved' && r.status !== 'wont_fix')
@@ -45,7 +45,7 @@ export function ReviewPage({ session, bundle }: { session: Session; bundle: Bund
       title: draft.title.trim(), text: draft.text.trim(),
       anchor: { type: 'model', file: model.path, part: p?.part ?? null, point: p?.point ?? null, camera: p?.camera ?? null, trace_id: null },
     });
-    if (!r.ok) { setFormError(r.message); return; }
+    if (!r.ok) { setFormError({ message: r.message, changed: r.reason === 'changed' }); return; }
     setFormError(null); setDraft(null); setSelected(r.item.id); await session.reload();
   };
 
@@ -74,7 +74,7 @@ export function ReviewPage({ session, bundle }: { session: Session; bundle: Bund
               <input id="new-title" className="input" required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} autoFocus />
               <label className="block text-sm font-medium" htmlFor="new-text">Comment</label>
               <textarea id="new-text" className="input" rows={3} required value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
-              {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
+              {formError && <p role="alert" className="text-sm text-danger">{formError.message}{formError.changed && <> <button type="button" className="underline" onClick={() => { setFormError(null); setDraft(null); void session.reload(); }}>Reload</button></>}</p>}
               <div className="flex gap-2"><button className="btn btn-primary" type="submit" disabled={!fs.writable}>Save item</button><button type="button" className="btn" onClick={() => setDraft(null)}>Cancel</button></div>
             </form>
           ) : (

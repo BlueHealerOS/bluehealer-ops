@@ -52,3 +52,6 @@ export const writeFile = (page: Page, path: string, content: string | { b64: str
   const w = await (await d.getFileHandle(name, { create: true })).createWritable();
   await w.write(typeof c === 'string' ? c : Uint8Array.from(atob((c as { b64: string }).b64), (ch) => ch.charCodeAt(0))); await w.close();
 }, [path, content] as const);
+
+/** The folder-based tests run in local mode, which is an optional mode now that the company library is the default source. */
+export const localSource = (page: Page) => page.addInitScript(() => localStorage.setItem('bh-eng-source', 'local'));

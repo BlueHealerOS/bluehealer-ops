@@ -25,7 +25,7 @@ const clean = (path: string) => {
 };
 
 interface Item { id?: string; name?: string; eTag?: string; lastModifiedDateTime?: string; folder?: unknown; file?: unknown }
-interface Meta { etag?: string; modified: number | null }
+interface Meta { etag?: string; id?: string; modified: number | null }
 
 const drives = new WeakMap<GraphClient, Map<string, Promise<string>>>();
 /** The drive id of a library, found by name. One lookup per client, site and library. */
@@ -47,6 +47,15 @@ export function resolveLibrary(client: GraphClient, site: LibrarySite, libraryNa
   return p;
 }
 
+/** The bundles in the library: the folders directly under bundles/. A missing bundles folder is an empty library. */
+export async function listBundles(client: GraphClient, site: LibrarySite, libraryName: string): Promise<string[]> {
+  const drive = await resolveLibrary(client, site, libraryName);
+  try {
+    const items = await client.getAll<Item>(`/drives/${drive}/root:/bundles:/children?${SELECT}&$top=200`, { maxRetries: 1 });
+    return items.filter((i) => i.folder && i.name && !i.name.startsWith('.')).map((i) => i.name!).sort();
+  } catch (e) { if (e instanceof GraphError && e.status === 404) return []; throw e; }
+}
+
 export class GraphFS implements BundleFS {
   readonly name: string;
   readonly writable = true;
@@ -63,9 +72,15 @@ export class GraphFS implements BundleFS {
     return this.o.client.request<T>(method, url, { maxRetries: 1, ...opts });
   }
   private note(path: string, it: Item) {
-    this.meta.set(clean(path), { etag: it.eTag, modified: it.lastModifiedDateTime ? Date.parse(it.lastModifiedDateTime) : null });
+    this.meta.set(clean(path), { etag: it.eTag, id: it.id, modified: it.lastModifiedDateTime ? Date.parse(it.lastModifiedDateTime) : null });
   }
   private isNotFound(e: unknown) { return e instanceof GraphError && e.status === 404; }
+
+  /** The eTag this tab last saw for a path inside the bundle (from a listing, a read or its own write). */
+  etagOf(path: string): string | undefined { return this.meta.get(clean(path))?.etag; }
+  /** The bundle-relative path of an item this tab has seen, by item id. Used when a change feed omits the parent path. */
+  pathOfId(id: string): string | undefined { for (const [p, m] of this.meta) if (m.id === id) return p; return undefined; }
+  get options(): GraphFSOptions { return this.o; }
 
   /** Forget what was learned about eTags so the next read asks again. Cached contents stay, keyed by eTag. */
   refresh() { this.meta.clear(); }
