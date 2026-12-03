@@ -30,9 +30,9 @@ describe('OpsStore', () => {
   });
   it('rejects currency figures in free text (no deal data)', async () => {
     const { store } = await provisioned();
-    await expect(store.create('Interactions', { Title: 'Call', Summary: 'They offered $250,000 at a cap' })).rejects.toBeInstanceOf(DealDataError);
-    await expect(store.update('People', 1, { NextStep: 'Send USD 5000 wire' })).rejects.toBeInstanceOf(DealDataError);
-    await expect(store.create('Interactions', { Title: 'Call', Summary: 'Discussed trial design.' })).resolves.toBeTruthy();
+    await expect(store.create('Tasks', { Title: 'Call', Description: 'They offered $250,000 at a cap' })).rejects.toBeInstanceOf(DealDataError);
+    await expect(store.update('Tasks', 1, { OutcomeNote: 'Send USD 5000 wire' })).rejects.toBeInstanceOf(DealDataError);
+    await expect(store.create('Tasks', { Title: 'Call', Description: 'Discussed trial design.' })).resolves.toBeTruthy();
   });
   it('refuses unknown columns instead of writing them', async () => {
     const { store } = await provisioned();

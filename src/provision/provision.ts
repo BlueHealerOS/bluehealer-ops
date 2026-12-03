@@ -1,7 +1,7 @@
 import type { GraphClient } from '../graph/client.ts';
 import { creationOrder, type Column, type ListDef } from '../schema/lists.ts';
 
-interface RemoteColumn { id: string; name: string; choice?: { choices?: string[] } }
+interface RemoteColumn { id: string; name: string; choice?: { choices?: string[] }; lookup?: { listId?: string } }
 
 export interface ListPlan {
   list: ListDef;
@@ -9,6 +9,8 @@ export interface ListPlan {
   create: boolean;
   missingColumns: Column[];
   missingChoices: { column: Column; remoteId: string; values: string[]; all: string[] }[];
+  /** Lookup columns that exist but point at a different list than the schema names. Reported only; provisioning never edits an existing column. */
+  lookupMismatches?: string[];
 }
 export interface ProvisionPlan { siteId: string; lists: ListPlan[]; changes: number }
 
@@ -38,6 +40,7 @@ export async function planProvision(client: GraphClient, siteId: string, lists: 
   const byName = new Map(remote.map((l) => [l.displayName, l.id]));
   const plans: ListPlan[] = [];
   let changes = 0;
+  const idOf = (n: string) => byName.get(n);
   for (const list of creationOrder(lists)) {
     const listId = byName.get(list.name);
     if (!listId) {
@@ -56,7 +59,11 @@ export async function planProvision(client: GraphClient, siteId: string, lists: 
       const values = c.choices.filter((v) => !existing.includes(v));
       if (values.length) missingChoices.push({ column: c, remoteId: r.id, values, all: [...existing, ...values] });
     }
-    plans.push({ list, listId, create: false, missingColumns, missingChoices });
+    const lookupMismatches = list.columns.filter((c) => {
+      const r = have.get(c.name);
+      return c.type === 'lookup' && r?.lookup?.listId !== undefined && idOf(c.lookup!) !== undefined && r.lookup.listId !== idOf(c.lookup!);
+    }).map((c) => c.name);
+    plans.push({ list, listId, create: false, missingColumns, missingChoices, ...(lookupMismatches.length ? { lookupMismatches } : {}) });
     changes += missingColumns.length + missingChoices.length;
   }
   return { siteId, lists: plans, changes };

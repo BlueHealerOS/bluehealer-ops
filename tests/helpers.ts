@@ -1,7 +1,7 @@
 import { GraphClient } from '../src/graph/client';
 import { OpsStore } from '../src/graph/store';
 import { createFakeGraph } from './support/fakeGraph';
-import { LISTS } from '../src/schema/lists';
+import { ALL_LISTS } from '../src/schema/all';
 import { applyProvision, planProvision } from '../src/provision/provision';
 
 export function makeEnv(init = {}) {
@@ -12,7 +12,7 @@ export function makeEnv(init = {}) {
 }
 export async function provisioned(init = {}) {
   const env = makeEnv(init);
-  const plan = await planProvision(env.client, await env.store.siteId(), LISTS);
+  const plan = await planProvision(env.client, await env.store.siteId(), ALL_LISTS);
   await applyProvision(env.client, plan);
   env.store.invalidate();
   return env;

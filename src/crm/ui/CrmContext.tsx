@@ -6,6 +6,7 @@ import type { RankingConfig } from '../model/types.ts';
 import { GraphRepo } from '../graph/graphRepo.ts';
 import type { CrmRepo } from '../graph/repo.ts';
 import { CrmService } from '../service.ts';
+import { describeGraphError } from '../../provision/activation.ts';
 import { useOps } from '../../ui/ctx';
 import { useNow } from '../../ui/data';
 import { Ctx, type CrmActions, type CrmCtx, type SheetState, type Toast } from './crmCtx';
@@ -45,7 +46,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     if (!service) return;
     setError(null);
-    try { setData(await service.load()); } catch (e) { setError((e as Error).message); }
+    try { setData(await service.load()); } catch (e) { setError(describeGraphError(e)); }
   }, [service]);
   useEffect(() => { void reload(); }, [reload]);
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseHubExport, planCuratedImport, planHubImport, planTrelloImport, seedMilestones } from '../src/ui/importRunner';
 import type { HubRecord } from '../src/domain/imports';
-import type { OrgFull, PersonFull } from '../src/domain/types';
+import { GraphRepo } from '../src/crm/graph/graphRepo';
+import { CRM_ORGANIZATIONS, CRM_PEOPLE } from '../src/crm/schema';
 import { provisioned } from './helpers';
 
 const recs: HubRecord[] = [
@@ -10,31 +11,25 @@ const recs: HubRecord[] = [
   { kind: 'person', file: 'Casey Fictional.md', fields: { organization: '[[Missing Org]]', relationship: 'Scheduling contact', owner: 'shared' } },
 ];
 
-describe('hub import', () => {
-  it('reports a dry run, imports, links people to organizations, and is idempotent', async () => {
+describe('hub import into the CRM lists', () => {
+  const opts = { today: '2026-11-25', sharedOwner: 'Santiago' as const };
+  it('plans without writing, requires the typed hash, creates organizations and people, and a second run plans nothing new', async () => {
     const { store } = await provisioned();
-    const plan = await planHubImport(store, recs);
-    expect(plan.report).toMatchObject({ create: 3, unresolvedOrgs: 1, unmappedRelationships: 1, tierConverted: 1 });
-    expect(await store.items('People')).toHaveLength(0); // dry run wrote nothing
-    expect(await plan.run()).toContain('Created 1 organizations and 2 people');
-    const [org] = await store.items<OrgFull>('Organizations');
-    const people = await store.items<PersonFull>('People');
-    const avery = people.find((p) => p.Title === 'Avery Placeholder')!;
-    expect(avery).toMatchObject({ OrganizationLookupId: org!.id, Tier: 'B', LastContactSeed: '2026-10-01', RelationshipType: 'customer discovery' });
-    expect(people.find((p) => p.Title === 'Casey Fictional')?.OrganizationLookupId).toBeUndefined();
-    const again = await planHubImport(store, recs);
-    expect(again.report).toMatchObject({ create: 0, unchanged: 3 });
-  });
-  it('never overwrites a field a founder edited, only fills blanks', async () => {
-    const { store } = await provisioned();
-    await (await planHubImport(store, recs)).run();
-    const avery = (await store.items<PersonFull>('People')).find((p) => p.Title === 'Avery Placeholder')!;
-    await store.update('People', avery.id, { Role: 'Edited by founder' });
-    const changed: HubRecord[] = [recs[0]!, { ...recs[1]!, fields: { ...recs[1]!.fields, role: 'Hub role', phone: '555-0100' } }, recs[2]!];
-    await (await planHubImport(store, changed)).run();
-    const after = (await store.items<PersonFull>('People')).find((p) => p.Title === 'Avery Placeholder')!;
-    expect(after.Role).toBe('Edited by founder'); // founder's value kept
-    expect(after.Phone).toBe('555-0100'); // blank field filled from the hub
+    const repo = new GraphRepo(store);
+    const plan = await planHubImport(repo, recs, opts);
+    expect(plan.report).toMatchObject({ 'organizations new': 1, 'people new': 1, 'people skipped': 1, 'new people Active': 1 });
+    expect(await repo.listAll(CRM_PEOPLE)).toHaveLength(0); // dry run wrote nothing
+    await expect(plan.run('wrong-hash')).rejects.toThrow(/does not match/);
+    expect(await repo.listAll(CRM_PEOPLE)).toHaveLength(0); // refused before any write
+    expect(await plan.run(plan.hash)).toContain('Created 1 organizations, 1 people and 1 interactions');
+    const orgs = await repo.listAll(CRM_ORGANIZATIONS);
+    const people = await repo.listAll(CRM_PEOPLE);
+    expect(orgs.map((o) => o.fields.Title)).toContain('Example Clinic');
+    expect(people[0]!.fields).toMatchObject({ Title: 'Avery Placeholder', Stage: 'Active', SourceId: 'registers/People/Avery Placeholder.md' });
+    const again = await planHubImport(repo, recs, opts);
+    expect(again.report).toMatchObject({ 'organizations new': 0, 'people new': 0, 'organizations match': 1, 'people match': 1 });
+    expect(await again.run(again.hash)).toContain('Created 0 organizations, 0 people and 0 interactions');
+    expect(await repo.listAll(CRM_PEOPLE)).toHaveLength(1);
   });
   it('rejects a file that is not a hub export', () => {
     expect(() => parseHubExport('{"a":1}')).toThrow(/not a hub export/);

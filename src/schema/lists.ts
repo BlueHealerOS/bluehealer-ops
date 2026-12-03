@@ -43,6 +43,10 @@ const common = (): Column[] => [
 ];
 const sensitivityOnly = (): Column[] => [ch('Sensitivity', C.SENSITIVITY, { indexed: true, default: 'normal' })];
 
+/** Contacts live in the CRM lists (src/crm/schema.ts); these are the same display names, repeated here to avoid a circular import (a test keeps them equal). */
+export const CRM_PEOPLE_LIST = 'CRM People';
+export const CRM_ORGANIZATIONS_LIST = 'CRM Organizations';
+
 export const LISTS: ListDef[] = [
   { name: 'Milestones', description: 'Milestones with approval gates and evidence.', columns: [
     note('Description'), date('TargetDate', true), date('BaselineDate'),
@@ -64,22 +68,8 @@ export const LISTS: ListDef[] = [
   { name: 'KPIMeasurements', description: 'KPI values over time.', columns: [
     look('KPI', 'KPIs'), dt('PeriodStart', true), num('Value'), t('Note'), ...sensitivityOnly(),
   ] },
-  { name: 'Organizations', description: 'CRM organizations.', columns: [
-    ch('OrgType', C.ORG_TYPES, { indexed: true }), url('Website'), t('Aliases'), ...common(),
-  ] },
-  { name: 'People', description: 'CRM contacts, including investors as ordinary contacts.', columns: [
-    look('Organization', 'Organizations'), t('Role'), t('Email', { indexed: true }), t('Phone'), url('LinkedIn'),
-    ch('RelationshipType', C.RELATIONSHIP_TYPES, { indexed: true }), look('IntroducedBy', 'People'),
-    ch('IntroChannel', C.INTRO_CHANNELS), date('IntroDate'), ch('Tier', C.TIERS), num('CadenceDays'),
-    date('LastContactSeed'), date('LastContact', true), date('NextFollowUp', true),
-    ch('Stage', C.ALL_STAGES, { indexed: true }), t('NextStep', { max: 255 }), t('Aliases'), ...common(),
-  ] },
-  { name: 'Interactions', description: 'Logged contacts with people. No counsel, equity, tax, banking or deal content.', columns: [
-    date('Date', true), ch('InteractionType', C.INTERACTION_TYPES), ids('PeopleIds'), look('Person', 'People'),
-    note('Summary', 2000), num('FollowUpTaskId'), url('SourceLink'), ...common(),
-  ] },
   { name: 'Programs', description: 'Grants, competitions and other programs. No award amounts.', columns: [
-    look('Organization', 'Organizations'), ch('ProgramType', C.PROGRAM_TYPES), t('Benefit'), note('Eligibility'), url('Url'), t('Cycle'), ...common(),
+    look('Organization', CRM_ORGANIZATIONS_LIST), ch('ProgramType', C.PROGRAM_TYPES), t('Benefit'), note('Eligibility'), url('Url'), t('Cycle'), ...common(),
   ] },
   { name: 'Applications', description: 'Applications to programs.', columns: [
     look('Program', 'Programs'), t('Cycle'), ch('Stage', C.APPLICATION_STAGES, { indexed: true, default: 'Scouted' }),
@@ -96,7 +86,7 @@ export const LISTS: ListDef[] = [
     ch('Status', C.TASK_STATUS, { indexed: true, default: 'Backlog' }), ch('Priority', C.PRIORITY, { default: 'P2' }),
     date('DueDate', true), date('StartDate'), num('EstimateMinutes'), t('Recurrence'),
     ch('ContributionType', C.CONTRIBUTION),
-    look('Milestone', 'Milestones'), look('KeyResult', 'KeyResults'), look('Application', 'Applications'), look('Person', 'People'),
+    look('Milestone', 'Milestones'), look('KeyResult', 'KeyResults'), look('Application', 'Applications'), look('Person', CRM_PEOPLE_LIST),
     ids('OrgIds'), ids('BlockedByIds'), note('Links'), note('Checklist'),
     t('WaitingOn'), date('WaitingExpected'), note('OutcomeNote'), t('DropReason'),
     ch('Context', C.CONTEXT), ch('Effort', C.EFFORT), bool('ThisWeek', true), date('TodayDate'),

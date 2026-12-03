@@ -1,10 +1,15 @@
 import type { OpsStore } from '../graph/store';
-import type { OrgFull, PersonFull, IntakeItem } from '../domain/types';
-import { fillBlanks, mapOrg, mapPerson, mapCurated, mapTrello, type CuratedExport, type DryRun, type HubRecord, type TrelloExport } from '../domain/imports';
-import { findDuplicates } from '../domain/crm';
+import type { IntakeItem } from '../domain/types';
+import { mapCurated, mapTrello, type CuratedExport, type HubRecord, type TrelloExport } from '../domain/imports';
+import crmRankingJson from '../../config/crm-ranking.json';
+import { parseRankingConfig } from '../crm/model/config';
+import type { Owner } from '../crm/model/types';
+import type { CrmRepo } from '../crm/graph/repo';
+import { orgFromRow, personFromRow } from '../crm/graph/mappers';
+import { CRM_ORGANIZATIONS, CRM_PEOPLE } from '../crm/schema';
+import { applyImportPlan } from '../crm/import/apply';
+import { assertConfirm, countPlan, planImport, renderReport, type HubNote } from '../crm/import/plan';
 import { SEED_MILESTONES, FEBRUARY_TARGET } from '../domain/milestones';
-
-const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 export function parseHubExport(text: string): HubRecord[] {
   const j = JSON.parse(text) as unknown;
@@ -19,61 +24,43 @@ export async function seedMilestones(store: OpsStore): Promise<number> {
   return res.filter((r) => r.id !== null).length;
 }
 
-export interface HubPlan { report: DryRun & { orgs: number; people: number; possibleDuplicates: number }; run: (onProgress?: (m: string) => void) => Promise<string> }
+export interface HubPlan {
+  report: Record<string, number>;
+  /** The hash a founder types to confirm, and the full report text (names real records: download only, never log). */
+  hash: string; reportText: string;
+  run: (confirm: string, onProgress?: (m: string) => void) => Promise<string>;
+}
 
-/** Dry run first. The returned run() writes only new records and blank fields. */
-export async function planHubImport(store: OpsStore, records: HubRecord[]): Promise<HubPlan> {
-  const orgRecs = records.filter((r) => r.kind === 'company');
-  const personRecs = records.filter((r) => r.kind === 'person');
-  const existingOrgs = await store.items<OrgFull>('Organizations');
-  const existingPeople = await store.items<PersonFull>('People');
-  const orgByExt = new Map(existingOrgs.filter((o) => o.ExtId).map((o) => [o.ExtId!, o]));
-  const personByExt = new Map(existingPeople.filter((p) => p.ExtId).map((p) => [p.ExtId!, p]));
-  const nameSet = new Set([...existingOrgs.map((o) => o.Title.toLowerCase()), ...orgRecs.map((r) => r.file.replace(/\.md$/, '').toLowerCase())]);
+const CRM_CFG = parseRankingConfig(crmRankingJson);
+const HUB_DIR = { person: 'People', company: 'Companies' } as const;
 
-  const report = { create: 0, fill: 0, unchanged: 0, unresolvedOrgs: 0, unmappedRelationships: 0, tierConverted: 0, orgs: orgRecs.length, people: personRecs.length, possibleDuplicates: 0 };
-  const orgNew: Record<string, unknown>[] = [], orgFill: { id: number; fields: Record<string, unknown> }[] = [];
-  for (const r of orgRecs) {
-    const m = clean(mapOrg(r));
-    const ex = orgByExt.get(m.ExtId as string);
-    if (!ex) { orgNew.push(m); report.create++; continue; }
-    const f = fillBlanks(ex as unknown as Record<string, unknown>, m);
-    if (Object.keys(f).length) { orgFill.push({ id: ex.id, fields: f }); report.fill++; } else report.unchanged++;
-  }
-  for (const r of personRecs) {
-    const m = mapPerson(r, new Map([...nameSet].map((n) => [n, 1])));
-    if (m.unresolvedOrg) report.unresolvedOrgs++;
-    if (m.unmappedRelationship) report.unmappedRelationships++;
-    if (m.fields.Tier) report.tierConverted++;
-    const ex = personByExt.get(m.fields.ExtId);
-    if (!ex) {
-      report.create++;
-      if (findDuplicates({ name: m.fields.Title, email: m.fields.Email }, existingPeople).length) report.possibleDuplicates++;
-    } else if (Object.keys(fillBlanks(ex as unknown as Record<string, unknown>, clean(m.fields))).length) report.fill++; else report.unchanged++;
-  }
-
-  const run = async (onProgress: (m: string) => void = () => {}) => {
-    onProgress(`Organizations: ${orgNew.length} new, ${orgFill.length} to fill`);
-    const created = await store.createMany('Organizations', orgNew);
-    await store.updateMany('Organizations', orgFill);
-    const orgs = await store.items<OrgFull>('Organizations'); // now includes the new ids
-    const idByName = new Map(orgs.map((o) => [o.Title.toLowerCase(), o.id]));
-    const people = await store.items<PersonFull>('People');
-    const pByExt = new Map(people.filter((p) => p.ExtId).map((p) => [p.ExtId!, p]));
-    const pNew: Record<string, unknown>[] = [], pFill: { id: number; fields: Record<string, unknown> }[] = [];
-    for (const r of personRecs) {
-      const m = clean(mapPerson(r, idByName).fields);
-      const ex = pByExt.get(m.ExtId as string);
-      if (!ex) pNew.push(m);
-      else { const f = fillBlanks(ex as unknown as Record<string, unknown>, m); if (Object.keys(f).length) pFill.push({ id: ex.id, fields: f }); }
-    }
-    onProgress(`People: ${pNew.length} new, ${pFill.length} to fill`);
-    const pc = await store.createMany('People', pNew);
-    await store.updateMany('People', pFill);
-    const failed = [...created, ...pc].filter((x) => x.id === null).length;
-    return `Import finished. Created ${created.filter((x) => x.id).length} organizations and ${pc.filter((x) => x.id).length} people, filled blanks on ${orgFill.length + pFill.length} records.${failed ? ` ${failed} writes failed; run the dry run again to see what is left.` : ''}`;
+/**
+ * Hub import into the CRM lists. Reads the current CRM lists, plans against them (no writes), and returns a report and a hash.
+ * run() writes only after the typed hash equals the plan's hash, creates new rows only, and a second run plans zero new rows.
+ */
+export async function planHubImport(repo: CrmRepo, records: HubRecord[], opts: { today: string; sharedOwner: Owner }): Promise<HubPlan> {
+  const notes: HubNote[] = records.map((r) => ({ kind: r.kind, path: `registers/${HUB_DIR[r.kind]}/${r.file}`, fields: r.fields }));
+  const [orgRows, peopleRows] = await Promise.all([repo.listAll(CRM_ORGANIZATIONS), repo.listAll(CRM_PEOPLE)]);
+  const orgs = orgRows.map(orgFromRow);
+  const people = peopleRows.map(personFromRow);
+  const current = {
+    orgs: orgs.map((o) => ({ id: o.id, name: o.name, hubPath: o.hubPath })),
+    people: people.map((p) => ({ id: p.id, name: p.name, email: p.email, sourceId: p.sourceId, orgName: orgs.find((o) => o.id === p.organizationId)?.name })),
   };
-  return { report, run };
+  const plan = planImport({ notes, current, today: opts.today, sharedOwner: opts.sharedOwner }, CRM_CFG);
+  const c = countPlan(plan);
+  const report: Record<string, number> = {
+    'organizations new': c.organizations.new, 'organizations match': c.organizations.match, 'organizations conflict': c.organizations.conflict, 'organizations skipped': c.organizations.skipped,
+    'people new': c.people.new, 'people match': c.people.match, 'people conflict': c.people.conflict, 'people skipped': c.people.skipped,
+    'new people Active': c.peopleActive, 'new people Mapped': c.peopleMapped, 'new people Restricted': c.peopleRestricted, 'interactions to create': c.interactionsToCreate,
+  };
+  const run = async (confirm: string, onProgress: (m: string) => void = () => {}) => {
+    assertConfirm(plan, confirm); // throws before any write
+    onProgress('Writing new organizations and people');
+    const r = await applyImportPlan(plan, repo, confirm, { independentId: orgs.find((o) => o.name === 'Independent')?.id });
+    return `Import finished. Created ${r.orgs} organizations, ${r.people} people and ${r.interactions} interactions. Choose the file again: it should now show 0 new.`;
+  };
+  return { report, hash: plan.hash, reportText: renderReport(plan), run };
 }
 
 export async function planTrelloImport(store: OpsStore, x: TrelloExport) {

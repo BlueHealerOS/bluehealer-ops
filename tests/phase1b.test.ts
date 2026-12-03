@@ -3,7 +3,7 @@ import { progress, SEED_MILESTONES, slipDays, withBaseline } from '../src/domain
 import { findDuplicates, followUpsDueThisWeek, investorBoard, jaroWinkler, lastContact, planInteraction, renderTemplate, EMAIL_TEMPLATES, stagesFor } from '../src/domain/crm';
 import { proposalFor, resolveAcceptance } from '../src/domain/triage';
 import { fillBlanks, mapOrg, mapPerson, mapTrello, type HubRecord } from '../src/domain/imports';
-import { LISTS } from '../src/schema/lists';
+import { CRM_LISTS } from '../src/crm/schema';
 
 describe('milestones', () => {
   it('computes progress from linked tasks, ignoring dropped', () => {
@@ -55,8 +55,8 @@ describe('CRM', () => {
   it('renders templates with the first name', () => {
     expect(renderTemplate(EMAIL_TEMPLATES[0]!, { Title: 'Avery Placeholder' }).subject).toBe('Thank you, Avery');
   });
-  it('has no amount, valuation or terms column in People or Interactions', () => {
-    for (const n of ['People', 'Interactions']) for (const c of LISTS.find((l) => l.name === n)!.columns) expect(c.name).not.toMatch(/amount|valuation|terms|equity/i);
+  it('has no amount, valuation or terms column in the CRM lists', () => {
+    for (const l of CRM_LISTS) for (const c of l.columns) expect(c.name).not.toMatch(/amount|valuation|terms|equity/i);
   });
 });
 
