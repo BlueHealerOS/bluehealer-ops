@@ -16,8 +16,8 @@ export interface FakeState {
   patchReturnsEtag: boolean;
   /** Whether a POST of an item answers with an eTag but no lookup values, as the live site appeared to. Tests cover both. */
   postOmitsFields?: boolean;
-  /** Like the live site appears to behave (U): `$expand=fields` leaves out `*LookupId` unless they are named in `fields($select=...)`. */
-  lookupsOnlyWhenSelected?: boolean;
+  /** The live site's shape (V, Admin check): a multi-person lookup is read as `<Name>: [{ LookupId, LookupValue }]` and `<Name>LookupId` is absent. */
+  multiLookupAsObjects?: boolean;
 }
 export interface Handled { status: number; body: unknown; headers?: Record<string, string> }
 
@@ -50,12 +50,16 @@ export function createFakeGraph(init: Partial<FakeState> = {}) {
   const etagOf = (i: FItem) => `"${i.id},${i.etagSeq ?? 1}"`;
   const view = (i: FItem) => ({ id: String(i.id), eTag: etagOf(i), createdDateTime: i.created, lastModifiedDateTime: i.modified, fields: { ...i.fields, Title: i.fields.Title ?? '' } });
 
-  /** `view` for a read: drops unselected lookup ids when the option is on. */
-  const readView = (i: FItem, u: URL) => {
+  /** `view` for a read: with the option on, array lookups come back as objects under the plain name. */
+  const readView = (i: FItem) => {
     const v = view(i);
-    if (!state.lookupsOnlyWhenSelected) return v;
-    const named = new Set((/\$select=([^)]*)\)/.exec(u.searchParams.get('$expand') ?? '')?.[1] ?? '').split(','));
-    return { ...v, fields: Object.fromEntries(Object.entries(v.fields).filter(([k]) => !k.endsWith('LookupId') || named.has(k))) };
+    if (!state.multiLookupAsObjects) return v;
+    const fields: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v.fields)) {
+      if (k.endsWith('LookupId') && Array.isArray(val)) fields[k.slice(0, -8)] = val.map((id) => ({ LookupId: Number(id), LookupValue: `item ${String(id)}` }));
+      else fields[k] = val;
+    }
+    return { ...v, fields };
   };
 
   function handle(method: string, fullUrl: string, body?: unknown, headers: Record<string, string> = {}): Handled {
@@ -106,7 +110,7 @@ export function createFakeGraph(init: Partial<FakeState> = {}) {
         const skip = Number(u.searchParams.get('$skiptoken') ?? 0);
         const page = all.slice(skip, skip + top);
         const next = skip + top < all.length ? { '@odata.nextLink': `https://graph.microsoft.com/v1.0${path}?${(() => { const q = new URLSearchParams(u.searchParams); q.set('$skiptoken', String(skip + top)); return q.toString(); })()}` } : {};
-        return { status: 200, body: { value: page.map((i) => readView(i, u)), ...next } };
+        return { status: 200, body: { value: page.map(readView), ...next } };
       }
       if (method === 'POST') {
         const f = { ...((body as { fields: Record<string, unknown> }).fields) };
@@ -134,7 +138,7 @@ export function createFakeGraph(init: Partial<FakeState> = {}) {
     if ((m = path.match(/^\/sites\/site-1\/lists\/([^/]+)\/items\/(\d+)$/))) {
       const l = listById(m[1]!); const idx = l?.items.findIndex((i) => i.id === Number(m![2])) ?? -1;
       if (!l || idx < 0) return err(404, 'itemNotFound');
-      if (method === 'GET') return { status: 200, body: readView(l.items[idx]!, u) };
+      if (method === 'GET') return { status: 200, body: readView(l.items[idx]!) };
       if (method === 'DELETE') { l.items.splice(idx, 1); return { status: 204, body: null }; }
     }
     if ((m = path.match(/^\/sites\/site-1\/lists\/([^/]+)\/items\/(\d+)\/versions$/)) && method === 'GET') {

@@ -14,12 +14,6 @@ export type Decoded<T> = T & { id: number; _created?: string; _modified?: string
 /** Domain key for a column: lookups are exposed as `<Name>LookupId`. */
 export const keyOf = (c: Column) => (c.type === 'lookup' ? `${c.name}LookupId` : c.name);
 
-/**
- * The `$expand` clause for reading items. Graph may leave out lookup id fields (`<Name>LookupId`) unless they are selected,
- * so every column key is named. (U: confirmed only against the fake Graph until the live key check in docs/ACTIVATION.md.)
- */
-export const expandFields = (list: ListDef) => `$expand=fields($select=${['Title', ...list.columns.map(keyOf)].join(',')})`;
-
 /** A lookup value as an id: a number, a numeric string, or an object `{ LookupId }` as some Graph responses give. */
 const lookupId = (x: unknown): number => (x !== null && typeof x === 'object' ? Number((x as { LookupId?: unknown }).LookupId) : Number(x));
 const lookupObjects = (v: unknown): unknown => (Array.isArray(v) && v.length && v.every((x) => x !== null && typeof x === 'object' && 'LookupId' in x) ? v : v !== null && typeof v === 'object' && 'LookupId' in v ? v : undefined);
