@@ -23,25 +23,29 @@ export async function loadBundle(fs: BundleFS): Promise<Bundle> {
     graph = validateAgainst<Graph>('graph', g, 'graph.json');
   } catch (e) { problems.push((e as Error).message); }
 
-  const trace: TraceItem[] = [];
-  for (const name of (await fs.list('trace')).filter((n) => n.endsWith('.md'))) {
-    const where = `trace/${name}`;
-    try {
-      const { meta, body } = parseFrontMatter(await fs.readText(where));
-      const m = validateAgainst<TraceMeta>('trace', meta, where);
-      trace.push({ ...m, body, file: where });
-    } catch (e) { problems.push((e as Error).message); }
-  }
-
-  const reviews: ReviewItem[] = [];
-  for (const name of (await fs.list('review')).filter((n) => /^R-\d+\.json$/.test(n))) {
-    const where = `review/${name}`;
-    try {
-      const r = parseJson(await fs.readText(where), where);
-      checkVersion('review', r, where);
-      reviews.push(validateAgainst<ReviewItem>('review', r, where));
-    } catch (e) { problems.push((e as Error).message); }
-  }
+  // The 96 trace files and the review items are read in parallel (the Graph client keeps four requests in flight).
+  // Results are assembled in listing order so the output and the problem list match a sequential read.
+  const [traceNames, reviewNames] = await Promise.all([fs.list('trace'), fs.list('review')]);
+  const [traceRes, reviewRes] = await Promise.all([
+    Promise.all(traceNames.filter((n) => n.endsWith('.md')).map(async (name): Promise<{ item?: TraceItem; problem?: string }> => {
+      const where = `trace/${name}`;
+      try {
+        const { meta, body } = parseFrontMatter(await fs.readText(where));
+        return { item: { ...validateAgainst<TraceMeta>('trace', meta, where), body, file: where } };
+      } catch (e) { return { problem: (e as Error).message }; }
+    })),
+    Promise.all(reviewNames.filter((n) => /^R-\d+\.json$/.test(n)).map(async (name): Promise<{ item?: ReviewItem; problem?: string }> => {
+      const where = `review/${name}`;
+      try {
+        const r = parseJson(await fs.readText(where), where);
+        checkVersion('review', r, where);
+        return { item: validateAgainst<ReviewItem>('review', r, where) };
+      } catch (e) { return { problem: (e as Error).message }; }
+    })),
+  ]);
+  const trace = traceRes.flatMap((r) => (r.item ? [r.item] : []));
+  const reviews = reviewRes.flatMap((r) => (r.item ? [r.item] : []));
+  problems.push(...traceRes.flatMap((r) => (r.problem ? [r.problem] : [])), ...reviewRes.flatMap((r) => (r.problem ? [r.problem] : [])));
   reviews.sort((a, b) => a.id.localeCompare(b.id));
   return { manifest, graph, trace, reviews, problems };
 }
