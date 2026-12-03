@@ -1,6 +1,6 @@
 # Graph spike: Engineering Bundles library
 
-Status: two runs complete (development server, then a production build with the Content Security Policy active). The policy verdict is in: file reads need one more allowed connection host, added in a separate change. Labels: V verified by a test or call, D derived from code or documentation, U unverified.
+Status: two runs complete (development server, then a production build with the Content Security Policy active), and the deployed app now reads from the library. The policy verdict is in: file reads needed one more allowed connection host, which was added in a separate change and is deployed. Labels: V verified by a test or call, D derived from code or documentation, U unverified.
 
 ## Purpose
 Establish how the signed-in user's delegated token behaves against the document library "Engineering Bundles" on the BlueHealerOps site, before the Engineering tab depends on it. The spike changes nothing user-facing and adds no scope: the scopes stay `User.Read` and `Sites.Selected`.
@@ -45,10 +45,13 @@ The app is granted `owner` on the site (D: stated by the owner; `docs/SETUP.md` 
 - V: writes were fast in this run (1 MiB in 3.7 s, 300 KiB in 2.1 s), so the long times in the first run reflected the network, not the service.
 - V: delta, the 30-read burst (no 429) and cleanup matched the first run.
 
-## Not yet established
-- U: that file reads succeed in the deployed app once the host is allowed. This needs the change deployed and one run of the Engineering tab or of the spike on a production build.
-- U: whether the role `write` is enough for reads, creates, updates and delta.
-- U: whether `Retry-After` is readable by the page, and how the service behaves under real throttling (no 429 was seen).
+## Result in the deployed app
+- V (reported by the owner, 2026-12-03): after the change that allows the company SharePoint host was deployed, the Engineering tab opens a bundle from the library with no local folder connected, and the graph shows. The tab shows its source ("Source: Company library") next to the bundle title. The exact counts for the first bundle (96 items, 124 links, 19 gaps) were not reported back and are not recorded here as confirmed.
+
+## Still not established, with the chosen handling
+- U: whether the role `write` is enough. Recommendation: keep `fullcontrol` until a deliberate test, then lower it. The test is a tenant change reserved for the owner: set the app's grant on the site to `write` (update the existing grant, do not add a second one), run the spike on a production build and the Engineering tab (read, create a review item, update it, reload), and revert to the previous role if any step returns 403. Least privilege is the reason to do it; nothing in the app needs more than reading and writing files in one library.
+- U: whether `Retry-After` is readable by the page, and how the service behaves under real throttling (no 429 appeared in a 30-read burst). Handling accepted: no code change. `GraphFS` retries once and honours `Retry-After` when the header is readable, and otherwise surfaces the error, which the tab shows as a failed load or a failed save; nothing is overwritten either way (covered by unit tests with a fake client). Revisit if a 429 is ever seen in use: capture the status, the error code and the response headers, and add the observed behaviour here.
+- D: `docs/SETUP.md` step 4 starts with `owner`, while the grant read back as `fullcontrol`; the step now says so.
 
 ## Open questions
 - Decided: review items stay in each bundle's `review/` folder in cloud mode, with the revision check and the eTag guard.
