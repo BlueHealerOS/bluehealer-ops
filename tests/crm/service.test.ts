@@ -258,3 +258,19 @@ describe('logContact when the create response omits the People lookup (live smok
     expect(staleSystemFields(after.people, after.interactions)).toEqual([]);
   });
 });
+
+describe('lookups that the live site returns only when selected (live smoke test, step 4)', () => {
+  it('reads People on interactions, so Needs attention sees the people and logContact updates them', async () => {
+    const h = await harnesses[1][1]();
+    h.raw!.fake.state.lookupsOnlyWhenSelected = true;
+    await seed(h.repo);
+    const d = await loadCrm(h.repo);
+    expect(d.interactions.every((i) => i.peopleIds.length > 0)).toBe(true);
+    expect(d.people.some((p) => p.organizationId !== undefined)).toBe(true);
+    const [a, b] = [personNamed(d, 'Blake'), personNamed(d, 'Finley')];
+    const r = await h.service.logContact({ personIds: [a.id, b.id], summary: 'Joint call', type: 'call' }, d);
+    for (const p of r.people) expect(p).toMatchObject({ lastTwoWayAt: TODAY, lastTouchAt: TODAY });
+    const after = await loadCrm(h.repo);
+    expect(staleSystemFields(after.people, after.interactions)).toEqual([]);
+  });
+});

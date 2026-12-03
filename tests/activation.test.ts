@@ -26,6 +26,14 @@ describe('activation check', () => {
     expect(rows.find((r) => r.name === 'CRM People')!.itemCount).toBe(0);
     expect(fake.state.requests.slice(start).every((r) => r.method === 'GET')).toBe(true);
   });
+  it('reports lookup field names and types, never values', async () => {
+    const { client, store, fake } = await provisioned({ lookupsOnlyWhenSelected: true });
+    fake.seed('CRM Interactions', { Title: 'Private summary', PeopleLookupId: [1, 2] });
+    const rows = await activationCheck(client, await store.siteId(), ALL_LISTS);
+    const shapes = rows.find((r) => r.name === 'CRM Interactions')!.lookupShapes!;
+    expect(shapes).toContain('PeopleLookupId: absent');
+    expect(JSON.stringify(shapes)).not.toMatch(/Private summary/);
+  });
   it('flags a lookup that still points at a different list, without counting it as a change', async () => {
     const { client, store, fake } = await provisioned();
     const tasks = fake.state.lists.find((l) => l.displayName === 'Tasks')!;
