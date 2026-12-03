@@ -50,6 +50,30 @@ test.describe('engineering workspace, cloud source', () => {
     expect([...hosts].filter((h) => !h.startsWith('localhost')).sort()).toEqual(['graph.microsoft.com']);
   });
 
+  test('a bundle with several GLB files offers a picker, and a STEP-only bundle explains what is needed', async ({ page }) => {
+    const { drive } = await library(page);
+    const manifest = JSON.parse(Buffer.from(readTree().find((f) => f.path === 'manifest.json')!.b64, 'base64').toString('utf8'));
+    const glb = readTree().find((f) => f.path === 'models/bracket.glb')!;
+    const entry = manifest.files.find((f: { path: string }) => f.path === 'models/bracket.glb');
+    drive.put('bundles/zz-two/manifest.json', JSON.stringify({ ...manifest, bundle_id: 'zz-two', files: [entry, { ...entry, path: 'models/bracket-b.glb' }] }));
+    drive.put('bundles/zz-two/models/bracket.glb', Uint8Array.from(Buffer.from(glb.b64, 'base64')).buffer);
+    drive.put('bundles/zz-two/models/bracket-b.glb', Uint8Array.from(Buffer.from(glb.b64, 'base64')).buffer);
+    drive.put('bundles/zz-step/manifest.json', JSON.stringify({ ...manifest, bundle_id: 'zz-step', files: [{ ...entry, path: 'models/assembly.step', kind: 'doc', tool: 'cad' }] }));
+    await page.goto('./#/engineering/review');
+    await expect(page.getByLabel('Bundle')).toHaveValue('slice-test');
+    await expect(page.getByLabel('Model file')).toHaveCount(0); // one model: no picker
+    await page.getByLabel('Bundle').selectOption('zz-two');
+    const pick = page.getByLabel('Model file');
+    await expect(pick).toHaveValue('models/bracket.glb');
+    await expect(page.locator('canvas')).toBeVisible();
+    await pick.selectOption('models/bracket-b.glb');
+    await expect(page.getByRole('heading', { name: /Model/ })).toContainText('models/bracket-b.glb');
+    await expect(page.locator('canvas')).toBeVisible();
+    await page.getByLabel('Bundle').selectOption('zz-step');
+    await expect(page.getByText('STEP preview not available; GLB needed.')).toBeVisible();
+    await expect(page.locator('canvas')).toHaveCount(0);
+  });
+
   test('a change made outside the tab shows the banner, and Load changes reads it', async ({ page }) => {
     const { drive } = await library(page);
     await page.goto('./#/engineering/review');

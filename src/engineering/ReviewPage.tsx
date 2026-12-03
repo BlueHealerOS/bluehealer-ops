@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { Session } from './session';
 import { ReviewQueue } from './ReviewQueue';
 import { createReview } from './reviewStore';
-import { modelFiles } from './load';
+import { modelFiles, stepFiles } from './load';
 import type { Bundle } from './types';
 import type { Placement } from './ModelViewer';
 
@@ -10,8 +10,9 @@ const ModelViewer = lazy(() => import('./ModelViewer'));
 
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
 
-function useModel(session: Session, bundle: Bundle) {
-  const path = modelFiles(bundle)[0] ?? null;
+function useModel(session: Session, bundle: Bundle, choice: string | null) {
+  const all = modelFiles(bundle);
+  const path = choice && all.includes(choice) ? choice : all[0] ?? null;
   const expected = bundle.manifest.files.find((f) => f.path === path)?.sha256 ?? null;
   const [state, setState] = useState<{ bytes: ArrayBuffer | null; error: string | null; stale: boolean }>({ bytes: null, error: null, stale: false });
   useEffect(() => {
@@ -28,14 +29,17 @@ function useModel(session: Session, bundle: Bundle) {
 
 export function ReviewPage({ session, bundle }: { session: Session; bundle: Bundle }) {
   const fs = session.fs!;
-  const model = useModel(session, bundle);
+  const models = modelFiles(bundle);
+  const [choice, setChoice] = useState<string | null>(null);
+  const model = useModel(session, bundle, choice);
+  const steps = stepFiles(bundle);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ placement: Placement | null; title: string; text: string } | null>(null);
   const [formError, setFormError] = useState<{ message: string; changed: boolean } | null>(null);
 
   const pins = useMemo(() => bundle.reviews
-    .filter((r) => r.anchor.type === 'model' && r.anchor.point && r.status !== 'resolved' && r.status !== 'wont_fix')
-    .map((r) => ({ id: r.id, title: r.title, point: r.anchor.point!, camera: r.anchor.camera ?? null, status: r.status })), [bundle.reviews]);
+    .filter((r) => r.anchor.type === 'model' && r.anchor.point && (models.length < 2 || r.anchor.file === model.path) && r.status !== 'resolved' && r.status !== 'wont_fix')
+    .map((r) => ({ id: r.id, title: r.title, point: r.anchor.point!, camera: r.anchor.camera ?? null, status: r.status })), [bundle.reviews, models.length, model.path]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +59,13 @@ export function ReviewPage({ session, bundle }: { session: Session; bundle: Bund
         <h2 id="model-h" className="text-title">Model{model.path ? <span className="ml-2 text-sm font-normal text-ink-muted">{model.path}</span> : null}</h2>
         {model.stale && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">This model does not match the hash in manifest.json. Regenerate the bundle.</p>}
         {model.error && <p role="alert" className="text-danger">{model.error}</p>}
-        {!model.path && <p className="card text-sm">This bundle has no model file.</p>}
+        {models.length > 1 && (
+          <div><label htmlFor="model-pick" className="mb-1 block text-sm font-medium">Model file</label>
+            <select id="model-pick" className="input" value={model.path ?? ''} onChange={(e) => { setChoice(e.target.value); setSelected(null); }}>
+              {models.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select></div>
+        )}
+        {!model.path && <p className="card text-sm">{steps.length > 0 ? 'STEP preview not available; GLB needed. This bundle lists STEP files only. Export a GLB display mesh from the same assembly and regenerate the bundle.' : 'This bundle has no model file.'}</p>}
         {model.bytes && (
           <Suspense fallback={<p role="status" className="text-sm text-ink-muted">Loading the 3D view...</p>}>
             <ModelViewer glb={model.bytes} pins={pins} selectedId={selected}

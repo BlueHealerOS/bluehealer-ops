@@ -52,6 +52,9 @@ export async function loadBundle(fs: BundleFS): Promise<Bundle> {
 
 export const modelFiles = (b: Bundle) => b.manifest.files.filter((f) => f.kind === 'model' && f.path.endsWith('.glb')).map((f) => f.path);
 
+/** STEP files listed in the manifest (any kind). The browser cannot show them; a GLB display mesh is needed. */
+export const stepFiles = (b: Bundle) => b.manifest.files.filter((f) => /\.(step|stp)$/i.test(f.path)).map((f) => f.path);
+
 /** Cheap signature of the files the tab watches. A change means "reload the bundle". */
 export async function watchSignature(fs: BundleFS): Promise<string> {
   const names = (await fs.list('review')).filter((n) => /^R-\d+\.json$/.test(n));
