@@ -1,3 +1,5 @@
+import { GraphRepo } from '../crm/graph/graphRepo';
+import { CRM_PEOPLE } from '../crm/schema';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOps } from './ctx';
@@ -74,9 +76,15 @@ export function useTasks() {
 }
 
 /** Titles of a lookup target list, for link pickers. */
-export function useLookup(list: 'Milestones' | 'KeyResults' | 'Applications' | 'People') {
+export function useLookup(list: 'Milestones' | 'KeyResults' | 'Applications' | 'CRM People') {
   const { store } = useOps();
-  return useQuery({ queryKey: ['lookup', list], staleTime: 60_000, queryFn: () => store.items<{ Title: string }>(list) });
+  return useQuery({
+    queryKey: ['lookup', list], staleTime: 60_000,
+    queryFn: async (): Promise<{ id: number; Title: string }[]> => {
+      if (list === 'CRM People') return (await new GraphRepo(store).listAll(CRM_PEOPLE)).map((r) => ({ id: r.id, Title: String(r.fields.Title ?? '') }));
+      return store.items<{ Title: string }>(list);
+    },
+  });
 }
 
 /** Whether the lists carry the v2 columns and the migration has been recorded. Until then the old board stays. */

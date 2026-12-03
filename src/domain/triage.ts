@@ -27,7 +27,7 @@ export function proposalFor(i: IntakeItem): Proposal {
 export interface Accepted { proposal: Proposal; milestoneId?: number; keyResultId?: number; personId?: number; date: string }
 export type TriageResult =
   | { list: 'Tasks'; fields: Record<string, unknown> }
-  | { list: 'Interactions'; fields: Record<string, unknown> }
+  | { list: 'CRM Interactions'; personId?: number; summary: string; date: string; sourceLink?: string }
   | { list: 'Intake'; fields: Record<string, unknown>; note: string }
   | { list: 'Rejected'; fields: Record<string, unknown> }
   | { list: 'HubNote'; markdown: string; fields: Record<string, unknown> };
@@ -43,7 +43,7 @@ export function resolveAcceptance(i: IntakeItem, a: Accepted): TriageResult {
       return { list: 'Tasks', fields: { ...base, Title: p.title, Status: ready ? 'Next' : 'Inbox', Source: 'intake', Owner: p.owner ?? 'Unassigned', ContributionType: p.contributionType, MilestoneLookupId: a.milestoneId, KeyResultLookupId: a.keyResultId, PersonLookupId: a.personId, DueDate: p.due, Labels: (p.labels ?? []).join('; ') || undefined, Description: p.links?.length ? p.links.join('\n') : undefined } };
     }
     case 'CRM interaction':
-      return { list: 'Interactions', fields: { ...base, Title: p.title, Date: a.date, InteractionType: 'message', PersonLookupId: a.personId, PeopleIds: a.personId ? `;${a.personId};` : undefined, Summary: p.rationale ?? p.title, SourceLink: p.links?.[0] } };
+      return { list: 'CRM Interactions', personId: a.personId, summary: (p.rationale ?? p.title).slice(0, 200), date: a.date, sourceLink: p.links?.[0] };
     case 'discard':
       return { list: 'Rejected', fields: { TriageState: 'Rejected' } };
     case 'hub knowledge note':

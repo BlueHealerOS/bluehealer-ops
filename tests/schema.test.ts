@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { creationOrder, DENY_PATTERN, LISTS, validateSchema, type ListDef } from '../src/schema/lists';
+import { ALL_LISTS } from '../src/schema/all';
+import { CRM_PEOPLE, CRM_ORGANIZATIONS } from '../src/crm/schema';
+import { CRM_PEOPLE_LIST, CRM_ORGANIZATIONS_LIST } from '../src/schema/lists';
 
 describe('schema', () => {
-  it('is valid and has the 18 lists', () => {
-    expect(validateSchema(LISTS)).toEqual([]);
+  it('is valid with the CRM lists and has the 15 core lists', () => {
+    expect(validateSchema(ALL_LISTS)).toEqual([]);
     expect(LISTS.map((l) => l.name).sort()).toEqual([
-      'AnswerBank', 'Applications', 'ImportStaging', 'Intake', 'Interactions', 'KPIMeasurements', 'KPIs', 'KeyResults', 'Labels', 'Meetings',
-      'Milestones', 'Objectives', 'Organizations', 'People', 'Programs', 'ReminderLog', 'Settings', 'Tasks',
+      'AnswerBank', 'Applications', 'ImportStaging', 'Intake', 'KPIMeasurements', 'KPIs', 'KeyResults', 'Labels', 'Meetings',
+      'Milestones', 'Objectives', 'Programs', 'ReminderLog', 'Settings', 'Tasks',
     ]);
   });
   it('carries Sensitivity on every list', () => {
@@ -26,10 +29,16 @@ describe('schema', () => {
     for (const l of LISTS) expect(l.columns.filter((c) => c.type === 'lookup').length).toBeLessThanOrEqual(4);
   });
   it('orders lookup targets first', () => {
-    const order = creationOrder(LISTS).map((l) => l.name);
+    const order = creationOrder(ALL_LISTS).map((l) => l.name);
     expect(order.indexOf('Milestones')).toBeLessThan(order.indexOf('Tasks'));
-    expect(order.indexOf('Organizations')).toBeLessThan(order.indexOf('People'));
-    expect(order.indexOf('People')).toBeLessThan(order.indexOf('Tasks'));
+    const all = creationOrder(ALL_LISTS).map((l) => l.name);
+    expect(all.indexOf('CRM People')).toBeLessThan(all.indexOf('Tasks'));
+    expect(all.indexOf('CRM Organizations')).toBeLessThan(all.indexOf('Programs'));
+  });
+  it('keeps the contact list names in step with the CRM schema (one record family)', () => {
+    expect(CRM_PEOPLE_LIST).toBe(CRM_PEOPLE);
+    expect(CRM_ORGANIZATIONS_LIST).toBe(CRM_ORGANIZATIONS);
+    expect(LISTS.map((l) => l.name)).not.toEqual(expect.arrayContaining(['People']));
   });
   it('indexes every column the app filters on', () => {
     const idx = (l: string, c: string) => LISTS.find((x) => x.name === l)!.columns.find((x) => x.name === c)?.indexed;
