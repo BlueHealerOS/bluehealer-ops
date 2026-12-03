@@ -1,10 +1,17 @@
 import type { BundleFS } from './fs';
+import { ConflictError } from './graphfs';
 import type { ReviewItem, ReviewStatus, Vec3 } from './types';
 import { checkVersion, validateAgainst } from './validate';
 
 export type WriteResult = { ok: true; item: ReviewItem } | { ok: false; reason: 'changed' | 'readonly' | 'missing' | 'invalid'; message: string };
 
 export const CHANGED_MESSAGE = 'This item changed. Reload to see the update.';
+
+/** A cloud write refused because the file changed under us (ConflictError) is the same outcome as a rev mismatch. */
+async function write(fs: BundleFS, p: string, text: string): Promise<{ changed: true } | null> {
+  try { await fs.writeText(p, text); return null; }
+  catch (e) { if (e instanceof ConflictError) return { changed: true }; throw e; }
+}
 export const HUMAN_ONLY: ReviewStatus[] = ['resolved', 'wont_fix'];
 
 const path = (id: string) => `review/${id}.json`;
@@ -31,7 +38,7 @@ export async function updateReview(fs: BundleFS, id: string, loadedRev: number, 
   try { validateAgainst<ReviewItem>('review', next, path(id)); } catch (e) { return { ok: false, reason: 'invalid', message: (e as Error).message }; }
   const again = await read(fs, id); // second re-read, immediately before the write
   if (!again || again.rev !== loadedRev) return { ok: false, reason: 'changed', message: CHANGED_MESSAGE };
-  await fs.writeText(path(id), JSON.stringify(next, null, 2) + '\n');
+  if (await write(fs, path(id), JSON.stringify(next, null, 2) + '\n')) return { ok: false, reason: 'changed', message: CHANGED_MESSAGE };
   return { ok: true, item: next };
 }
 
@@ -57,7 +64,7 @@ export async function createReview(fs: BundleFS, draft: NewItem): Promise<WriteR
   const item: ReviewItem = { schema: 'review/0.1', id, title: draft.title, status: 'open', checked: false, anchor: draft.anchor, thread: [{ author: 'santiago', at, text: draft.text }], rev: 1, updated: at };
   try { validateAgainst<ReviewItem>('review', item, path(id)); } catch (e) { return { ok: false, reason: 'invalid', message: (e as Error).message }; }
   if (await read(fs, id)) return { ok: false, reason: 'changed', message: CHANGED_MESSAGE };
-  await fs.writeText(path(id), JSON.stringify(item, null, 2) + '\n');
+  if (await write(fs, path(id), JSON.stringify(item, null, 2) + '\n')) return { ok: false, reason: 'changed', message: CHANGED_MESSAGE };
   return { ok: true, item };
 }
 
