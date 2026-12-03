@@ -14,6 +14,8 @@ export interface FakeState {
   now: () => string;
   /** Whether a PATCH of fields returns the new ETag. Real Graph behaviour is to be confirmed (docs/PLAN-v2.md smoke test 3), so tests cover both. */
   patchReturnsEtag: boolean;
+  /** Whether a POST of an item answers with an eTag but no lookup values, as the live site appeared to. Tests cover both. */
+  postOmitsFields?: boolean;
 }
 export interface Handled { status: number; body: unknown; headers?: Record<string, string> }
 
@@ -105,6 +107,7 @@ export function createFakeGraph(init: Partial<FakeState> = {}) {
         const now = state.now();
         const item: FItem = { id: l.nextId++, created: now, modified: now, fields: f, versions: [{ id: '1.0', modified: now, fields: { ...f } }] };
         l.items.push(item);
+        if (state.postOmitsFields) { const { fields: _f, ...rest } = view(item) as { fields: unknown }; void _f; return { status: 201, body: { ...rest, fields: {} } }; }
         return { status: 201, body: view(item) };
       }
     }

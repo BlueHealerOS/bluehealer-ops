@@ -242,3 +242,19 @@ describe.each(harnesses)('CrmService on the %s', (_name, make) => {
     expect((await data()).interactions).toHaveLength(41);
   });
 });
+
+describe('logContact when the create response omits the People lookup (live smoke test, step 4)', () => {
+  it('still updates every person, because create reads the item back', async () => {
+    const h = await harnesses[1][1]();
+    await seed(h.repo);
+    h.raw!.fake.state.postOmitsFields = true;
+    const d = await loadCrm(h.repo);
+    const [a, b] = [personNamed(d, 'Blake'), personNamed(d, 'Finley')];
+    const r = await h.service.logContact({ personIds: [a.id, b.id], summary: 'Joint call', type: 'call' }, d);
+    expect(r.interaction.peopleIds.sort()).toEqual([a.id, b.id].sort());
+    expect(r.people).toHaveLength(2);
+    for (const p of r.people) expect(p).toMatchObject({ lastTwoWayAt: TODAY, lastTouchAt: TODAY, lastDirection: 'two-way' });
+    const after = await loadCrm(h.repo);
+    expect(staleSystemFields(after.people, after.interactions)).toEqual([]);
+  });
+});
