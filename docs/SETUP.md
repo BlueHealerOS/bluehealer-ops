@@ -28,9 +28,16 @@ Entra admin center, Overview, Properties, Manage security defaults. Security def
    ```json
    { "roles": ["owner"], "grantedToIdentities": [{ "application": { "id": "<client id>", "displayName": "BlueHealer Ops" } }] }
    ```
-   Provisioning needs to create lists and columns. Whether `write` is enough is to verify (step 9). Start with `owner`.
+   Provisioning needs to create lists and columns. Whether `write` is enough is to verify (step 9). Start with `owner`. A later run of the Graph spike (see `docs/engineering/graph-spike.md`) read the granted role back as `fullcontrol` for the app on the site; lowering it to `write` is U until the spike is run again after the change.
 4. `GET .../sites/{id}/permissions` to confirm the grant.
 5. Remove the Graph Explorer consent for `Sites.FullControl.All`.
+
+## 4a. Engineering Bundles library (optional until the Engineering tab is used)
+1. On the BlueHealerOps site, a document library named exactly `Engineering Bundles` holds `bundles/<name>/`, `workspace/` and `inbox/` folders and a readme. The app finds the library by name; no drive id is stored in the repository. The grant in step 4 covers it, so no further scope is needed.
+2. Bundle files stay in the library, never in this repository (only the invented fixture under `fixtures/`).
+3. Ownership rules in the library readme: one writing party per file; review items carry `rev`, and the tab refuses to overwrite a changed file; logs are append-only; each direction of hand-off has its own inbox folder. Follow that readme if it differs from this summary.
+4. The Content Security Policy allows exactly the company SharePoint host for connections, because a file read is redirected to it. If the tenant host ever changes, update `connect-src` in `vite.config.ts` and the test that pins it.
+5. Local folder mode stays available as an optional development and offline mode (Engineering tab, Settings). The Graph spike (`VITE_GRAPH_SPIKE=1`, see `docs/engineering/graph-spike.md`) is a development tool and is not part of a normal build.
 
 ## 5. Intake mailbox
 1. Exchange admin center, Shared mailboxes, add one named `intake` in your domain. A shared mailbox needs no license under 50 GB (to verify).
