@@ -46,7 +46,7 @@ The app is granted `owner` on the site (D: stated by the owner; `docs/SETUP.md` 
 - V: delta, the 30-read burst (no 429) and cleanup matched the first run.
 
 ## Result in the deployed app
-- V (reported by the owner, 2026-12-03): after the change that allows the company SharePoint host was deployed, the Engineering tab opens a bundle from the library with no local folder connected, and the graph shows. The tab shows its source ("Source: Company library") next to the bundle title. The exact counts for the first bundle (96 items, 124 links, 19 gaps) were not reported back and are not recorded here as confirmed.
+- V (reported and confirmed by the owner, 2026-12-03): after the change that allows the company SharePoint host was deployed, the Engineering tab opens a bundle from the library with no local folder connected, and the graph shows. The tab shows its source ("Source: Company library") next to the bundle title. The owner confirmed the counts for the first bundle: 96 items, 124 links and 19 gaps, matching the bundle's graph file as read in the spike.
 
 ## Still not established, with the chosen handling
 - U: whether the role `write` is enough. Recommendation: keep `fullcontrol` until a deliberate test, then lower it. The test is a tenant change reserved for the owner: set the app's grant on the site to `write` (update the existing grant, do not add a second one), run the spike on a production build and the Engineering tab (read, create a review item, update it, reload), and revert to the previous role if any step returns 403. Least privilege is the reason to do it; nothing in the app needs more than reading and writing files in one library.
