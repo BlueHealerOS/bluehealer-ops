@@ -3,7 +3,7 @@
 Public copy of the specification. Private repository names, internal decision text and personal paths are left out; the technical content is unchanged.
 
 ## 1. Purpose
-Add an Engineering workspace to bluehealer-ops. The tab is for seeing and reading engineering work (3D models, trace graph, review items). Claude Code is for editing and running tools. Both work on the same local folder at the same time: the tab writes review comments and checkbox states, Claude Code reads them, acts, and replies.
+Add an Engineering workspace to bluehealer-ops. The tab is for seeing and reading engineering work (3D models, trace graph, review items). Claude Code is for editing and running tools. Both work on the same bundle at the same time: the tab writes review comments and checkbox states, Claude Code reads them, acts, and replies. By default the bundle lives in a founders-only document library (the cloud source) and the tab needs no local folder. A local folder is an optional development and offline mode.
 
 ## 2. Design decisions
 - Shell: a top bar with workspace tabs (Tasks, Engineering, CRM, More) replaces the sidebar-only shell. The left sidebar stays and shows the sections of the active workspace. Earlier shell rules do not bind where they conflict with this specification.
@@ -18,10 +18,14 @@ Add an Engineering workspace to bluehealer-ops. The tab is for seeing and readin
 - The owner's computer: an opened folder, optional (offline and development mode). Nothing in it is uploaded.
 
 ## 4. How it works
-1. Claude Code runs `eng-bundle`, which writes a bundle folder (models, calculations, trace files, manifest, graph).
-2. The owner opens the folder in the Engineering tab, inspects the model, drops pins and writes review items.
+1. Claude Code runs `eng-bundle`, which writes a bundle folder (models, calculations, trace files, manifest, graph) under `bundles/<name>/` in the library "Engineering Bundles" on the BlueHealerOps site.
+2. The owner opens the Engineering tab. The cloud source is the default: the tab lists `bundles/*`, opens the chosen bundle (the choice is remembered by name on this device), inspects the model, drops pins and writes review items. No folder has to be connected.
 3. Claude Code runs `eng-review`, which reads open items, does the work, replies in the item file and proposes resolved.
-4. The tab notices the changed files and shows the reply. Only the owner sets Resolved.
+4. The tab reads the library's change feed every 60 seconds while visible, and when the window gains focus. When watched files changed outside the tab it shows "Updated outside this tab, probably by Claude" with a "Load changes" action. Claude and the signed-in owner act as the same Graph identity, so the author cannot be told apart and the banner does not name one. Only the owner sets Resolved.
+
+### Sources
+- Cloud (default): `GraphFS`, a `BundleFS` over the library, reached only through the shared Graph client. Settings: Graph scopes stay `User.Read` and `Sites.Selected` with a grant on the one site. Reads use `GET .../content`, which Graph answers with a redirect to the company SharePoint host. Writes replace a file seen by this tab with `If-Match <eTag>`, and create a new file with `conflictBehavior=fail`. A refused write (412 or 409) is a conflict: nothing is written and the tab offers "Reload". `If-None-Match: *` is never used because the service ignores it. A small in-memory cache keyed by path and eTag lives inside `GraphFS`; nothing is stored in the browser, and a new bundle or source starts with an empty cache.
+- Local folder (optional): Settings, "Use a local folder". Files stay on the device and the tab polls `lastModified` every 3 seconds. "Use the company library" returns to the cloud source.
 
 ## 5. Bundle layout
 ```
@@ -114,7 +118,8 @@ Gap rules in v0.1: a design output with no verification; a design input with no 
 ## 8. Safety rules
 ### Web app
 - The Engineering workspace makes no requests to third-party services. Engineering code must not call `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `navigator.sendBeacon` directly. Its only network route is the app's shared Microsoft Graph client, used by the cloud bundle source to reach the company's own tenant; a lint rule or test enforces this, with that client as the single allowed route.
-- A Content Security Policy meta tag for the whole app: `default-src 'self'`; `connect-src` limited to `'self'` and the Microsoft sign-in and Graph endpoints the app already uses; no third-party script or font origins.
+- A Content Security Policy meta tag for the whole app: `default-src 'self'`; `connect-src` limited to `'self'`, the Microsoft sign-in and Graph endpoints the app already uses, and the company SharePoint host (Graph answers a file read with a redirect to it, and a browser checks the redirect against this policy); no wildcard, and no third-party script or font origins.
+- Cloud source: the tab holds no credentials of its own. Access is the signed-in person's delegated token with the site grant. Nothing from the library is written to `localStorage`, analytics or logs; only the chosen source and bundle name are remembered.
 - Local folder mode (optional): folder access only through the File System Access API after a user gesture; the folder handle is kept in IndexedDB on the device. Nothing from the folder is written to `localStorage`, analytics or logs.
 - Model and trace text is rendered as text, never as HTML (no `innerHTML` with file content). Markdown bodies go through a sanitiser or are shown as plain text.
 - CI fails if any `.glb`, `.step`, `.stp`, `review/*.json` or `graph.json` is committed outside `fixtures/`. Bundle folders are in `.gitignore`.
@@ -130,7 +135,9 @@ Gap rules in v0.1: a design output with no verification; a design input with no 
 ## 9. Concurrency between the tab and Claude Code
 - One file per review item keeps conflicts small.
 - Before writing, each side re-reads the file; if `rev` changed since it was loaded, it does not overwrite. The tab shows "This item changed. Reload to see the update." Claude re-reads and merges its reply into the latest thread.
-- The tab checks `lastModified` of open review files every 3 seconds while visible, and on window focus.
+- Local folder: the tab checks `lastModified` of open review files every 3 seconds while visible, and on window focus.
+- Cloud source: a second layer sits under the `rev` rule. A file this tab has read is replaced only if its eTag is unchanged (HTTP 412 otherwise), and a file it has not seen is created only if it does not exist (409 otherwise). Either refusal is shown exactly like a `rev` mismatch, with "Reload"; the tab never overwrites silently. Changes made elsewhere arrive through the 60 second change feed and the "Load changes" banner.
+- Ownership in the library (D, from the library's own readme as described by the owner; U until compared with the file): each file has one writing party. The tab owns review items and its workspace state; Claude owns the generated bundle files and replies in the item thread; logs are append-only; hand-offs go through the `inbox/` folders, one per direction.
 
 ## 10. Fixture: dummy L-bracket (invented, public material data)
 - Geometry (build123d): base 60 x 20 x 6 mm, upright arm 60 mm tall, 20 mm wide, 6 mm thick, inside fillet 2 mm, two 5 mm holes. Driven parameters: arm length, thickness, fillet radius.

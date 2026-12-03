@@ -109,7 +109,7 @@ export class GraphClient {
   private url(pathOrUrl: string) { return pathOrUrl.startsWith('http') ? pathOrUrl : this.baseUrl + pathOrUrl; }
 
   /** Follow @odata.nextLink until exhausted. */
-  async getAll<T>(path: string, opts: { headers?: Record<string, string> } = {}): Promise<T[]> {
+  async getAll<T>(path: string, opts: { headers?: Record<string, string>; maxRetries?: number } = {}): Promise<T[]> {
     const out: T[] = [];
     let next: string | undefined = path;
     while (next) {

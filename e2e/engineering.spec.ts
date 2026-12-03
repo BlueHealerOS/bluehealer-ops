@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { installFolder, readFile, readTree, sha256, writeFile } from './engineeringSupport';
+import { installFolder, localSource, readFile, readTree, sha256, writeFile } from './engineeringSupport';
 import { setup } from './support';
 
 const FOCUS_RGB = 'rgb(47, 128, 201)';
@@ -21,12 +21,14 @@ test.describe('engineering workspace', () => {
     page.on('console', (m) => { if (/Content Security Policy|violates the following/i.test(m.text())) violations.push(m.text()); });
     page.on('pageerror', (e) => violations.push(`pageerror: ${e.message}`));
     await setup(page);
+    await localSource(page);
     await page.goto('./#/engineering/review');
     await page.waitForLoadState('networkidle');
     page.on('request', (r) => requests.push(r)); // from here on: everything the Engineering workspace does
     await installFolder(page);
     await page.getByRole('button', { name: 'Open bundle folder' }).click();
     await expect(page.getByText('Dummy L-bracket (invented data)')).toBeVisible();
+    await expect(page.getByTestId('eng-source')).toHaveText('Source: Local folder');
     await expect(page.getByRole('button', { name: /^R-0001 / })).toBeVisible();
     await expect(page.getByRole('button', { name: /^R-0002 / })).toBeVisible();
     await expect(page.getByRole('button', { name: /Pin 1, R-0001/ })).toBeVisible();
@@ -109,6 +111,7 @@ test.describe('engineering workspace', () => {
 
   test('keyboard reaches tabs, sidebar items, pins and queue items with the focus ring', async ({ page }) => {
     await setup(page);
+    await localSource(page);
     await openBundle(page);
     const seen = new Set<string>(); const bad: string[] = [];
     await page.locator('body').click({ position: { x: 5, y: 5 } });
@@ -129,6 +132,7 @@ test.describe('engineering workspace', () => {
 
   test('no serious axe violations on Review and Trace graph', async ({ page }) => {
     await setup(page);
+    await localSource(page);
     await openBundle(page);
     const { default: AxeBuilder } = await import('@axe-core/playwright');
     for (const path of ['review', 'graph']) {
@@ -142,6 +146,7 @@ test.describe('engineering workspace', () => {
 
   test('an unknown major version is refused with a clear message', async ({ page }) => {
     await setup(page);
+    await localSource(page);
     await page.goto('./#/engineering/review');
     const tree = readTree().map((f) => f.path === 'manifest.json' ? { ...f, b64: Buffer.from(Buffer.from(f.b64, 'base64').toString().replace('manifest/0.1', 'manifest/1.0')).toString('base64') } : f);
     await installFolder(page, tree);
@@ -151,6 +156,7 @@ test.describe('engineering workspace', () => {
 
   test('without the folder picker the folder opens read-only', async ({ page }) => {
     await setup(page);
+    await localSource(page);
     await page.addInitScript(() => { delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker; });
     await page.goto('./#/engineering/review');
     await expect(page.getByText('This browser cannot open a folder for writing')).toBeVisible();

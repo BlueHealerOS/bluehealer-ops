@@ -7,6 +7,9 @@ import tailwindcss from '@tailwindcss/vite';
  * Content Security Policy for the whole app (Engineering context, section 8). Added to built pages only: the dev server
  * injects inline scripts for hot reload, which this policy would block. The Microsoft hosts are the sign-in and Graph
  * endpoints the app already uses; there are no third-party script or font origins.
+ * The company SharePoint host is allowed for connections only: Graph answers a file read with a redirect to it, and a browser
+ * checks the redirect target against this policy. A production-build test showed every file read blocked without it.
+ * It is one exact host, not a wildcard, and it is not allowed as a script, frame or image source.
  */
 export const CSP = [
   "default-src 'self'",
@@ -14,7 +17,7 @@ export const CSP = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com",
+  "connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://bluehealer.sharepoint.com",
   "frame-src https://login.microsoftonline.com",
   "object-src 'none'",
   "base-uri 'self'",

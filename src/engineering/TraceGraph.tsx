@@ -89,7 +89,7 @@ export default function TraceGraph({ bundle }: { bundle: Bundle }) {
     <div className="space-y-4">
       <p className="text-sm text-ink-muted">Click an item to highlight everything upstream and downstream of it. Items with a red outline and a bracketed note have a gap.</p>
       <div className="overflow-x-auto rounded-card border border-hairline bg-surface" role="region" aria-label="Trace graph, scrolls sideways" tabIndex={0}>
-        <div ref={el} role="img" aria-label={`Trace graph with ${graph.nodes.length} items and ${graph.gaps.length} gaps. The list below has the same items.`} style={{ height: 460, minWidth: 1360 }} />
+        <div ref={el} role="img" aria-label={`Trace graph with ${graph.nodes.length} items, ${graph.edges.length} links and ${graph.gaps.length} gaps. The list below has the same items.`} style={{ height: 460, minWidth: 1360 }} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <section aria-labelledby="items-h" className="card">
