@@ -114,7 +114,7 @@ Gap rules in v0.1: a design output with no verification; a design input with no 
 ## 8. Safety rules
 ### Web app
 - The Engineering workspace makes no requests to third-party services. Engineering code must not call `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `navigator.sendBeacon` directly. Its only network route is the app's shared Microsoft Graph client, used by the cloud bundle source to reach the company's own tenant; a lint rule or test enforces this, with that client as the single allowed route.
-- A Content Security Policy meta tag for the whole app: `default-src 'self'`; `connect-src` limited to `'self'` and the Microsoft sign-in and Graph endpoints the app already uses; no third-party script or font origins.
+- A Content Security Policy meta tag for the whole app: `default-src 'self'`; `connect-src` limited to `'self'`, the Microsoft sign-in and Graph endpoints the app already uses, and the company SharePoint host (Graph answers a file read with a redirect to it, and a browser checks the redirect against this policy); no wildcard, and no third-party script or font origins.
 - Local folder mode (optional): folder access only through the File System Access API after a user gesture; the folder handle is kept in IndexedDB on the device. Nothing from the folder is written to `localStorage`, analytics or logs.
 - Model and trace text is rendered as text, never as HTML (no `innerHTML` with file content). Markdown bodies go through a sanitiser or are shown as plain text.
 - CI fails if any `.glb`, `.step`, `.stp`, `review/*.json` or `graph.json` is committed outside `fixtures/`. Bundle folders are in `.gitignore`.

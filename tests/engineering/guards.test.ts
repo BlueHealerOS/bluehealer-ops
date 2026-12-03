@@ -45,7 +45,9 @@ describe('Content Security Policy', () => {
     expect(CSP).toContain("script-src 'self'");
     expect(CSP).not.toMatch(/unsafe-|\*|http:/);
     const connect = /connect-src ([^;]+)/.exec(CSP)![1]!.split(' ');
-    expect(connect.sort()).toEqual(["'self'", 'https://graph.microsoft.com', 'https://login.microsoftonline.com']);
+    // The SharePoint host is the redirect target of a file read from the document library. Exact host, no wildcard.
+    expect(connect.sort()).toEqual(["'self'", 'https://bluehealer.sharepoint.com', 'https://graph.microsoft.com', 'https://login.microsoftonline.com']);
+    for (const directive of CSP.split('; ').filter((d) => !d.startsWith('connect-src'))) expect(directive).not.toContain('sharepoint');
     expect(CSP).not.toMatch(/googleapis|gstatic|cdn|unpkg|jsdelivr/);
   });
 });
