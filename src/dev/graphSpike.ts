@@ -55,7 +55,11 @@ export async function runSpike(client: GraphClient, site: SiteConfig, log: (s: S
     report.summary.driveFound = !!drive;
     if (!drive) return report;
     const D = `/drives/${drive.id as string}`;
-    await call('read site permissions (role)', 'GET', `/sites/${siteId}/permissions`);
+    const perm = await call('read site permissions (role)', 'GET', `/sites/${siteId}/permissions`);
+    // Only the role names and the application display names are kept, never ids beyond what the report already holds.
+    report.summary.grantedRoles = ((perm.json?.value as Json[] | undefined) ?? []).map((v) => ({
+      roles: v.roles, apps: ((v.grantedToIdentitiesV2 ?? v.grantedToIdentities) as Json[] | undefined)?.map((g) => ((g.application as Json | undefined)?.displayName)),
+    }));
 
     // 2. list and read
     const root = await call('list root', 'GET', `${D}/root/children?$select=name,id,eTag,folder,file,size`);
@@ -68,16 +72,19 @@ export async function runSpike(client: GraphClient, site: SiteConfig, log: (s: S
     // 3. conditional writes, only under workspace/_spike/
     const put = (step: string, name: string, body: string | ArrayBuffer, headers: Record<string, string>, q = '') =>
       call(step, 'PUT', `${D}/root:/${enc(`${SPIKE_DIR}/${name}`)}:/content${q}`, { rawBody: body, headers: { 'Content-Type': 'application/octet-stream', ...headers } });
-    const c1 = await put('create with If-None-Match: *', 'a.txt', 'one', { 'If-None-Match': '*' });
-    await put('create again with If-None-Match: * (expect 412)', 'a.txt', 'dup', { 'If-None-Match': '*' });
+    // Finding from the first run: If-None-Match: * is not honoured, so it is tested on its own file (dup.txt) and never touches a.txt.
+    await put('create dup.txt with If-None-Match: * (expect 201)', 'dup.txt', 'one', { 'If-None-Match': '*' });
+    await put('create dup.txt again with If-None-Match: * (412 if honoured)', 'dup.txt', 'two', { 'If-None-Match': '*' });
+    await put('create dup.txt again with conflictBehavior=fail (expect 409)', 'dup.txt', 'three', {}, '?@microsoft.graph.conflictBehavior=fail');
+    // a.txt: the guarded create, then the If-Match cases with the eTag of the file as it stands.
+    const c1 = await put('create a.txt with conflictBehavior=fail (expect 201)', 'a.txt', 'one', {}, '?@microsoft.graph.conflictBehavior=fail');
     const etag1 = c1.json?.eTag as string | undefined;
     report.summary.putResponseHasETag = !!etag1;
-    const u1 = await put('update with correct If-Match (expect 200)', 'a.txt', 'two', { 'If-Match': etag1 ?? '"missing"' });
+    const u1 = await put('update a.txt with the current If-Match (expect 200)', 'a.txt', 'two', { 'If-Match': etag1 ?? '"missing"' });
     const etag2 = u1.json?.eTag as string | undefined;
     report.summary.etagChangedAfterUpdate = !!etag1 && !!etag2 && etag1 !== etag2;
-    await put('update with stale If-Match (expect 412)', 'a.txt', 'three', { 'If-Match': etag1 ?? '"missing"' });
-    await put('create b.txt', 'b.txt', 'b', {});
-    await put('conflictBehavior=fail on existing file (fallback for If-None-Match)', 'b.txt', 'b2', {}, '?@microsoft.graph.conflictBehavior=fail');
+    await put('update a.txt with the stale If-Match (expect 412)', 'a.txt', 'three', { 'If-Match': etag1 ?? '"missing"' });
+    await put('update a.txt with the new If-Match (expect 200)', 'a.txt', 'four', { 'If-Match': etag2 ?? '"missing"' });
 
     // 4. sizes
     const mb = bytes(1_048_576, false);
@@ -130,7 +137,7 @@ export async function cleanupSpike(client: GraphClient, site: SiteConfig, report
   const ds = await client.request<{ value: { id: string; name: string }[] }>('GET', `/sites/${s.id}/drives?$select=id,name`);
   const drive = ds.value.find((x) => x.name === LIBRARY); if (!drive) return;
   const D = `/drives/${drive.id}`;
-  for (const n of ['a.txt', 'b.txt', 'one-mib.txt', 'model.glb']) await t(`cleanup: delete ${n}`, 'DELETE', `${D}/root:/${enc(`${SPIKE_DIR}/${n}`)}`);
+  for (const n of ['a.txt', 'dup.txt', 'one-mib.txt', 'model.glb']) await t(`cleanup: delete ${n}`, 'DELETE', `${D}/root:/${enc(`${SPIKE_DIR}/${n}`)}`);
   await t('cleanup: delete workspace/_spike folder', 'DELETE', `${D}/root:/${enc(SPIKE_DIR)}`);
   await t('verify: list workspace after cleanup', 'GET', `${D}/root:/workspace:/children?$select=name`);
 }

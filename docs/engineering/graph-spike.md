@@ -1,12 +1,12 @@
 # Graph spike: Engineering Bundles library
 
-Status: method complete, results pending. Every finding below is labelled U (unverified) until the spike has been run with a signed-in founder account and the JSON report has been reviewed. Labels: V verified by a test or call, D derived from code or documentation, U unverified.
+Status: first run complete (development server, role `owner`); a second run on a production build is needed for the Content Security Policy verdict and for one conditional-write case. Labels: V verified by a test or call, D derived from code or documentation, U unverified.
 
 ## Purpose
 Establish how the signed-in user's delegated token behaves against the document library "Engineering Bundles" on the BlueHealerOps site, before the Engineering tab depends on it. The spike changes nothing user-facing and adds no scope: the scopes stay `User.Read` and `Sites.Selected`.
 
 ## How to run
-1. Run `VITE_GRAPH_SPIKE=1 npm run dev` and open `http://localhost:5173/bluehealer-ops/#/dev/graph-spike`.
+1. For the policy-accurate run, build and serve locally: `VITE_GRAPH_SPIKE=1 npm run build`, then `npx vite preview --port 5173 --strictPort`. (The Content Security Policy is added to built pages only, so `npm run dev` does not enforce it.) Open `http://localhost:5173/bluehealer-ops/#/dev/graph-spike`. Port 5173 must be free, because only that local address is registered for sign-in.
 2. Sign in as a founder, press "Run spike", wait for the step list to finish.
 3. Press "Copy report" and send the JSON to the maintainer. The panel is compiled out of every build made without `VITE_GRAPH_SPIKE=1` (D: a CI step checks that the production bundle holds no spike code).
 4. The spike writes only under `workspace/_spike/` and deletes it afterwards. If the cleanup step reports an error, delete that folder by hand.
@@ -15,27 +15,32 @@ Establish how the signed-in user's delegated token behaves against the document 
 Each step records the HTTP status, the Graph error code, selected response headers, the list of headers the browser lets the page read, and the time taken.
 - Site and library: resolve the site, list its drives, pick the drive named "Engineering Bundles" by name (no drive id is stored in the repository), and attempt to read the app's role from the site permissions endpoint.
 - Reads: list the library root; read `workspace/state.json` and `bundles/slice16/graph.json` through `/content` with the Authorization header; note whether the response was redirected and to which host; collect any Content Security Policy violation events.
-- Conditional writes under `workspace/_spike/`: create with `If-None-Match: *` (expect 201), repeat (expect 412), update with the correct `If-Match` eTag (expect 200), update with the stale eTag (expect 412), and the `conflictBehavior=fail` alternative on an existing file.
+- Conditional writes under `workspace/_spike/`: on `dup.txt`, create with `If-None-Match: *`, repeat it (412 only if honoured) and then repeat with `conflictBehavior=fail` (expect 409); on `a.txt`, create with `conflictBehavior=fail`, update with the current `If-Match` eTag (expect 200), update with the stale eTag (expect 412), update with the new eTag (expect 200).
 - Sizes: a 1,048,576 byte text file and a 300 KiB random binary file, each read back and compared (length, SHA-256).
 - Delta: `/drives/{id}/root/delta` to a deltaLink, one more change, then the saved deltaLink; whether items carry `parentReference.path`.
 - Throttling: a bounded burst of 30 small reads, looking for 429 and a readable `Retry-After`.
 - Cleanup: delete the test files and folder, then list `workspace/` to confirm.
 
 ## Role
-The app is granted `owner` on the site (D: stated by the owner; `docs/SETUP.md` step 4). Whether `write` is enough is U: it needs the grant to be changed and the spike run again, which is a tenant change reserved for the owner. The spike makes no role change.
+The app is granted `owner` on the site (D: stated by the owner; `docs/SETUP.md` step 4). Everything below worked under `owner`. Whether `write` is enough is U: it needs the grant to be changed and the spike run again, which is a tenant change reserved for the owner. The spike makes no role change. The permissions endpoint answered 200; the second run records the granted role names.
 
-## Findings so far
-- D: `GET .../content` is documented to answer with a redirect to a pre-authenticated download URL on a SharePoint host. The page's `connect-src` allows only this origin, `graph.microsoft.com` and `login.microsoftonline.com`. A browser checks a redirect target against the policy, so this read may be blocked. Status: U. If the report shows a violation, the exact directive and blocked host are to be reported to the owner. Neither a policy change nor an unauthenticated download link is used as a workaround.
-- D: delta responses are documented not to include `parentReference.path`. The app would then map item ids to paths from folder listings. Status: U until the report states `itemsWithParentPath`.
-- D: a simple PUT is documented to accept up to 250 MB, so upload sessions are not needed for bundle files. Status: U for the 1 MiB and 300 KiB cases until reported.
-- U: `If-None-Match: *` is honoured on a drive item PUT.
-- U: `ETag` and `Retry-After` response headers are readable by the page (cross-origin exposure).
-- U: a 429 occurs under the 30 request burst. If none is seen, 429 handling stays covered by unit tests with a fake fetch only.
-- V: the client extension used by the spike (`GraphClient.raw`, raw bodies, text and binary responses, per-request retry limit) behaves as specified in `tests/clientRaw.test.ts`, and existing client tests are unchanged.
+## Results of the first run (development server, role `owner`)
+- V: site resolution, drive listing by name, site permissions read, and root listing return 200. The library root holds `bundles`, `inbox`, `workspace` and `_README.md`.
+- V: `GET .../root:/{path}:/content` with the Authorization header returns 200 after a redirect to `bluehealer.sharepoint.com`. `ETag` and `Content-Type` are readable by the page. `workspace/state.json` has `rev` 1; `bundles/slice16/graph.json` has 96 nodes, 124 edges and 19 gaps.
+- V: `If-None-Match: *` is not honoured on a drive item PUT. The repeated create returned 200 and replaced the file. It must not be used as a create guard.
+- V: `?@microsoft.graph.conflictBehavior=fail` on an existing file returns 409 with error code `nameAlreadyExists`. This is the create guard.
+- V: a stale `If-Match` returns 412 with error code `notAllowed` (not `preconditionFailed`), so callers key on the status.
+- V: the PUT response body carries the new `eTag`.
+- V: a 1,048,576 byte text file and a 300 KiB binary file are written and read back intact (length, SHA-256). Simple PUT is therefore enough at these sizes.
+- V: writes of the 1 MiB and 300 KiB files took about 25 s and 34 s; small writes took 0.4 to 1 s; reads took 0.7 to 2 s.
+- V: root delta returned one page of 117 items, 116 of them with `parentReference.path`, and a deltaLink. After a change, the saved deltaLink returned the changed file and its parent folders, with paths and the modifier's display name. (D: documentation says the path may be absent, so a fallback by item id is kept.)
+- V: 30 reads in a burst produced no 429. The rising latency in the report comes from the client's limit of 4 concurrent requests, not from throttling. 429 behaviour in production stays U.
+- V: cleanup removed every test file and the `_spike` folder (204 for each; `workspace/` held one item afterwards).
 
-## Results
-Pending. This section is filled from the report, one line per step, with V labels only for what the report shows.
+## Not yet established
+- U: the Content Security Policy verdict. The policy is added to built pages only, so the development server enforced none and the empty violation list proves nothing. In a build, `connect-src` does not list `bluehealer.sharepoint.com`, so the `/content` redirect may be blocked. The production-build run decides this. If it is blocked, the exact directive and host are reported to the owner; no policy change and no unauthenticated link is used as a workaround.
+- U: the positive `If-Match` case (current eTag, expect 200). In the first run it returned 412 only because the earlier duplicate create had already replaced the file and changed the eTag. The steps are reordered for the second run.
+- U: the role names returned by the permissions endpoint, whether `write` is enough, and whether `Retry-After` is readable by the page.
 
 ## Open questions
-- Which role does the app need at minimum (U).
 - Whether review items stay in each bundle's `review/` folder or move to an app-owned folder in cloud mode.
