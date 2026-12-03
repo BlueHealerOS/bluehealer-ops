@@ -1,4 +1,4 @@
-import { decodeItem, encodeFields, type RawItem } from '../../graph/codec.ts';
+import { decodeItem, encodeFields, expandFields, type RawItem } from '../../graph/codec.ts';
 import { GraphError } from '../../graph/client.ts';
 import type { OpsStore } from '../../graph/store.ts';
 import { crmListDef, type CrmListName } from '../schema.ts';
@@ -28,11 +28,11 @@ export class GraphRepo implements CrmRepo {
   }
 
   async listAll(list: CrmListName) {
-    const raws = await this.store.client.getAll<RawItem>(`${await this.base(list)}/items?$expand=fields&$top=200`);
+    const raws = await this.store.client.getAll<RawItem>(`${await this.base(list)}/items?${expandFields(crmListDef(list))}&$top=200`);
     return raws.map((r) => this.row(list, r));
   }
   async get(list: CrmListName, id: number) {
-    try { return this.row(list, await this.store.client.request<RawItem>('GET', `${await this.base(list)}/items/${id}?$expand=fields`)); } catch (e) {
+    try { return this.row(list, await this.store.client.request<RawItem>('GET', `${await this.base(list)}/items/${id}?${expandFields(crmListDef(list))}`)); } catch (e) {
       if (e instanceof GraphError && e.status === 404) return undefined;
       throw e;
     }

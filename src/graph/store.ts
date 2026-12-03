@@ -1,5 +1,5 @@
 import { GraphClient, GraphError, SCOPES } from './client';
-import { decodeItem, encodeFields, type Decoded, type RawItem } from './codec';
+import { decodeItem, encodeFields, expandFields, type Decoded, type RawItem } from './codec';
 import { LISTS, type ListDef } from '../schema/lists';
 import { dealDataProblem } from '../domain/guards';
 
@@ -74,7 +74,7 @@ export class OpsStore {
 
   /** Single indexed-column filter at most. The extra header lets SharePoint answer without a hard failure. */
   async items<T>(name: string, opts: { filter?: string; top?: number } = {}): Promise<Decoded<T>[]> {
-    const q = `$expand=fields&$top=${opts.top ?? 200}${opts.filter ? `&$filter=${encodeURIComponent(opts.filter)}` : ''}`;
+    const q = `${expandFields(this.def(name))}&$top=${opts.top ?? 200}${opts.filter ? `&$filter=${encodeURIComponent(opts.filter)}` : ''}`;
     const raws = await this.client.getAll<RawItem>(`${await this.base(name)}/items?${q}`, {
       headers: { Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' },
     });
@@ -129,7 +129,7 @@ export class OpsStore {
 
   /** Read one item with its fields and ETag. */
   async getItem<T>(name: string, id: number): Promise<Decoded<T>> {
-    const raw = await this.client.request<RawItem>('GET', `${await this.base(name)}/items/${id}?$expand=fields`);
+    const raw = await this.client.request<RawItem>('GET', `${await this.base(name)}/items/${id}?${expandFields(this.def(name))}`);
     return decodeItem<T>(this.def(name), raw);
   }
 

@@ -223,6 +223,12 @@ function ActivationPanel() {
           ))}</tbody>
         </table>
       )}
+      {rows?.some((r) => r.lookupShapes?.length) && (
+        <div aria-label="Lookup field shapes">
+          <h3 className="font-medium">Lookup field shapes (names and types only)</h3>
+          <ul className="list-disc pl-5">{rows.filter((r) => r.lookupShapes?.length).map((r) => <li key={r.name}>{r.name}: {r.lookupShapes!.join('; ')}</li>)}</ul>
+        </div>
+      )}
     </div>
   );
 }

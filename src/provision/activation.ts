@@ -12,6 +12,8 @@ export interface ListStatus {
   /** Lookup columns pointing at a different list than the schema names. */
   lookupMismatches: string[];
   itemCount?: number;
+  /** Key names and value shapes of the lookup fields of one item read with a plain `$expand=fields`. Never values. */
+  lookupShapes?: string[];
   error?: string;
 }
 
@@ -28,10 +30,25 @@ export async function activationCheck(client: GraphClient, siteId: string, lists
       try { s.itemCount = (await client.getAll<{ id: string }>(`/sites/${siteId}/lists/${p.listId}/items?$select=id&$top=200`)).length; } catch (e) {
         s.error = friendlyListError(p.list.name, e);
       }
+      const lookups = p.list.columns.filter((c) => c.type === 'lookup');
+      if (lookups.length && s.itemCount) {
+        try {
+          const one = await client.request<{ value?: { fields?: Record<string, unknown> }[] }>('GET', `/sites/${siteId}/lists/${p.listId}/items?$expand=fields&$top=1`);
+          const f = one.value?.[0]?.fields ?? {};
+          s.lookupShapes = lookups.flatMap((c) => [c.name, `${c.name}LookupId`].map((k) => `${k}: ${k in f ? shapeOf(f[k]) : 'absent'}`));
+        } catch { /* the check stays read-only and best effort */ }
+      }
     }
     out.push(s);
   }
   return out;
+}
+
+/** The type of a value, never the value itself. */
+export function shapeOf(v: unknown): string {
+  if (v === null) return 'null';
+  if (Array.isArray(v)) return `array(${v.length}) of ${v.length ? shapeOf(v[0]) : 'nothing'}`;
+  return typeof v === 'object' ? `object with keys ${Object.keys(v as object).join('/')}` : typeof v;
 }
 
 /** Plain wording for a list-level failure, without Graph's raw text. */
