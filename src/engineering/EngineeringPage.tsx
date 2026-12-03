@@ -50,7 +50,7 @@ export function EngineeringPage() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 id="eng-h" className="text-[1.75rem] md:text-display">{section === 'graph' ? 'Trace graph' : 'Review'}</h1>
-          {s.bundle && <p className="text-sm text-ink-muted">{s.bundle.manifest.title} <span className="chip ml-1">{s.bundle.manifest.classification === 'private' ? 'Private' : 'Public fixture'}</span>{s.fs && !s.fs.writable && <span className="chip ml-1">Read-only</span>}</p>}
+          {s.bundle && <p className="text-sm text-ink-muted">{s.bundle.manifest.title} <span className="chip ml-1" data-testid="eng-source">Source: {cloud ? 'Company library' : 'Local folder'}</span><span className="chip ml-1">{s.bundle.manifest.classification === 'private' ? 'Private' : 'Public fixture'}</span>{s.fs && !s.fs.writable && <span className="chip ml-1">Read-only</span>}</p>}
         </div>
         {picker}
       </div>

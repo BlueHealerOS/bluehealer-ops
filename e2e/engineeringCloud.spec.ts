@@ -39,6 +39,7 @@ test.describe('engineering workspace, cloud source', () => {
     const { hosts } = await library(page);
     await page.goto('./#/engineering/review');
     await expect(page.getByText('Dummy L-bracket (invented data)')).toBeVisible();
+    await expect(page.getByTestId('eng-source')).toHaveText('Source: Company library');
     await expect(page.getByLabel('Bundle')).toHaveValue('slice-test');
     await expect(page.getByLabel('Bundle').locator('option')).toHaveText(['slice-test', 'zz-second']);
     await expect(page.getByRole('button', { name: /^R-0001 / })).toBeVisible();
@@ -85,6 +86,7 @@ test.describe('engineering workspace, cloud source', () => {
     await page.getByRole('button', { name: 'Use a local folder' }).click();
     await expect(page.getByRole('button', { name: 'Open bundle folder' })).toBeVisible();
     await page.getByRole('button', { name: 'Use the company library' }).click();
+    await expect(page.getByTestId('eng-source')).toHaveText('Source: Company library');
     await expect(page.getByRole('button', { name: /^R-0001 / })).toBeVisible();
   });
 });

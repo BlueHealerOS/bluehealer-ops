@@ -28,6 +28,7 @@ test.describe('engineering workspace', () => {
     await installFolder(page);
     await page.getByRole('button', { name: 'Open bundle folder' }).click();
     await expect(page.getByText('Dummy L-bracket (invented data)')).toBeVisible();
+    await expect(page.getByTestId('eng-source')).toHaveText('Source: Local folder');
     await expect(page.getByRole('button', { name: /^R-0001 / })).toBeVisible();
     await expect(page.getByRole('button', { name: /^R-0002 / })).toBeVisible();
     await expect(page.getByRole('button', { name: /Pin 1, R-0001/ })).toBeVisible();
