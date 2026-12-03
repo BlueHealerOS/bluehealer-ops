@@ -27,11 +27,12 @@ describe('activation check', () => {
     expect(fake.state.requests.slice(start).every((r) => r.method === 'GET')).toBe(true);
   });
   it('reports lookup field names and types, never values', async () => {
-    const { client, store, fake } = await provisioned({ lookupsOnlyWhenSelected: true });
+    const { client, store, fake } = await provisioned({ multiLookupAsObjects: true });
     fake.seed('CRM Interactions', { Title: 'Private summary', PeopleLookupId: [1, 2] });
     const rows = await activationCheck(client, await store.siteId(), ALL_LISTS);
     const shapes = rows.find((r) => r.name === 'CRM Interactions')!.lookupShapes!;
     expect(shapes).toContain('PeopleLookupId: absent');
+    expect(shapes.some((x) => x.startsWith('People: array(2) of object'))).toBe(true);
     expect(JSON.stringify(shapes)).not.toMatch(/Private summary/);
   });
   it('flags a lookup that still points at a different list, without counting it as a change', async () => {

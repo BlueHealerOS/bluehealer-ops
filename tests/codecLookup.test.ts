@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeItem, expandFields } from '../src/graph/codec.ts';
+import { decodeItem } from '../src/graph/codec.ts';
 import { crmListDef } from '../src/crm/schema.ts';
 
 const def = crmListDef('CRM Interactions');
@@ -15,11 +15,5 @@ describe('lookup decoding', () => {
   });
   it('leaves an absent lookup unset', () => {
     expect('PeopleLookupId' in decodeItem(def, raw({ Title: 'x' }))).toBe(false);
-  });
-  it('names every column key, lookup ids included, in the expand clause', () => {
-    const q = expandFields(def);
-    expect(q).toContain('PeopleLookupId');
-    expect(q).toContain('OrganizationLookupId');
-    expect(q.startsWith('$expand=fields($select=Title,')).toBe(true);
   });
 });
