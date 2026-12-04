@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GraphError, type GraphClient } from '../src/graph/client';
 import { applyProvision, planProvision, toGraphColumn } from '../src/provision/provision';
 import { LISTS, type ListDef } from '../src/schema/lists';
 import { ALL_LISTS } from '../src/schema/all';
@@ -53,5 +54,20 @@ describe('provisioning', () => {
     expect(toGraphColumn({ name: 'M', type: 'multichoice', choices: ['a'] }, ids)).toMatchObject({ choice: { displayAs: 'checkBoxes' } });
     expect(toGraphColumn({ name: 'L', type: 'lookup', lookup: 'Milestones' }, ids)).toMatchObject({ lookup: { listId: 'L1' } });
     expect(() => toGraphColumn({ name: 'L', type: 'lookup', lookup: 'Nope' }, ids)).toThrow();
+  });
+  it('names the column Graph refused, and says earlier columns were kept', async () => {
+    const { client, store } = makeEnv();
+    const sid = await store.siteId();
+    await applyProvision(client, await planProvision(client, sid, ALL_LISTS));
+    const grown: ListDef[] = ALL_LISTS.map((l) => l.name !== 'Tasks' ? l : { ...l, columns: [...l.columns, { name: 'GoodColumn', type: 'text' as const }, { name: 'BadColumn', type: 'url' as const }] });
+    const refusing = Object.create(client) as GraphClient;
+    const real = client.request.bind(client);
+    refusing.request = (async (method: string, path: string, opts?: { body?: unknown }) => {
+      if (method === 'POST' && (opts?.body as { name?: string } | undefined)?.name === 'BadColumn') throw new GraphError(400, 'invalidRequest', 'Invalid request');
+      return real(method, path, opts as never);
+    }) as GraphClient['request'];
+    const plan = await planProvision(client, sid, grown);
+    await expect(applyProvision(refusing, plan)).rejects.toThrow(/Could not add Tasks\.BadColumn \(url\): Invalid request \[invalidRequest\]/);
+    expect((await planProvision(client, sid, grown)).lists.find((l) => l.list.name === 'Tasks')!.missingColumns.map((c) => c.name)).toEqual(['BadColumn']);
   });
 });
