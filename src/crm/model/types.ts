@@ -7,6 +7,8 @@ export type Stage =
   | 'Mapped' | 'Targeted' | 'Intro pending' | 'Active' | 'Dormant' | 'Closed' | 'Do not contact'
   | 'Identified' | 'Contacted' | 'Meeting held' | 'Following up' | 'Committed' | 'Passed';
 
+export type NewsletterStatus = 'not subscribed' | 'subscribed' | 'unsubscribed';
+
 export interface CrmPerson {
   id: number;
   name: string;
@@ -25,8 +27,15 @@ export interface CrmPerson {
   lastDirection?: Direction;
   /** Hub path or import key. */
   sourceId?: string;
+  /** D34 person card. All optional: hub-imported records carry only the name (Title). */
+  honorific?: string; firstName?: string; middleName?: string; lastName?: string; suffix?: string; goesBy?: string; degrees?: string; almaMater?: string;
+  jobTitle?: string; alsoAffiliated?: string;
+  otherEmails?: string; workPhone?: string; personalPhone?: string; whatsApp?: string; preferredChannel?: string; linkedIn?: string; profileLinks?: string;
+  shortBio?: string; notes?: string; mutualConnectionIds?: number[]; mutualConnectionsNote?: string; birthday?: string; source?: string; location?: string;
+  timeZone?: string; preferredLanguage?: string; lastVerified?: string; assistant?: string; specialty?: string[]; newsletterStatus?: NewsletterStatus;
+  mailingAddress?: string; personalContext?: string;
 }
-export interface CrmOrg { id: number; name: string; orgType?: string; domain?: string; relationshipToBH?: string; hubPath?: string }
+export interface CrmOrg { id: number; name: string; orgType?: string; domain?: string; relationshipToBH?: string; hubPath?: string; parentOrganizationId?: number }
 export interface CrmInteraction {
   id: number;
   summary: string;

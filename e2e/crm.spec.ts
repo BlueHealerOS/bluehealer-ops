@@ -154,6 +154,7 @@ test.describe('CRM in fixture mode (invented data, fixed date)', () => {
   test('network and storage: only the app and Graph; nothing from the CRM is stored', async ({ page }) => {
     const urls: string[] = [];
     page.on('request', (r) => urls.push(r.url()));
+    const before = env.fake.state.requests.length; // provisioning the lists in setup adds the same-list lookup columns; only what the app does after this counts
     await page.goto(`${FIXTURE}/today`);
     await scopeBoth(page);
     await page.getByRole('button', { name: 'Log contact with Gray Sample' }).click();
@@ -165,7 +166,7 @@ test.describe('CRM in fixture mode (invented data, fixed date)', () => {
     const crmLists = env.fake.state.lists.filter((l) => l.displayName.startsWith('CRM ')).map((l) => `/lists/${l.id}`);
     expect(crmLists).toHaveLength(4);
     expect(urls.filter((u) => crmLists.some((id) => u.includes(id)))).toEqual([]); // fixture mode never reads or writes the CRM lists
-    expect(env.fake.state.requests.filter((r) => crmLists.some((id) => r.path.includes(id)))).toEqual([]);
+    expect(env.fake.state.requests.slice(before).filter((r) => crmLists.some((id) => r.path.includes(id)))).toEqual([]);
     const store = await page.evaluate(async () => ({
       local: Object.keys(localStorage), session: Object.keys(sessionStorage), idb: (await indexedDB.databases()).map((d) => d.name),
       blob: JSON.stringify({ ...localStorage, ...sessionStorage }),

@@ -89,6 +89,203 @@
       "default": "Normal"
     },
     {
+      "name": "Honorific",
+      "type": "text",
+      "max": 20
+    },
+    {
+      "name": "FirstName",
+      "type": "text",
+      "max": 80
+    },
+    {
+      "name": "MiddleName",
+      "type": "text",
+      "max": 80
+    },
+    {
+      "name": "LastName",
+      "type": "text",
+      "max": 120
+    },
+    {
+      "name": "Suffix",
+      "type": "text",
+      "max": 20
+    },
+    {
+      "name": "GoesBy",
+      "type": "text",
+      "max": 80
+    },
+    {
+      "name": "Degrees",
+      "type": "text",
+      "max": 60
+    },
+    {
+      "name": "AlmaMater",
+      "type": "text",
+      "max": 120
+    },
+    {
+      "name": "JobTitle",
+      "type": "text",
+      "max": 120
+    },
+    {
+      "name": "AlsoAffiliated",
+      "type": "note",
+      "max": 500
+    },
+    {
+      "name": "OtherEmails",
+      "type": "note",
+      "max": 500
+    },
+    {
+      "name": "WorkPhone",
+      "type": "text",
+      "max": 40
+    },
+    {
+      "name": "PersonalPhone",
+      "type": "text",
+      "max": 40
+    },
+    {
+      "name": "WhatsApp",
+      "type": "text",
+      "max": 40
+    },
+    {
+      "name": "PreferredChannel",
+      "type": "choice",
+      "choices": [
+        "work email",
+        "other email",
+        "work phone",
+        "personal phone",
+        "WhatsApp",
+        "LinkedIn"
+      ]
+    },
+    {
+      "name": "LinkedIn",
+      "type": "url"
+    },
+    {
+      "name": "ProfileLinks",
+      "type": "note",
+      "max": 500
+    },
+    {
+      "name": "ShortBio",
+      "type": "note",
+      "max": 500
+    },
+    {
+      "name": "Notes",
+      "type": "note"
+    },
+    {
+      "name": "MutualConnections",
+      "type": "lookup",
+      "lookup": "CRM People",
+      "multiple": true
+    },
+    {
+      "name": "MutualConnectionsNote",
+      "type": "note",
+      "max": 500
+    },
+    {
+      "name": "Birthday",
+      "type": "text",
+      "max": 10
+    },
+    {
+      "name": "Source",
+      "type": "note",
+      "max": 300
+    },
+    {
+      "name": "Location",
+      "type": "text",
+      "max": 120
+    },
+    {
+      "name": "TimeZone",
+      "type": "choice",
+      "choices": [
+        "America/New_York",
+        "America/Chicago",
+        "America/Denver",
+        "America/Los_Angeles",
+        "America/Bogota",
+        "America/Toronto",
+        "Europe/London",
+        "Europe/Madrid",
+        "Europe/Paris",
+        "Asia/Tokyo",
+        "other"
+      ]
+    },
+    {
+      "name": "PreferredLanguage",
+      "type": "choice",
+      "choices": [
+        "English",
+        "Spanish",
+        "other"
+      ]
+    },
+    {
+      "name": "LastVerified",
+      "type": "date"
+    },
+    {
+      "name": "Assistant",
+      "type": "text",
+      "max": 200
+    },
+    {
+      "name": "Specialty",
+      "type": "multichoice",
+      "choices": [
+        "orthopedics",
+        "vascular surgery",
+        "regulatory",
+        "reimbursement",
+        "quality",
+        "engineering",
+        "clinical research",
+        "finance",
+        "legal",
+        "other"
+      ]
+    },
+    {
+      "name": "NewsletterStatus",
+      "type": "choice",
+      "choices": [
+        "not subscribed",
+        "subscribed",
+        "unsubscribed"
+      ],
+      "default": "not subscribed"
+    },
+    {
+      "name": "MailingAddress",
+      "type": "note",
+      "max": 300
+    },
+    {
+      "name": "PersonalContext",
+      "type": "text",
+      "max": 200
+    },
+    {
       "name": "LastTwoWayAt",
       "type": "date"
     },

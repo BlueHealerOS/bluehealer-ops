@@ -64,7 +64,7 @@ describe.each(harnesses)('CrmRepo contract: %s', (_name, make) => {
     const d = await loadCrm(h.repo);
     const strip = <T extends { etag?: string }>(xs: T[]) => xs.map(({ etag, ...rest }) => { void etag; return rest; });
     expect(strip(d.orgs)).toEqual(fx.orgs);
-    expect(strip(d.people)).toEqual(fx.people);
+    expect(strip(d.people)).toEqual(fx.people.map((p) => ({ newsletterStatus: 'not subscribed', ...p }))); // the list default, unless the fixture sets one
     expect(strip(d.interactions)).toEqual(fx.interactions.map((i) => ({ ...i, sensitivity: 'Normal' }))); // the list default
     expect(orgFromRow({ id: 1, fields: { Title: 'X' } }).name).toBe('X');
     expect(personFromRow({ id: 1, fields: { Title: 'X' } }).sensitivity).toBe('Normal');

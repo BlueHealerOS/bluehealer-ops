@@ -3,12 +3,15 @@ import { dealDataProblem } from '../domain/guards.ts';
 import { defaultDirection, mostRestrictive, DIRECTIONS, INTERACTION_TYPES } from './model/defaults.ts';
 import { deriveSystemFields, staleSystemFields, type SystemFields } from './model/derived.ts';
 import { findPersonDuplicates, normalizeDomain, type PersonDuplicate } from './model/dedupe.ts';
+import { displayName } from './model/names.ts';
+import { dropNoteLinesFor, nameVariants } from './model/connections.ts';
+import { wouldCycle } from './model/orgTree.ts';
 import type { CrmInteraction, CrmOrg, CrmPerson, Direction, InteractionType, Owner, RankingConfig, Sensitivity, Stage } from './model/types.ts';
 import { interactionFromRow, interactionToFields, mergeLogFromRow, mergeLogToFields, orgFromRow, orgToFields, personFromRow, personToFields, type MergeLogEntry, type WithEtag } from './graph/mappers.ts';
 import { mergedPatch, parseSnapshot, repoint, type MergeChoices, type MergeSnapshot } from './model/merge.ts';
 import { deletionPreview } from './export.ts';
 import { ConflictError, CrmValidationError, assertNoDealData, type CrmRepo } from './graph/repo.ts';
-import { CRM_INTERACTIONS, CRM_MERGE_LOG, CRM_ORGANIZATIONS, CRM_PEOPLE, ORG_TYPES, OWNERS, RELATIONSHIP_TYPES, STAGES } from './schema.ts';
+import { CRM_INTERACTIONS, CRM_MERGE_LOG, CRM_ORGANIZATIONS, CRM_PEOPLE, crmListDef, LANGUAGES, NEWSLETTER_STATUSES, ORG_TYPES, OWNERS, PREFERRED_CHANNELS, RELATIONSHIP_TYPES, SPECIALTIES, STAGES, TIME_ZONES } from './schema.ts';
 
 export interface CrmData { orgs: WithEtag<CrmOrg>[]; people: WithEtag<CrmPerson>[]; interactions: WithEtag<CrmInteraction>[]; mergeLog: MergeLogEntry[] }
 
@@ -25,21 +28,50 @@ const score = (v: unknown, label: string): number | undefined => {
   if (v === undefined || v === null || v === '') return undefined;
   return Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 ? (v as number) : bad(`${label} must be a whole number from 1 to 5.`, label);
 };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const text = (v: unknown, label: string, max: number, required = false): string | undefined => {
   const s = typeof v === 'string' ? v.trim() : '';
   if (!s) return required ? bad(`Please enter ${label}.`, label) : undefined;
-  if (s.length > max) bad(`${label} is limited to ${max} characters.`, label);
+  if (s.length > max) bad(`${cap(label)} is limited to ${max} characters.`, label);
   const p = dealDataProblem(s);
   if (p) bad(p, label);
   return s;
 };
 
-export interface NewPerson {
-  name: string; relationshipType: string; owner: Owner; organizationId?: number; email?: string; importance?: number; comfort?: number;
+/** The D34 person card fields a founder may enter. Everything is optional. */
+export type CardInput = Partial<Pick<CrmPerson, 'honorific' | 'firstName' | 'middleName' | 'lastName' | 'suffix' | 'goesBy' | 'degrees' | 'almaMater' | 'jobTitle' | 'alsoAffiliated' | 'otherEmails' | 'workPhone' | 'personalPhone' | 'whatsApp' | 'preferredChannel' | 'linkedIn' | 'profileLinks' | 'shortBio' | 'notes' | 'mutualConnectionIds' | 'mutualConnectionsNote' | 'birthday' | 'source' | 'location' | 'timeZone' | 'preferredLanguage' | 'lastVerified' | 'assistant' | 'specialty' | 'newsletterStatus' | 'mailingAddress' | 'personalContext'>>;
+export interface NewPerson extends CardInput {
+  /** Required unless a first and last name are given: then the stored name is built from the parts. */
+  name?: string; relationshipType: string; owner: Owner; organizationId?: number; email?: string; importance?: number; comfort?: number;
   agreedCheckIn?: string; stage?: Stage; sensitivity?: Sensitivity; sourceId?: string;
 }
 /** The fields a founder may edit. System fields are never in a patch. */
 export type PersonPatch = Partial<Omit<NewPerson, 'sourceId'>>;
+
+const col = (n: string) => crmListDef(CRM_PEOPLE).columns.find((c) => c.name === n);
+const NOTE_FALLBACK_MAX = 5000; // Notes has no stated maximum; this only stops absurd input
+const TEXT_LABELS: Partial<Record<keyof CardInput, [column: string, label: string]>> = {
+  honorific: ['Honorific', 'the honorific'], firstName: ['FirstName', 'the first name'], middleName: ['MiddleName', 'the middle name'], lastName: ['LastName', 'the last name'],
+  suffix: ['Suffix', 'the suffix'], goesBy: ['GoesBy', 'the name used in greetings'], degrees: ['Degrees', 'the degrees'], almaMater: ['AlmaMater', 'the alma mater'],
+  jobTitle: ['JobTitle', 'the job title'], alsoAffiliated: ['AlsoAffiliated', 'the other affiliations'], workPhone: ['WorkPhone', 'the work phone'],
+  personalPhone: ['PersonalPhone', 'the personal phone'], whatsApp: ['WhatsApp', 'the WhatsApp number'], profileLinks: ['ProfileLinks', 'the profile links'],
+  shortBio: ['ShortBio', 'the short bio'], notes: ['Notes', 'the notes'], mutualConnectionsNote: ['MutualConnectionsNote', 'the mutual connections note'],
+  source: ['Source', 'the source'], location: ['Location', 'the location'], assistant: ['Assistant', 'the assistant'], mailingAddress: ['MailingAddress', 'the mailing address'],
+  personalContext: ['PersonalContext', 'the personal context'],
+};
+const CHOICES: Partial<Record<keyof CardInput, [readonly string[], string]>> = {
+  preferredChannel: [PREFERRED_CHANNELS, 'preferred channel'], timeZone: [TIME_ZONES, 'time zone'], preferredLanguage: [LANGUAGES, 'preferred language'],
+};
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** MM-DD or YYYY-MM-DD, a real calendar date (29 February allowed without a year). Never used in ranking. */
+export function validBirthday(v: string): boolean {
+  const m = /^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return false;
+  const month = Number(m[2]), day = Number(m[3]), year = m[1] ? Number(m[1]) : 2000;
+  if (year < 1900 || month < 1 || month > 12) return false;
+  return day >= 1 && day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+const CARD_KEYS = [...Object.keys(TEXT_LABELS), ...Object.keys(CHOICES), 'otherEmails', 'linkedIn', 'birthday', 'lastVerified', 'mutualConnectionIds', 'specialty', 'newsletterStatus'] as (keyof CardInput)[];
 export interface NewInteraction {
   personIds: number[]; summary: string; date?: string; type?: InteractionType; direction?: Direction; followUpNeeded?: boolean; sourceLink?: string;
 }
@@ -70,13 +102,81 @@ export class CrmService {
 
   load() { return loadCrm(this.repo); }
 
-  async addOrganization(i: { name: string; orgType: string; domain?: string; relationshipToBH?: string; hubPath?: string }): Promise<WithEtag<CrmOrg>> {
+  async addOrganization(i: { name: string; orgType: string; domain?: string; relationshipToBH?: string; hubPath?: string; parentOrganizationId?: number }, data?: Pick<CrmData, 'orgs'>): Promise<WithEtag<CrmOrg>> {
+    if (i.parentOrganizationId !== undefined && data && !data.orgs.some((o) => o.id === i.parentOrganizationId)) bad('That parent organization no longer exists. Reload.', 'parentOrganization');
     const fields = orgToFields({
       name: text(i.name, 'a name', 255, true), orgType: oneOf(i.orgType, ORG_TYPES, 'organization type'),
-      domain: normalizeDomain(i.domain), relationshipToBH: i.relationshipToBH, hubPath: text(i.hubPath, 'the hub path', 255),
+      domain: normalizeDomain(i.domain), relationshipToBH: i.relationshipToBH, hubPath: text(i.hubPath, 'the hub path', 255), parentOrganizationId: i.parentOrganizationId,
     });
     assertNoDealData(CRM_ORGANIZATIONS, fields);
     return orgFromRow(await this.repo.create(CRM_ORGANIZATIONS, fields));
+  }
+
+  /** Sets or clears the parent organization (acquisitions, ownership). An organization can never be its own ancestor. */
+  async setParentOrganization(org: WithEtag<CrmOrg>, parentId: number | null, data: Pick<CrmData, 'orgs'>): Promise<WithEtag<CrmOrg>> {
+    if (parentId !== null) {
+      if (!data.orgs.some((o) => o.id === parentId)) bad('That parent organization no longer exists. Reload.', 'parentOrganization');
+      if (wouldCycle(data.orgs, org.id, parentId)) bad('An organization cannot be its own parent or sit below one of its own child organizations.', 'parentOrganization');
+    }
+    return orgFromRow(await this.repo.update(CRM_ORGANIZATIONS, org.id, org.etag, orgToFields({ parentOrganizationId: parentId })));
+  }
+
+  /** For when an organization that is a parent is deleted: clears the link on its children first. Returns how many children changed. */
+  async clearParentLinks(orgId: number, data: Pick<CrmData, 'orgs'>): Promise<number> {
+    const children = data.orgs.filter((o) => o.parentOrganizationId === orgId) as WithEtag<CrmOrg>[];
+    for (const c of children) await this.repo.update(CRM_ORGANIZATIONS, c.id, c.etag, orgToFields({ parentOrganizationId: null }));
+    return children.length;
+  }
+
+  /**
+   * Validates the D34 card fields that are present in `i`. `null` clears a field (as `undefined` is skipped). Free text goes through the
+   * deal-data guard. Self references in MutualConnections are dropped. Maximums come from the schema, so the two cannot drift.
+   */
+  private card(i: { [K in keyof CardInput]?: CardInput[K] | null }, data: Pick<CrmData, 'people'> | undefined, selfId?: number): { [K in keyof CardInput]?: CrmPerson[K] | null } {
+    const out: Record<string, unknown> = {};
+    for (const k of CARD_KEYS) {
+      const v: unknown = i[k];
+      if (v === undefined) continue;
+      if (v === null) { out[k] = k === 'newsletterStatus' ? 'not subscribed' : null; continue; }
+      const t = TEXT_LABELS[k];
+      if (t) { out[k] = text(v, t[1], col(t[0])?.max ?? NOTE_FALLBACK_MAX) ?? null; continue; }
+      const c = CHOICES[k];
+      if (c) { out[k] = v === '' ? null : oneOf(v, c[0], c[1]); continue; }
+      switch (k) {
+        case 'otherEmails': {
+          const lines = [...new Set(String(v).split(/[\r\n;,]+/).map((l) => l.trim().toLowerCase()).filter(Boolean))];
+          for (const l of lines) if (!EMAIL_RE.test(l)) bad(`The other email address "${l}" does not look right.`, 'otherEmails');
+          const joined = lines.join('\n');
+          if (joined.length > (col('OtherEmails')?.max ?? 500)) bad(`The other email addresses are limited to ${col('OtherEmails')?.max ?? 500} characters.`, 'otherEmails');
+          out[k] = joined || null; break;
+        }
+        case 'linkedIn': {
+          const u = text(v, 'the LinkedIn link', 255);
+          if (u) { try { if (!/^https?:$/.test(new URL(u).protocol)) throw new Error('scheme'); } catch { bad('The LinkedIn link must be a web address that starts with http or https.', 'linkedIn'); } }
+          out[k] = u ?? null; break;
+        }
+        case 'birthday': { const b = text(v, 'the birthday', 10); if (b && !validBirthday(b)) bad('The birthday must be MM-DD or YYYY-MM-DD, for example 03-14.', 'birthday'); out[k] = b ?? null; break; }
+        case 'lastVerified': {
+          if (v === '') { out[k] = null; break; }
+          if (!isDate(v)) bad('The date last verified must be a date.', 'lastVerified');
+          if ((v as string) > this.today()) bad('The date last verified cannot be in the future.', 'lastVerified');
+          out[k] = v; break;
+        }
+        case 'specialty': {
+          if (!Array.isArray(v)) bad('Please choose valid specialties.', 'specialty');
+          const vals = [...new Set((v as unknown[]).map((x) => oneOf(x, SPECIALTIES, 'specialty')))];
+          out[k] = vals.length ? vals : null; break;
+        }
+        case 'newsletterStatus': out[k] = oneOf(v, NEWSLETTER_STATUSES, 'newsletter status'); break;
+        case 'mutualConnectionIds': {
+          if (!Array.isArray(v) || (v as unknown[]).some((x) => !Number.isInteger(x))) bad('Please choose valid mutual connections.', 'mutualConnections');
+          const ids = [...new Set(v as number[])].filter((id) => id !== selfId);
+          if (data) for (const id of ids) if (!data.people.some((p) => p.id === id)) bad('A mutual connection no longer exists. Reload.', 'mutualConnections');
+          out[k] = ids.length ? ids : null; break;
+        }
+      }
+    }
+    return out as { [K in keyof CardInput]?: CrmPerson[K] | null };
   }
 
   /** People without an organization belong to "Independent". */
@@ -89,7 +189,10 @@ export class CrmService {
    * With duplicates and no `allowDuplicate`, nothing is written and the duplicates are returned ("Open existing" or "Create anyway").
    */
   async addPerson(i: NewPerson, data: CrmData, opts: { allowDuplicate?: boolean } = {}): Promise<{ person?: WithEtag<CrmPerson>; duplicates: PersonDuplicate[] }> {
-    const name = text(i.name, 'a name', 255, true)!;
+    const card = this.card(i, data);
+    const parts = { firstName: card.firstName ?? undefined, lastName: card.lastName ?? undefined, goesBy: card.goesBy ?? undefined };
+    if ((parts.firstName || parts.lastName) && !(parts.firstName && parts.lastName)) bad('Please enter both a first name and a last name.', parts.firstName ? 'lastName' : 'firstName');
+    const name = displayName(parts) ?? text(i.name, 'a name', 255, true)!;
     const owner = oneOf(i.owner, OWNERS, 'owner');
     const relationshipType = oneOf(i.relationshipType, RELATIONSHIP_TYPES, 'relationship type');
     const stage = i.stage === undefined ? 'Active' : oneOf(i.stage, STAGES, 'stage');
@@ -99,20 +202,36 @@ export class CrmService {
     const organizationId = i.organizationId ?? (await this.ensureIndependent(data)).id;
     if (i.organizationId !== undefined && !data.orgs.some((o) => o.id === i.organizationId)) bad('That organization no longer exists. Reload.', 'organization');
     const sensitivity = i.sensitivity ? oneOf(i.sensitivity, ['Normal', 'Restricted'] as const, 'sensitivity') : this.cfg.familyInvestorsRestricted && relationshipType === 'family and friends' ? 'Restricted' : 'Normal';
-    const duplicates = findPersonDuplicates({ name, email, organizationId }, data.people, this.cfg);
+    const duplicates = findPersonDuplicates({ name, email, organizationId, otherEmails: card.otherEmails ?? undefined, ...parts }, data.people, this.cfg);
     if (duplicates.length && !opts.allowDuplicate) return { duplicates };
     const fields = personToFields({
       name, organizationId, relationshipType, owner, email, importance: score(i.importance, 'Importance') ?? this.cfg.defaultImportance, comfort: score(i.comfort, 'Comfort'),
       agreedCheckIn: i.agreedCheckIn, stage, sensitivity, sourceId: text(i.sourceId, 'the source id', 255),
+      ...card, newsletterStatus: card.newsletterStatus ?? 'not subscribed',
     });
     assertNoDealData(CRM_PEOPLE, fields);
     return { person: personFromRow(await this.repo.create(CRM_PEOPLE, fields)), duplicates };
   }
 
   /** Edits founder-editable fields with the eTag the record was loaded with. `null` clears an optional field. */
-  async updatePerson(p: WithEtag<CrmPerson>, patch: { [K in keyof PersonPatch]?: PersonPatch[K] | null }): Promise<WithEtag<CrmPerson>> {
+  async updatePerson(p: WithEtag<CrmPerson>, patch: { [K in keyof PersonPatch]?: PersonPatch[K] | null }, ctx: { data?: Pick<CrmData, 'people'>; resubscribeConfirmed?: boolean } = {}): Promise<WithEtag<CrmPerson>> {
     const out: { [K in keyof CrmPerson]?: CrmPerson[K] | null } = {};
-    if (patch.name !== undefined) out.name = text(patch.name, 'a name', 255, true)!;
+    const card = this.card(patch, ctx.data, p.id);
+    if (card.newsletterStatus === 'subscribed' && p.newsletterStatus === 'unsubscribed' && !ctx.resubscribeConfirmed)
+      bad('This person asked to stop receiving the newsletter. Please confirm that they have asked to be added again.', 'newsletterStatus');
+    Object.assign(out, card);
+    const hadParts = !!(p.firstName || p.lastName);
+    if ('firstName' in card || 'lastName' in card || 'goesBy' in card) {
+      const merged = { firstName: 'firstName' in card ? card.firstName ?? undefined : p.firstName, lastName: 'lastName' in card ? card.lastName ?? undefined : p.lastName, goesBy: 'goesBy' in card ? card.goesBy ?? undefined : p.goesBy };
+      if ((merged.firstName || merged.lastName) && !(merged.firstName && merged.lastName)) bad('Please enter both a first name and a last name.', merged.firstName ? 'lastName' : 'firstName');
+      const built = displayName(merged);
+      if (built) out.name = built;
+      else if (patch.name !== undefined && patch.name !== null) out.name = text(patch.name, 'a name', 255, true)!; // every part cleared: back to a typed name
+    } else if (patch.name !== undefined && patch.name !== null) {
+      const typed = text(patch.name, 'a name', 255, true)!;
+      if (!hadParts) out.name = typed;
+      else if (typed !== p.name) bad('The name is built from the first and last name. Please edit those instead.', 'name');
+    }
     if (patch.organizationId !== undefined && patch.organizationId !== null) out.organizationId = patch.organizationId;
     if (patch.relationshipType !== undefined && patch.relationshipType !== null) out.relationshipType = oneOf(patch.relationshipType, RELATIONSHIP_TYPES, 'relationship type');
     if (patch.owner !== undefined && patch.owner !== null) out.owner = oneOf(patch.owner, OWNERS, 'owner');
@@ -223,10 +342,13 @@ export class CrmService {
     if (!keep || !lose) return bad('A person in this merge no longer exists. Reload.');
     await this.freshOrConflict(keep);
     await this.freshOrConflict(lose);
-    const patch = mergedPatch(keep, lose, choices);
+    const patch = mergedPatch(keep, lose, choices, this.cfg);
+    const refs = data.people.filter((p) => p.id !== keepId && p.id !== loseId && p.mutualConnectionIds?.includes(loseId)) as WithEtag<CrmPerson>[];
+    for (const r of refs) await this.freshOrConflict(r);
     const links = data.interactions.filter((i) => i.peopleIds.includes(loseId)).map((i) => ({ interactionId: i.id, peopleIds: [...i.peopleIds] }));
     const { etag: _e, ...loseFields } = lose as WithEtag<CrmPerson>; void _e;
-    const snapshot: MergeSnapshot = { v: 1, kind: 'person', lose: loseFields, keepBefore: Object.fromEntries(Object.keys(patch).map((k) => [k, (keep as unknown as Record<string, unknown>)[k] ?? null])), links };
+    const snapshot: MergeSnapshot = { v: 1, kind: 'person', lose: loseFields, keepBefore: Object.fromEntries(Object.keys(patch).map((k) => [k, (keep as unknown as Record<string, unknown>)[k] ?? null])), links,
+      ...(refs.length ? { mutualLinks: refs.map((r) => ({ personId: r.id, before: [...r.mutualConnectionIds!] })) } : {}) };
     const log = mergeLogFromRow(await this.repo.create(CRM_MERGE_LOG, mergeLogToFields({
       title: `Merged ${lose.name} into ${keep.name}`, kind: 'person', snapshot: JSON.stringify(snapshot), mergedIntoId: keepId, mergedAt: this.now().toISOString(), mergedBy: by, undone: false,
     })));
@@ -236,6 +358,10 @@ export class CrmService {
     }
     const after = data.interactions.map((i) => (i.peopleIds.includes(loseId) ? { ...i, peopleIds: repoint(i.peopleIds, loseId, keepId) } : i));
     const merged = personFromRow(await this.repo.update(CRM_PEOPLE, keepId, keep.etag, personToFields({ ...patch, ...sysPatch(deriveSystemFields(keepId, after), keep) })));
+    for (const r of refs) { // people who listed the losing person as a mutual connection now list the surviving one
+      const ids = repoint(r.mutualConnectionIds!, loseId, keepId).filter((id) => id !== r.id);
+      await this.repo.update(CRM_PEOPLE, r.id, r.etag, personToFields({ mutualConnectionIds: ids.length ? ids : null }));
+    }
     await this.repo.remove(CRM_PEOPLE, loseId);
     return { keep: merged, log };
   }
@@ -264,21 +390,37 @@ export class CrmService {
     const keepRow = await this.repo.update(CRM_PEOPLE, keep.id, keep.etag, personToFields({ ...snap.keepBefore, ...sysPatch(deriveSystemFields(keep.id, restoredInteractions), { ...keep, ...Object.fromEntries(Object.entries(snap.keepBefore).filter(([, v]) => v !== null)) } as CrmPerson) }));
     const sys = sysPatch(deriveSystemFields(restored.id, restoredInteractions), restored);
     if (Object.keys(sys).length) restored = personFromRow(await this.repo.update(CRM_PEOPLE, restored.id, restored.etag, personToFields(sys)));
+    for (const l of snap.mutualLinks ?? []) { // put the losing person back in other people's mutual connections
+      const cur = await this.repo.get(CRM_PEOPLE, l.personId);
+      if (!cur) continue; // deleted since
+      const have = personFromRow(cur).mutualConnectionIds ?? [];
+      const hadKeep = l.before.includes(keep.id);
+      const ids = have.map((id) => (id === keep.id && !hadKeep ? restored.id : id));
+      if (!ids.includes(restored.id)) ids.push(restored.id);
+      await this.repo.update(CRM_PEOPLE, cur.id, cur.etag, personToFields({ mutualConnectionIds: ids }));
+    }
     await this.repo.update(CRM_MERGE_LOG, entry.id, entry.etag, mergeLogToFields({ undone: true, snapshot: '' })); // no personal data kept for an undone merge
     return { restored, keep: personFromRow(keepRow) };
   }
 
   /** Deletes one person: interactions only they were in, their place in shared interactions, merge log snapshots of them, then the person. Everything goes to the SharePoint recycle bin. */
-  async deletePerson(personId: number, data: CrmData): Promise<{ interactionsDeleted: number; interactionsUpdated: number; mergeLogsDeleted: number }> {
+  async deletePerson(personId: number, data: CrmData): Promise<{ interactionsDeleted: number; interactionsUpdated: number; mergeLogsDeleted: number; peopleUpdated: number }> {
     const p = data.people.find((x) => x.id === personId);
     if (!p) return bad('That person no longer exists. Reload.');
     await this.freshOrConflict(p);
     const pv = deletionPreview(personId, data);
+    for (const o of pv.others) await this.freshOrConflict(o); // nothing is deleted if someone else changed a record we must edit
+    const names = nameVariants(p);
+    for (const o of pv.others) { // other people's mutual connections and notes about this person
+      const note = dropNoteLinesFor(o.mutualConnectionsNote, names).note;
+      const ids = (o.mutualConnectionIds ?? []).filter((x) => x !== personId);
+      await this.repo.update(CRM_PEOPLE, o.id, o.etag, personToFields({ mutualConnectionIds: ids.length ? ids : null, mutualConnectionsNote: note ?? null }));
+    }
     for (const i of pv.solo) await this.repo.remove(CRM_INTERACTIONS, i.id);
     for (const i of pv.shared) await this.repo.update(CRM_INTERACTIONS, i.id, i.etag, interactionToFields({ peopleIds: i.peopleIds.filter((x) => x !== personId) }));
     for (const e of pv.mergeLogs) await this.repo.remove(CRM_MERGE_LOG, e.id);
     await this.repo.remove(CRM_PEOPLE, personId);
-    return { interactionsDeleted: pv.solo.length, interactionsUpdated: pv.shared.length, mergeLogsDeleted: pv.mergeLogs.length };
+    return { interactionsDeleted: pv.solo.length, interactionsUpdated: pv.shared.length, mergeLogsDeleted: pv.mergeLogs.length, peopleUpdated: pv.others.length };
   }
 
 }

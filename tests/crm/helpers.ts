@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { parseRankingConfig } from '../../src/crm/model/config.ts';
+import { parseCompletenessConfig, type CompletenessConfig } from '../../src/crm/model/completeness.ts';
 import type { CrmInteraction, CrmOrg, CrmPerson, RankingConfig } from '../../src/crm/model/types.ts';
 
 const read = <T>(f: string): T => JSON.parse(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8')) as T;
 export const cfg: RankingConfig = parseRankingConfig(read('config/crm-ranking.json'));
+export const completenessCfg: CompletenessConfig = parseCompletenessConfig(read('config/crm-completeness.json'));
 export const fx = {
   people: read<CrmPerson[]>('fixtures/crm/people.json'),
   orgs: read<CrmOrg[]>('fixtures/crm/organizations.json'),
