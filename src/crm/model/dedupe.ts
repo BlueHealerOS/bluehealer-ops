@@ -23,16 +23,33 @@ export function normalizeDomain(d: string | undefined): string | undefined {
   return v || undefined;
 }
 
+/** Every address of a person: Email and each line of OtherEmails, normalized. Blanks and placeholders are left out. */
+export function personEmails(p: Pick<CrmPerson, 'email' | 'otherEmails'>, cfg: Pick<RankingConfig, 'placeholderEmailPatterns'>): Set<string> {
+  const out = new Set<string>();
+  for (const raw of [p.email, ...(p.otherEmails ?? '').split(/[\r\n;,]+/)]) { const e = normalizeEmail(raw, cfg); if (e) out.add(e); }
+  return out;
+}
+/** Names a person can be matched on: Title, first and last name, and the name they go by with their last name. */
+export function personNameKeys(p: Pick<CrmPerson, 'name' | 'firstName' | 'lastName' | 'goesBy'>): Set<string> {
+  const out = new Set<string>();
+  const add = (n: string) => { const k = normalizeName(n); if (k) out.add(k); };
+  add(p.name);
+  if (p.firstName || p.lastName) add(`${p.firstName ?? ''} ${p.lastName ?? ''}`);
+  if (p.goesBy && p.lastName) add(`${p.goesBy} ${p.lastName}`);
+  return out;
+}
+const shares = <T>(a: Set<T>, b: Set<T>) => [...a].some((x) => b.has(x));
+
 export interface PersonDuplicate { id: number; name: string; reason: 'email' | 'name and organization' }
 
 /** Duplicate check for a person about to be created: exact normalized email, then same normalized name in the same organization. */
-export function findPersonDuplicates(cand: { name: string; email?: string; organizationId?: number; id?: number }, people: CrmPerson[], cfg: RankingConfig): PersonDuplicate[] {
-  const e = normalizeEmail(cand.email, cfg), n = normalizeName(cand.name);
+export function findPersonDuplicates(cand: Pick<CrmPerson, 'name'> & Partial<Pick<CrmPerson, 'email' | 'otherEmails' | 'firstName' | 'lastName' | 'goesBy' | 'organizationId' | 'id'>>, people: CrmPerson[], cfg: RankingConfig): PersonDuplicate[] {
+  const emails = personEmails(cand, cfg), names = personNameKeys(cand);
   const out: PersonDuplicate[] = [];
   for (const p of people) {
-    if (p.id === cand.id) continue;
-    if (e && normalizeEmail(p.email, cfg) === e) out.push({ id: p.id, name: p.name, reason: 'email' });
-    else if (n && normalizeName(p.name) === n && cand.organizationId !== undefined && p.organizationId === cand.organizationId) out.push({ id: p.id, name: p.name, reason: 'name and organization' });
+    if (p.id === cand.id) continue; // a person is never a duplicate of itself, whatever their MutualConnections say
+    if (shares(emails, personEmails(p, cfg))) out.push({ id: p.id, name: p.name, reason: 'email' });
+    else if (cand.organizationId !== undefined && p.organizationId === cand.organizationId && shares(names, personNameKeys(p))) out.push({ id: p.id, name: p.name, reason: 'name and organization' });
   }
   return out;
 }
@@ -44,9 +61,8 @@ export function duplicatePeople(people: CrmPerson[], cfg: RankingConfig): Duplic
   const out: DuplicatePair<CrmPerson>[] = [];
   for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
     const a = people[i]!, b = people[j]!;
-    const ea = normalizeEmail(a.email, cfg);
-    if (ea && ea === normalizeEmail(b.email, cfg)) out.push({ a, b, reason: 'same email', suggestionOnly: false });
-    else if (a.organizationId === b.organizationId && normalizeName(a.name) && normalizeName(a.name) === normalizeName(b.name)) out.push({ a, b, reason: 'same name in the same organization', suggestionOnly: false });
+    if (shares(personEmails(a, cfg), personEmails(b, cfg))) out.push({ a, b, reason: 'same email', suggestionOnly: false });
+    else if (a.organizationId === b.organizationId && shares(personNameKeys(a), personNameKeys(b))) out.push({ a, b, reason: 'same name in the same organization', suggestionOnly: false });
   }
   return out;
 }

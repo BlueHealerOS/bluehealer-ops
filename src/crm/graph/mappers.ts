@@ -4,11 +4,18 @@ import type { Row } from './repo.ts';
 export type WithEtag<T> = T & { etag?: string };
 type Entry<T> = [keyof T & string, string];
 
-const ORG: Entry<CrmOrg>[] = [['name', 'Title'], ['orgType', 'OrgType'], ['domain', 'Domain'], ['relationshipToBH', 'RelationshipToBH'], ['hubPath', 'HubPath']];
+const ORG: Entry<CrmOrg>[] = [['name', 'Title'], ['orgType', 'OrgType'], ['domain', 'Domain'], ['relationshipToBH', 'RelationshipToBH'], ['hubPath', 'HubPath'], ['parentOrganizationId', 'ParentOrganizationLookupId']];
 const PERSON: Entry<CrmPerson>[] = [
   ['name', 'Title'], ['organizationId', 'OrganizationLookupId'], ['relationshipType', 'RelationshipType'], ['owner', 'Owner'], ['email', 'Email'],
   ['importance', 'Importance'], ['comfort', 'Comfort'], ['agreedCheckIn', 'AgreedCheckIn'], ['stage', 'Stage'], ['sensitivity', 'Sensitivity'],
   ['lastTwoWayAt', 'LastTwoWayAt'], ['lastTouchAt', 'LastTouchAt'], ['lastDirection', 'LastDirection'], ['sourceId', 'SourceId'],
+  ['honorific', 'Honorific'], ['firstName', 'FirstName'], ['middleName', 'MiddleName'], ['lastName', 'LastName'], ['suffix', 'Suffix'], ['goesBy', 'GoesBy'],
+  ['degrees', 'Degrees'], ['almaMater', 'AlmaMater'], ['jobTitle', 'JobTitle'], ['alsoAffiliated', 'AlsoAffiliated'], ['otherEmails', 'OtherEmails'],
+  ['workPhone', 'WorkPhone'], ['personalPhone', 'PersonalPhone'], ['whatsApp', 'WhatsApp'], ['preferredChannel', 'PreferredChannel'], ['linkedIn', 'LinkedIn'],
+  ['profileLinks', 'ProfileLinks'], ['shortBio', 'ShortBio'], ['notes', 'Notes'], ['mutualConnectionIds', 'MutualConnectionsLookupId'],
+  ['mutualConnectionsNote', 'MutualConnectionsNote'], ['birthday', 'Birthday'], ['source', 'Source'], ['location', 'Location'], ['timeZone', 'TimeZone'],
+  ['preferredLanguage', 'PreferredLanguage'], ['lastVerified', 'LastVerified'], ['assistant', 'Assistant'], ['specialty', 'Specialty'],
+  ['newsletterStatus', 'NewsletterStatus'], ['mailingAddress', 'MailingAddress'], ['personalContext', 'PersonalContext'],
 ];
 const INTERACTION: Entry<CrmInteraction>[] = [
   ['summary', 'Title'], ['date', 'Date'], ['type', 'InteractionType'], ['direction', 'Direction'], ['peopleIds', 'PeopleLookupId'],
@@ -50,7 +57,7 @@ export const mergeLogToFields = (e: { title?: string; kind?: string; snapshot?: 
 };
 
 export const orgFromRow = (r: Row) => fromRow<CrmOrg>(ORG, r, { name: '' });
-export const personFromRow = (r: Row) => fromRow<CrmPerson>(PERSON, r, { name: '', sensitivity: 'Normal' });
+export const personFromRow = (r: Row) => fromRow<CrmPerson>(PERSON, r, { name: '', sensitivity: 'Normal', newsletterStatus: 'not subscribed' });
 export const interactionFromRow = (r: Row) => fromRow<CrmInteraction>(INTERACTION, r, { peopleIds: [], summary: '' });
 export const orgToFields = (p: { [K in keyof CrmOrg]?: CrmOrg[K] | null }) => toFields(ORG, p);
 export const personToFields = (p: { [K in keyof CrmPerson]?: CrmPerson[K] | null }) => toFields(PERSON, p);

@@ -154,6 +154,7 @@ test.describe('CRM in fixture mode (invented data, fixed date)', () => {
   test('network and storage: only the app and Graph; nothing from the CRM is stored', async ({ page }) => {
     const urls: string[] = [];
     page.on('request', (r) => urls.push(r.url()));
+    const before = env.fake.state.requests.length; // provisioning the lists in setup adds the same-list lookup columns; only what the app does after this counts
     await page.goto(`${FIXTURE}/today`);
     await scopeBoth(page);
     await page.getByRole('button', { name: 'Log contact with Gray Sample' }).click();

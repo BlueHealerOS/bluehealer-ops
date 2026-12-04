@@ -17,5 +17,18 @@
   {
     "id": 4,
     "name": "Independent"
+  },
+  {
+    "id": 5,
+    "name": "Example Device Co",
+    "orgType": "industry",
+    "domain": "exampledevice.example.com"
+  },
+  {
+    "id": 6,
+    "name": "Example Sensors Ltd",
+    "orgType": "industry",
+    "domain": "examplesensors.example.com",
+    "parentOrganizationId": 5
   }
 ]

@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "minImportance": 4,
+  "coreFields": ["email", "jobTitle", "preferredChannel", "source", "shortBio", "location", "lastVerified"],
+  "staleDays": 365,
+  "changelog": [
+    { "version": "1.0.0", "date": "2026-12-04", "change": "Initial profile completeness settings (D34): Importance 4 or 5, seven core fields, stale after 365 days. Kept apart from crm-ranking.json so the ranking version and its expected results are unchanged." }
+  ]
+}

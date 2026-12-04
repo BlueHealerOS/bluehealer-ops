@@ -19,7 +19,7 @@ describe('merge model', () => {
   });
   it('patches only the fields that change, and the result is never less restrictive', () => {
     expect(mergedPatch(keep, lose, { email: 'lose', stage: 'lose', importance: 'keep' })).toEqual({ email: 'a@example.com', stage: 'Following up', sensitivity: 'Restricted' });
-    expect(mergedPatch(keep, person({ ...lose, sensitivity: 'Normal' }), { sensitivity: 'lose' })).toEqual({});
+    expect(mergedPatch(keep, person({ ...lose, sensitivity: 'Normal' }), { sensitivity: 'lose' })).toEqual({ otherEmails: 'a@example.com' }); // only the other record's email moves to OtherEmails
     expect(mergedPatch(keep, lose, { sensitivity: 'keep' }).sensitivity).toBe('Restricted'); // choosing keep cannot loosen it
   });
   it('re-points interactions without duplicates, keeping order', () => {
@@ -108,7 +108,7 @@ describe.each(harnesses)('merge, undo and delete on the %s', (_n, make) => {
     const pv = deletionPreview(dup.id, d);
     expect([pv.solo.map((i) => i.summary), pv.shared.map((i) => i.summary), pv.mergeLogs]).toEqual([['Call with the duplicate record'], ['Group lunch'], []]);
     const r = await h.service.deletePerson(dup.id, d);
-    expect(r).toEqual({ interactionsDeleted: 1, interactionsUpdated: 1, mergeLogsDeleted: 0 });
+    expect(r).toEqual({ interactionsDeleted: 1, interactionsUpdated: 1, mergeLogsDeleted: 0, peopleUpdated: 0 });
     const after = await loadCrm(h.repo);
     expect(after.people.find((p) => p.id === dup.id)).toBeUndefined();
     expect(after.interactions.find((i) => i.summary === 'Call with the duplicate record')).toBeUndefined();
@@ -160,7 +160,7 @@ describe('exports', () => {
     expect(some.join('\n')).toContain(',Avery Fixture; Blake Sample; Finley Demo; Harper Fixture; Quinn Demo,');
   });
   it('the organizations csv lists every organization', () => {
-    expect(organizationsCsv(data).trim().split('\r\n')).toHaveLength(5);
+    expect(organizationsCsv(data).trim().split('\r\n')).toHaveLength(7);
   });
   it('the one-person export is complete and names nobody else', () => {
     const avery = fx.people.find((p) => p.name === 'Avery Fixture')!;

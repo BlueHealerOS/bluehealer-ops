@@ -163,8 +163,8 @@ describe('effectiveness replay', () => {
 
 describe('fixture set (acceptance item 2)', () => {
   const r = rankToday(fx.people, fx.expected.today, cfg, { interactions: fx.interactions });
-  it('has 20 invented people, 4 organizations and 40 interactions, all on example.com', () => {
-    expect([fx.people.length, fx.orgs.length, fx.interactions.length]).toEqual([20, 4, 40]);
+  it('has 20 invented people, 6 organizations and 40 interactions, all on example.com', () => {
+    expect([fx.people.length, fx.orgs.length, fx.interactions.length]).toEqual([20, 6, 40]);
     for (const p of fx.people) if (p.email) expect(p.email.endsWith('@example.com')).toBe(true);
     for (const o of fx.orgs) if (o.domain) expect(o.domain.endsWith('.example.com')).toBe(true);
   });

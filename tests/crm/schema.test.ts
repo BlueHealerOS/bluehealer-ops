@@ -18,11 +18,30 @@ describe('CRM list schemas (context section 4)', () => {
     expect(CRM_LISTS.map((l) => l.name)).toEqual(['CRM Organizations', 'CRM People', 'CRM Interactions', 'CRM Merge Log']);
     for (const l of CRM_LISTS) expect(LISTS.some((x) => x.name === l.name)).toBe(false);
   });
-  it('People has 10 user fields (4 required plus Stage) and the system fields', () => {
-    const names = crmListDef(CRM_PEOPLE).columns.map((c) => c.name);
-    expect(names).toEqual(['Organization', 'RelationshipType', 'Owner', 'Email', 'Importance', 'Comfort', 'AgreedCheckIn', 'Stage', 'Sensitivity', 'LastTwoWayAt', 'LastTouchAt', 'LastDirection', 'SourceId']);
-    expect(names.slice(0, 9)).toHaveLength(9); // user fields besides Title: 9, plus Title = 10
-    expect(crmListDef(CRM_PEOPLE).columns.filter((c) => c.required).map((c) => c.name)).toEqual(['Organization', 'RelationshipType', 'Owner', 'Stage']);
+  it('People has the D34 person card: 41 user columns plus 4 system fields, 4 required', () => {
+    const cols = crmListDef(CRM_PEOPLE).columns;
+    const names = cols.map((c) => c.name);
+    expect(names).toHaveLength(45);
+    expect(new Set(names).size).toBe(45);
+    expect(names.slice(0, 9)).toEqual(['Organization', 'RelationshipType', 'Owner', 'Email', 'Importance', 'Comfort', 'AgreedCheckIn', 'Stage', 'Sensitivity']);
+    expect(names.slice(-4)).toEqual(['LastTwoWayAt', 'LastTouchAt', 'LastDirection', 'SourceId']);
+    expect(cols.filter((c) => c.required).map((c) => c.name)).toEqual(['Organization', 'RelationshipType', 'Owner', 'Stage']); // FirstName and LastName are never required columns
+    const count = (t: string) => cols.filter((c) => c.type === t).length;
+    expect({ text: count('text'), note: count('note'), choice: count('choice'), multichoice: count('multichoice'), lookup: count('lookup'), url: count('url'), number: count('number'), date: count('date') })
+      .toEqual({ text: 18, note: 8, choice: 9, multichoice: 1, lookup: 2, url: 1, number: 2, date: 4 });
+  });
+  it('every text and note column has a maximum except Email, SourceId and Notes', () => {
+    const open = crmListDef(CRM_PEOPLE).columns.filter((c) => (c.type === 'text' || c.type === 'note') && c.max === undefined).map((c) => c.name);
+    expect(open).toEqual(['Email', 'Notes', 'SourceId']);
+  });
+  it('NewsletterStatus has three values and defaults to not subscribed; Specialty is a multiple choice', () => {
+    expect(col(CRM_PEOPLE, 'NewsletterStatus')).toMatchObject({ type: 'choice', choices: ['not subscribed', 'subscribed', 'unsubscribed'], default: 'not subscribed' });
+    expect(col(CRM_PEOPLE, 'Specialty').type).toBe('multichoice');
+  });
+  it('People has two lookups (Organization, MutualConnections to itself, several); Organizations has ParentOrganization to itself', () => {
+    expect(crmListDef(CRM_PEOPLE).columns.filter((c) => c.type === 'lookup').map((c) => [c.name, c.lookup, c.multiple ?? false])).toEqual([['Organization', CRM_ORGANIZATIONS, false], ['MutualConnections', CRM_PEOPLE, true]]);
+    expect(col(CRM_ORGANIZATIONS, 'ParentOrganization')).toMatchObject({ type: 'lookup', lookup: CRM_ORGANIZATIONS });
+    expect(toGraphColumn(col(CRM_PEOPLE, 'FirstName'), new Map())).toMatchObject({ text: { maxLength: 80 } });
   });
   it('Stage has the 13 values, with Paused folded into Dormant', () => {
     expect(STAGES).toHaveLength(13);
@@ -37,8 +56,7 @@ describe('CRM list schemas (context section 4)', () => {
     for (const n of ['Date', 'InteractionType', 'Direction', 'People']) expect(col(CRM_INTERACTIONS, n).required).toBe(true);
     expect(col(CRM_INTERACTIONS, 'InteractionType').choices).toContain('broadcast');
   });
-  it('People uses one lookup; Importance and Comfort are 1 to 5', () => {
-    expect(crmListDef(CRM_PEOPLE).columns.filter((c) => c.type === 'lookup')).toHaveLength(1);
+  it('Importance and Comfort are 1 to 5', () => {
     expect(toGraphColumn(col(CRM_PEOPLE, 'Importance'), new Map())).toMatchObject({ number: { minimum: 1, maximum: 5 } });
   });
   it('creation order puts lookup targets first', () => {
@@ -55,6 +73,20 @@ describe('CRM list schemas (context section 4)', () => {
 });
 
 describe('provisioning the CRM lists', () => {
+  it('adds the D34 columns, including the two same-list lookups, to lists that already exist, then plans nothing', async () => {
+    const { client, store, fake } = makeEnv();
+    const sid = await store.siteId();
+    const before = CRM_LISTS.map((l) => ({ ...l, columns: l.columns.filter((c) => !['ParentOrganization', 'MutualConnections', 'FirstName', 'NewsletterStatus', 'Specialty', 'LinkedIn'].includes(c.name)) }));
+    await applyProvision(client, await planProvision(client, sid, before));
+    const plan = await planProvision(client, sid, CRM_LISTS);
+    expect(plan.changes).toBe(6);
+    await applyProvision(client, plan);
+    const people = fake.state.lists.find((l) => l.displayName === CRM_PEOPLE)!;
+    expect((people.columns.find((c) => c.name === 'MutualConnections')!.lookup as { allowMultipleValues: boolean }).allowMultipleValues).toBe(true);
+    expect(people.columns.find((c) => c.name === 'FirstName')!.required).toBeFalsy();
+    expect(fake.state.lists.find((l) => l.displayName === CRM_ORGANIZATIONS)!.columns.some((c) => c.name === 'ParentOrganization')).toBe(true);
+    expect((await planProvision(client, sid, CRM_LISTS)).changes).toBe(0);
+  });
   it('creates four lists with required, multi-lookup and number bounds, then plans nothing', async () => {
     const { client, store, fake } = makeEnv();
     const sid = await store.siteId();

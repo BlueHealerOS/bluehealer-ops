@@ -26,7 +26,7 @@ describe('people filters', () => {
 describe('organizations', () => {
   it('summarizes people and the latest two-way contact', () => {
     const s = orgSummaries(fx.orgs, fx.people);
-    expect(s.map((x) => [x.org.name, x.people])).toEqual([['Example Capital', 5], ['Example Health System', 6], ['Fixture Devices Inc', 5], ['Independent', 4]]);
+    expect(s.map((x) => [x.org.name, x.people])).toEqual([['Example Capital', 5], ['Example Device Co', 0], ['Example Health System', 5], ['Example Sensors Ltd', 1], ['Fixture Devices Inc', 5], ['Independent', 4]]);
     expect(s[0]!.lastContact).toBe('2026-11-17');
     expect(orgSummaries(fx.orgs, fx.people, 'x')).toEqual([]);
   });

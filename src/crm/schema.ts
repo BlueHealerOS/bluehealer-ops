@@ -17,10 +17,19 @@ export const SENSITIVITIES = ['Normal', 'Restricted'] as const;
 export const INTERACTION_TYPE_CHOICES = ['email', 'call', 'meeting', 'event', 'message', 'broadcast'] as const;
 export const DIRECTION_CHOICES = ['outbound', 'inbound', 'two-way'] as const;
 export const MERGE_KINDS = ['person', 'organization'] as const;
+/** D34 person card value lists. NewsletterStatus is recorded only: the app never sends a newsletter. */
+export const NEWSLETTER_STATUSES = ['not subscribed', 'subscribed', 'unsubscribed'] as const;
+export const PREFERRED_CHANNELS = ['work email', 'other email', 'work phone', 'personal phone', 'WhatsApp', 'LinkedIn'] as const;
+export const TIME_ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Bogota', 'America/Toronto', 'Europe/London', 'Europe/Madrid', 'Europe/Paris', 'Asia/Tokyo', 'other'] as const;
+export const LANGUAGES = ['English', 'Spanish', 'other'] as const;
+/** Starter values; the founders edit the list in SharePoint. */
+export const SPECIALTIES = ['orthopedics', 'vascular surgery', 'regulatory', 'reimbursement', 'quality', 'engineering', 'clinical research', 'finance', 'legal', 'other'] as const;
 
 const text = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'text', ...o });
 const note = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'note', ...o });
 const choice = (name: string, choices: readonly string[], o: Partial<Column> = {}): Column => ({ name, type: 'choice', choices: [...choices], ...o });
+const multi = (name: string, choices: readonly string[], o: Partial<Column> = {}): Column => ({ name, type: 'multichoice', choices: [...choices], ...o });
+const link = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'url', ...o });
 const date = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'date', ...o });
 const num = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'number', ...o });
 const look = (name: string, lookup: string, o: Partial<Column> = {}): Column => ({ name, type: 'lookup', lookup, ...o });
@@ -31,6 +40,7 @@ export const CRM_LISTS: ListDef[] = [
     text('Domain'),
     choice('RelationshipToBH', REL_TO_BH),
     text('HubPath'),
+    look('ParentOrganization', CRM_ORGANIZATIONS), // set once for acquisitions or ownership (D34)
   ] },
   { name: CRM_PEOPLE, description: 'CRM people. Founders only. Restricted people are excluded from Today, digests and drafts.', columns: [
     look('Organization', CRM_ORGANIZATIONS, { required: true }),
@@ -42,6 +52,20 @@ export const CRM_LISTS: ListDef[] = [
     date('AgreedCheckIn'),
     choice('Stage', STAGES, { required: true, default: 'Active' }),
     choice('Sensitivity', SENSITIVITIES, { default: 'Normal' }),
+    // D34 person card. Text and note maximums are enforced by the app; SharePoint enforces only the text maximums.
+    // Identity
+    text('Honorific', { max: 20 }), text('FirstName', { max: 80 }), text('MiddleName', { max: 80 }), text('LastName', { max: 120 }),
+    text('Suffix', { max: 20 }), text('GoesBy', { max: 80 }), text('Degrees', { max: 60 }), text('AlmaMater', { max: 120 }),
+    // Work (Organization is above)
+    text('JobTitle', { max: 120 }), note('AlsoAffiliated', { max: 500 }),
+    // Contact (Email is above)
+    note('OtherEmails', { max: 500 }), text('WorkPhone', { max: 40 }), text('PersonalPhone', { max: 40 }), text('WhatsApp', { max: 40 }),
+    choice('PreferredChannel', PREFERRED_CHANNELS), link('LinkedIn'), note('ProfileLinks', { max: 500 }),
+    // Context
+    note('ShortBio', { max: 500 }), note('Notes'), look('MutualConnections', CRM_PEOPLE, { multiple: true }), note('MutualConnectionsNote', { max: 500 }),
+    text('Birthday', { max: 10 }), note('Source', { max: 300 }), text('Location', { max: 120 }), choice('TimeZone', TIME_ZONES), choice('PreferredLanguage', LANGUAGES),
+    date('LastVerified'), text('Assistant', { max: 200 }), multi('Specialty', SPECIALTIES), choice('NewsletterStatus', NEWSLETTER_STATUSES, { default: 'not subscribed' }),
+    note('MailingAddress', { max: 300 }), text('PersonalContext', { max: 200 }),
     // System fields: written only by the app or scripts, never typed.
     date('LastTwoWayAt'),
     date('LastTouchAt'),

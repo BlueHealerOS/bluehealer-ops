@@ -3,6 +3,7 @@ import type { CrmInteraction, CrmOrg, CrmPerson } from './model/types.ts';
 import type { CrmData } from './service.ts';
 import type { MergeLogEntry, WithEtag } from './graph/mappers.ts';
 import { parseSnapshot } from './model/merge.ts';
+import { dropNoteLinesFor, nameVariants } from './model/connections.ts';
 
 /** RFC 4180 quoting, and a leading quote on cells a spreadsheet could read as a formula. */
 export function csvCell(v: string | number | boolean | undefined | null): string {
@@ -51,11 +52,16 @@ export function personExport(person: CrmPerson, d: CrmData, now: Date) {
 }
 export const personExportFileName = (person: CrmPerson) => `crm-person-${person.id}.json`;
 
-export interface DeletionPreview { solo: WithEtag<CrmInteraction>[]; shared: WithEtag<CrmInteraction>[]; mergeLogs: MergeLogEntry[] }
-/** What deleting a person removes: interactions only they were in, their place in shared ones, and merge log snapshots of them. */
+/** `others` are other people whose MutualConnections or connection note name the person: they are edited, not deleted. */
+export interface DeletionPreview { solo: WithEtag<CrmInteraction>[]; shared: WithEtag<CrmInteraction>[]; mergeLogs: MergeLogEntry[]; others: WithEtag<CrmPerson>[] }
+/** What deleting a person removes: interactions only they were in, their place in shared ones, merge log snapshots of them, and their place in other people's mutual connections. */
 export function deletionPreview(personId: number, d: CrmData): DeletionPreview {
   const mine = d.interactions.filter((i) => i.peopleIds.includes(personId));
+  const self = d.people.find((p) => p.id === personId);
+  const names = self ? nameVariants(self) : [];
+  const others = d.people.filter((p) => p.id !== personId && (p.mutualConnectionIds?.includes(personId) || (self && dropNoteLinesFor(p.mutualConnectionsNote, names).removed > 0))) as WithEtag<CrmPerson>[];
   return {
+    others,
     solo: mine.filter((i) => i.peopleIds.length === 1),
     shared: mine.filter((i) => i.peopleIds.length > 1),
     mergeLogs: d.mergeLog.filter((e) => e.mergedIntoId === personId || parseSnapshot(e.snapshot)?.lose.id === personId),

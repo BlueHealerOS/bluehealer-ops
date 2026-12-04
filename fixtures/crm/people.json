@@ -11,7 +11,34 @@
     "email": "avery.fixture@example.com",
     "lastTouchAt": "2026-11-20",
     "lastTwoWayAt": "2026-11-09",
-    "lastDirection": "two-way"
+    "lastDirection": "two-way",
+    "firstName": "Avery",
+    "lastName": "Fixture",
+    "honorific": "Dr.",
+    "degrees": "MD, PhD",
+    "almaMater": "Example University",
+    "jobTitle": "Partner",
+    "preferredChannel": "work email",
+    "otherEmails": "avery.fixture.alt@example.net",
+    "workPhone": "+1 555 0101",
+    "linkedIn": "https://www.example.com/in/avery-fixture",
+    "shortBio": "Invented investor profile for the fixture set.",
+    "source": "Met at an invented conference through Devon Example.",
+    "location": "Boston, MA",
+    "timeZone": "America/New_York",
+    "preferredLanguage": "English",
+    "lastVerified": "2026-10-01",
+    "assistant": "Invented Assistant, assistant@example.com",
+    "specialty": [
+      "finance"
+    ],
+    "newsletterStatus": "subscribed",
+    "mutualConnectionIds": [
+      4
+    ],
+    "mutualConnectionsNote": "Devon Example: invented advisor who made the introduction",
+    "birthday": "01-01",
+    "personalContext": "Invented interest: sailing."
   },
   {
     "id": 2,
@@ -25,7 +52,15 @@
     "email": "blake.sample@example.com",
     "lastTouchAt": "2026-11-20",
     "lastTwoWayAt": "2026-10-20",
-    "lastDirection": "two-way"
+    "lastDirection": "two-way",
+    "firstName": "Blake",
+    "lastName": "Sample",
+    "jobTitle": "Principal",
+    "location": "Austin, TX",
+    "newsletterStatus": "not subscribed",
+    "mutualConnectionIds": [
+      1
+    ]
   },
   {
     "id": 3,
@@ -49,7 +84,24 @@
     "email": "devon.example@example.com",
     "lastTouchAt": "2026-11-12",
     "lastTwoWayAt": "2026-11-12",
-    "lastDirection": "two-way"
+    "lastDirection": "two-way",
+    "firstName": "Devon",
+    "lastName": "Example",
+    "jobTitle": "Advisor",
+    "preferredChannel": "WhatsApp",
+    "whatsApp": "+1 555 0102",
+    "source": "Invented referral.",
+    "shortBio": "Invented advisor profile.",
+    "location": "Denver, CO",
+    "lastVerified": "2026-11-01",
+    "specialty": [
+      "regulatory",
+      "quality"
+    ],
+    "mutualConnectionIds": [
+      1
+    ],
+    "mutualConnectionsNote": "Avery Fixture: invented investor contact"
   },
   {
     "id": 5,
@@ -102,7 +154,9 @@
     "email": "harper.fixture@example.com",
     "lastTouchAt": "2026-11-20",
     "lastTwoWayAt": "2026-10-01",
-    "lastDirection": "two-way"
+    "lastDirection": "two-way",
+    "firstName": "Harper",
+    "lastName": "Fixture"
   },
   {
     "id": 9,
@@ -116,7 +170,11 @@
     "email": "indigo.example@example.com",
     "lastTouchAt": "2026-11-20",
     "lastTwoWayAt": "2026-11-20",
-    "lastDirection": "two-way"
+    "lastDirection": "two-way",
+    "firstName": "Indigo",
+    "lastName": "Example",
+    "newsletterStatus": "unsubscribed",
+    "personalPhone": "+1 555 0103"
   },
   {
     "id": 10,
@@ -147,7 +205,7 @@
   {
     "id": 12,
     "name": "Lane Example",
-    "organizationId": 2,
+    "organizationId": 6,
     "relationshipType": "payer",
     "owner": "Jay",
     "importance": 3,
@@ -244,11 +302,18 @@
     "email": "sage.example@example.com",
     "lastTouchAt": "2026-11-21",
     "lastTwoWayAt": "2026-11-21",
-    "lastDirection": "inbound"
+    "lastDirection": "inbound",
+    "firstName": "Saoirse",
+    "goesBy": "Sage",
+    "lastName": "Example",
+    "jobTitle": "Consultant",
+    "preferredLanguage": "English",
+    "timeZone": "Europe/London",
+    "newsletterStatus": "not subscribed"
   },
   {
     "id": 20,
-    "name": "Tatum Fixture",
+    "name": "Tatum Vega Fixture",
     "organizationId": 4,
     "relationshipType": "advisor",
     "owner": "Santiago",
@@ -257,6 +322,10 @@
     "sensitivity": "Normal",
     "lastTouchAt": "2026-10-30",
     "lastTwoWayAt": "2026-10-30",
-    "lastDirection": "two-way"
+    "lastDirection": "two-way",
+    "firstName": "Tatum",
+    "lastName": "Vega Fixture",
+    "preferredLanguage": "Spanish",
+    "timeZone": "America/Bogota"
   }
 ]
