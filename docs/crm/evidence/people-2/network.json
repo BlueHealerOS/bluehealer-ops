@@ -1,0 +1,9 @@
+{
+  "note": "Fixture mode, one Add person. Requests by origin; no request touched a CRM list.",
+  "requestsByOrigin": {
+    "http://localhost:4173": 13,
+    "https://graph.microsoft.com": 7
+  },
+  "requestsToCrmLists": 0,
+  "otherOrigins": []
+}

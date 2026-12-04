@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useHashRoute } from '../../ui/router';
 import { nextCheckIn } from '../model/ranking.ts';
-import { RELATIONSHIP_TYPES, STAGES } from '../schema.ts';
+import { NEWSLETTER_STATUSES, RELATIONSHIP_TYPES, STAGES } from '../schema.ts';
 import { useCrm } from './crmCtx';
 import { Pick, TextField } from './parts';
 import { filterPeople, filtersFromQuery, orgNameOf, type PeopleFilters } from './viewModel';
@@ -19,13 +19,14 @@ export function PeopleView() {
         <h1 id="people-h" className="text-[1.75rem] md:text-display">People</h1>
         <button className="btn btn-primary" onClick={() => openSheet({ kind: 'person' })}>Add person</button>
       </div>
-      <form className="grid grid-cols-2 gap-3 md:grid-cols-6" role="search" aria-label="Filter people" onSubmit={(e) => e.preventDefault()}>
-        <div className="col-span-2 md:col-span-2"><TextField label="Search name, organization or email" type="search" value={f.search} onChange={(v) => set({ search: v })} /></div>
+      <form className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7" role="search" aria-label="Filter people" onSubmit={(e) => e.preventDefault()}>
+        <div className="col-span-2 md:col-span-2"><TextField label="Search name, organization or email" hint="Also finds the name a person goes by and their other addresses." type="search" value={f.search} onChange={(v) => set({ search: v })} /></div>
         <Pick label="Organization" value={f.organizationId} blank="All" options={orgOptions} onChange={(v) => set({ organizationId: v ? Number(v) : undefined })} />
         <Pick label="Relationship type" value={f.relationshipType} blank="All" options={RELATIONSHIP_TYPES} onChange={(v) => set({ relationshipType: v || undefined })} />
         <Pick label="Owner" value={f.owner} blank="Both" options={['Santiago', 'Jay']} onChange={(v) => set({ owner: (v || undefined) as PeopleFilters['owner'] })} />
         <Pick label="Stage" value={f.stage} blank="All" options={STAGES} onChange={(v) => set({ stage: v || undefined })} />
         <Pick label="Importance" value={f.importance} blank="Any" options={['1', '2', '3', '4', '5']} onChange={(v) => set({ importance: v ? Number(v) : undefined })} />
+        <Pick label="Newsletter status" value={f.newsletterStatus} blank="Any" options={NEWSLETTER_STATUSES} onChange={(v) => set({ newsletterStatus: v || undefined })} />
       </form>
       <p role="status" className="text-sm text-ink-muted">{rows.length} of {data.people.length} people</p>
       {rows.length === 0 ? <p className="rounded-card border border-dashed border-hairline p-6 text-center text-sm text-ink-muted">No one matches. Clear a filter or add a person.</p> : (
@@ -42,6 +43,7 @@ export function PeopleView() {
                   <span className="chip">{p.relationshipType}</span><span className="chip">{p.owner}</span><span className="chip">{p.stage}</span><span className="chip">Importance {p.importance ?? 3}</span>
                   <span className="chip">Last contact {p.lastTwoWayAt ?? 'none'}</span>{next && <span className="chip">Next {next}</span>}
                   {p.sensitivity === 'Restricted' && <span className="chip chip-danger">Restricted</span>}
+                  {p.newsletterStatus === 'unsubscribed' && <span className="chip chip-danger">Unsubscribed: no mailings</span>}
                 </p>
                 <button className="btn" aria-label={`Log contact with ${p.name}`} onClick={() => openSheet({ kind: 'log', personId: p.id })}>Log contact</button>
               </li>

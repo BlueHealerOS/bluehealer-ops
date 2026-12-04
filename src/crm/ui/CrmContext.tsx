@@ -74,7 +74,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
         }
         return r;
       },
-      async updatePerson(p, patch) { const u = await service.updatePerson(p, patch); putPerson(u); return u; },
+      async updatePerson(p, patch, opts) { const u = await service.updatePerson(p, patch, { data: cur(), resubscribeConfirmed: opts?.resubscribeConfirmed }); putPerson(u); return u; },
       async snooze(p, date) { const u = await service.snooze(p, date); putPerson(u); return u; },
       async setStage(p, stage) { const u = await service.setStage(p, stage); putPerson(u); return u; },
       async mute(p) {
@@ -82,7 +82,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
         putPerson(person);
         notify(`${p.name} muted.`, { label: 'Undo', run: () => { void a.setStage(person, previousStage).catch((e: Error) => notify(e.message)); } }, 10_000);
       },
-      async addOrganization(i) { const o = await service.addOrganization(i); setData((d) => d && { ...d, orgs: [...d.orgs, o] }); return o; },
+      async addOrganization(i) { const o = await service.addOrganization(i, cur()); setData((d) => d && { ...d, orgs: [...d.orgs, o] }); return o; },
+      async setParentOrganization(org, parentId) { const o = await service.setParentOrganization(org, parentId, cur()); setData((d) => d && { ...d, orgs: d.orgs.map((x) => (x.id === o.id ? o : x)) }); return o; },
+      async deleteOrganization(orgId) { const r = await service.deleteOrganization(orgId, cur()); await reload(); return r; },
       async recompute() { const r = await service.recompute(cur()); await reload(); return r; },
       async mergePeople(keepId, loseId, choices) { await service.mergePeople(keepId, loseId, choices, cur(), founder); await reload(); },
       async undoMerge(logId) { await service.undoMerge(logId, cur()); await reload(); },

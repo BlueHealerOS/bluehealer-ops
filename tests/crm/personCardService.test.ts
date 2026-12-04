@@ -1,8 +1,8 @@
 // D34 person card through the service, on the fixture repo and on the Graph repo over the in-memory fake. Invented values only.
 import { describe, expect, it } from 'vitest';
 import { ConflictError, CrmValidationError } from '../../src/crm/graph/repo.ts';
-import { deletionPreview } from '../../src/crm/export.ts';
-import { CRM_MERGE_LOG, CRM_ORGANIZATIONS, CRM_PEOPLE } from '../../src/crm/schema.ts';
+import { deletionPreview, deletionPreviewOrg } from '../../src/crm/export.ts';
+import { CRM_INTERACTIONS, CRM_MERGE_LOG, CRM_ORGANIZATIONS, CRM_PEOPLE } from '../../src/crm/schema.ts';
 import { loadCrm, validBirthday, type NewPerson } from '../../src/crm/service.ts';
 import { harnesses, seed } from './repoHelpers.ts';
 
@@ -228,5 +228,43 @@ describe.each(harnesses)('person card on the %s', (_n, make) => {
     expect(moved.parentOrganizationId).toBe(parent.id);
     expect((await h.service.setParentOrganization(moved, null, d)).parentOrganizationId).toBeUndefined();
     expect(await h.repo.get(CRM_ORGANIZATIONS, child.id)).toBeTruthy();
+  });
+
+  it('deletes an organization: refuses Independent and organizations with people, clears links, then removes it', async () => {
+    const { h, data } = await fresh();
+    let d = await data();
+    const independent = d.orgs.find((o) => o.name === 'Independent')!, capital = d.orgs.find((o) => o.name === 'Example Capital')!;
+    await expect(h.service.deleteOrganization(independent.id, d)).rejects.toThrow(/Independent/);
+    await expect(h.service.deleteOrganization(capital.id, d)).rejects.toThrow(/5 people still belong to Example Capital/);
+    await expect(h.service.deleteOrganization(9999, d)).rejects.toThrow(/no longer exists/);
+    const parent = await h.service.addOrganization({ name: 'Example Holdings', orgType: 'industry' }, d);
+    d = await data();
+    const kid = await h.service.addOrganization({ name: 'Example Holdings West', orgType: 'industry', parentOrganizationId: parent.id }, d);
+    d = await data();
+    const avery = named(d, 'Avery Fixture');
+    await h.repo.update(CRM_INTERACTIONS, d.interactions[0]!.id, undefined, { OrganizationLookupId: parent.id });
+    d = await data();
+    const pv = deletionPreviewOrg(parent.id, d);
+    expect([pv.people.length, pv.children.map((c) => c.id), pv.interactions.length]).toEqual([0, [kid.id], 1]);
+    const r = await h.service.deleteOrganization(parent.id, d);
+    expect(r).toEqual({ interactionsUpdated: 1, childrenCleared: 1 });
+    d = await data();
+    expect(d.orgs.some((o) => o.id === parent.id)).toBe(false);
+    expect(d.orgs.find((o) => o.id === kid.id)!.parentOrganizationId).toBeUndefined();
+    expect(d.interactions.filter((i) => i.organizationId === parent.id)).toHaveLength(0);
+    expect(d.interactions).toHaveLength(40); // the interactions stay
+    expect(avery).toBeTruthy();
+  });
+
+  it('delete organization writes nothing when a record it must change was edited by someone else', async () => {
+    const { h, data } = await fresh();
+    let d = await data();
+    const parent = await h.service.addOrganization({ name: 'Example Holdings', orgType: 'industry' }, d);
+    d = await data();
+    const kid = await h.service.addOrganization({ name: 'Example Holdings West', orgType: 'industry', parentOrganizationId: parent.id }, d);
+    d = await data();
+    h.touch(CRM_ORGANIZATIONS, kid.id);
+    await expect(h.service.deleteOrganization(parent.id, d)).rejects.toBeInstanceOf(ConflictError);
+    expect((await data()).orgs.some((o) => o.id === parent.id)).toBe(true);
   });
 });

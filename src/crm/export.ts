@@ -67,3 +67,13 @@ export function deletionPreview(personId: number, d: CrmData): DeletionPreview {
     mergeLogs: d.mergeLog.filter((e) => e.mergedIntoId === personId || parseSnapshot(e.snapshot)?.lose.id === personId),
   };
 }
+
+export interface OrgDeletionPreview { people: CrmPerson[]; children: WithEtag<CrmOrg>[]; interactions: WithEtag<CrmInteraction>[] }
+/** What deleting an organization touches: people who still belong to it (these block the delete), child organizations that lose their parent, and interactions that lose the link. */
+export function deletionPreviewOrg(orgId: number, d: Pick<CrmData, 'orgs' | 'people' | 'interactions'>): OrgDeletionPreview {
+  return {
+    people: d.people.filter((p) => p.organizationId === orgId),
+    children: d.orgs.filter((o) => o.parentOrganizationId === orgId) as WithEtag<CrmOrg>[],
+    interactions: d.interactions.filter((i) => i.organizationId === orgId),
+  };
+}
