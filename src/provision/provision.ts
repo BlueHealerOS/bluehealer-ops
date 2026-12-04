@@ -1,4 +1,4 @@
-import type { GraphClient } from '../graph/client.ts';
+import { GraphError, type GraphClient } from '../graph/client.ts';
 import { creationOrder, type Column, type ListDef } from '../schema/lists.ts';
 
 interface RemoteColumn { id: string; name: string; choice?: { choices?: string[] }; lookup?: { listId?: string } }
@@ -31,6 +31,16 @@ export function toGraphColumn(c: Column, listIds: Map<string, string>) {
       return { ...base, lookup: { columnName: 'Title', listId: id, allowMultipleValues: c.multiple === true } };
     }
     case 'url': return { ...base, hyperlinkOrPicture: { isPicture: false } };
+  }
+}
+
+/** Adds one column, and when Graph refuses, says which column and why (Graph's own message is often only "Invalid request"). */
+async function addColumn(client: GraphClient, path: string, listName: string, c: Column, ids: Map<string, string>): Promise<void> {
+  try {
+    await client.request('POST', path, { body: toGraphColumn(c, ids) });
+  } catch (e) {
+    if (e instanceof GraphError) throw new GraphError(e.status, e.code, `Could not add ${listName}.${c.name} (${c.type}): ${e.message}${e.code ? ` [${e.code}]` : ''}. Columns before it were added; nothing was changed or removed.`);
+    throw e;
   }
 }
 
@@ -83,14 +93,14 @@ export async function applyProvision(client: GraphClient, plan: ProvisionPlan, l
       ids.set(p.list.name, made.id);
       log(`Created list ${p.list.name}`);
       for (const c of selfLookups) {
-        await client.request('POST', `${base(made.id)}/columns`, { body: toGraphColumn(c, ids) });
+        await addColumn(client, `${base(made.id)}/columns`, p.list.name, c, ids);
         log(`Added column ${p.list.name}.${c.name}`);
       }
       continue;
     }
     const id = p.listId!;
     for (const c of p.missingColumns) {
-      await client.request('POST', `${base(id)}/columns`, { body: toGraphColumn(c, ids) });
+      await addColumn(client, `${base(id)}/columns`, p.list.name, c, ids);
       log(`Added column ${p.list.name}.${c.name}`);
     }
     for (const m of p.missingChoices) {
