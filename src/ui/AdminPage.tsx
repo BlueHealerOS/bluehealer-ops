@@ -9,7 +9,7 @@ import { applyProvision, planProvision, type ProvisionPlan } from '../provision/
 import { applyMigrationV2, prepareMigrationV2, restoreMigrationV2, type PreparedMigration } from '../provision/migrateV2';
 import { parseRollbackReport } from '../domain/migrateV2';
 import { useWorkstreams, useWrite } from './data';
-import { parseHubExport, planHubImport, planCuratedImport, planTrelloImport, seedMilestones } from './importRunner';
+import { parseHubExport, planHubImport, planCuratedImport, planSheetCsvImport, planTrelloImport, seedMilestones } from './importRunner';
 
 export function AdminPage() {
   const { store } = useOps();
@@ -155,6 +155,8 @@ function ImportPanel() {
   const [typed, setTyped] = useState('');
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [sheetPeople, setSheetPeople] = useState<File>();
+  const [sheetOrgs, setSheetOrgs] = useState<File>();
   async function guarded(fn: () => Promise<void>) { setBusy(true); setMsg(undefined); try { await fn(); } catch (e) { setMsg(describeGraphError(e)); } finally { setBusy(false); } }
   const readFile = (f: File | undefined) => f ? f.text() : Promise.reject(new Error('Please choose a file.'));
   return (
@@ -167,6 +169,16 @@ function ImportPanel() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label htmlFor="hub-file" className="mb-1 block font-medium">Hub export (People and Companies, JSON)</label>
           <input id="hub-file" type="file" accept="application/json,.json" className="input" disabled={busy} onChange={(e) => guarded(async () => { const p = await planHubImport(new GraphRepo(store), parseHubExport(await readFile(e.target.files?.[0])), { today: etToday(new Date()), sharedOwner: founder }); setTyped(''); setPending({ title: 'Hub import dry run (CRM lists)', report: p.report, run: async () => '', confirm: { hash: p.hash, reportText: p.reportText, run: p.run } }); })} /></div>
+        <div className="sm:col-span-2 space-y-2" role="group" aria-label="CRM sheet import">
+          <p className="font-medium">CRM people and organizations sheet (each sheet saved as CSV UTF-8)</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><label htmlFor="sheet-people-file" className="mb-1 block">People sheet (CSV)</label>
+              <input id="sheet-people-file" type="file" accept=".csv,text/csv" className="input" disabled={busy} onChange={(e) => setSheetPeople(e.target.files?.[0])} /></div>
+            <div><label htmlFor="sheet-orgs-file" className="mb-1 block">Organizations sheet (CSV, optional)</label>
+              <input id="sheet-orgs-file" type="file" accept=".csv,text/csv" className="input" disabled={busy} onChange={(e) => setSheetOrgs(e.target.files?.[0])} /></div>
+          </div>
+          <button className="btn" disabled={busy || !sheetPeople} onClick={() => guarded(async () => { const p = await planSheetCsvImport(new GraphRepo(store), await readFile(sheetPeople), sheetOrgs ? await readFile(sheetOrgs) : undefined); setTyped(''); setPending({ title: 'Sheet import dry run (CRM lists)', report: p.report, run: async () => '', confirm: { hash: p.hash, reportText: p.reportText, run: p.run } }); if (p.warnings.length) setMsg(p.warnings.join(' ')); })}>Run dry run</button>
+        </div>
         <div><label htmlFor="trello-file" className="mb-1 block font-medium">Trello board export (JSON)</label>
           <input id="trello-file" type="file" accept="application/json,.json" className="input" disabled={busy} onChange={(e) => guarded(async () => { const p = await planTrelloImport(store, JSON.parse(await readFile(e.target.files?.[0]))); setPending({ title: 'Trello import dry run', report: p.report, run: p.run }); })} /></div>
         <div><label htmlFor="curated-file" className="mb-1 block font-medium">Curated Trello dataset (JSON, records and events)</label>

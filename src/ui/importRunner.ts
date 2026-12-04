@@ -9,6 +9,10 @@ import { orgFromRow, personFromRow } from '../crm/graph/mappers';
 import { CRM_ORGANIZATIONS, CRM_PEOPLE } from '../crm/schema';
 import { applyImportPlan } from '../crm/import/apply';
 import { assertConfirm, countPlan, planImport, renderReport, type HubNote } from '../crm/import/plan';
+import { countSheetPlan, planSheetImport, renderSheetReport } from '../crm/import/sheet';
+import { applySheetPlan } from '../crm/import/sheetApply';
+import { rowsFromCsv } from '../crm/import/sheetCsv';
+import { loadCrm } from '../crm/service';
 import { SEED_MILESTONES, FEBRUARY_TARGET } from '../domain/milestones';
 
 export function parseHubExport(text: string): HubRecord[] {
@@ -61,6 +65,31 @@ export async function planHubImport(repo: CrmRepo, records: HubRecord[], opts: {
     return `Import finished. Created ${r.orgs} organizations, ${r.people} people and ${r.interactions} interactions. Choose the file again: it should now show 0 new.`;
   };
   return { report, hash: plan.hash, reportText: renderReport(plan), run };
+}
+
+/**
+ * Sheet import (the People and Organizations sheets, each saved as CSV). Dry run first, no writes. run() checks the typed code, plans again
+ * against the Lists as they are then, and writes only if nothing changed. It creates records and fills blanks; it never overwrites.
+ */
+export async function planSheetCsvImport(repo: CrmRepo, peopleCsv: string, orgsCsv?: string): Promise<HubPlan & { warnings: string[] }> {
+  const people = rowsFromCsv(peopleCsv, 'people'), orgs = orgsCsv ? rowsFromCsv(orgsCsv, 'orgs') : { rows: [], unknownHeaders: [] };
+  const input = { people: people.rows, orgs: orgs.rows };
+  const data = await loadCrm(repo);
+  const plan = planSheetImport(input, { orgs: data.orgs, people: data.people }, CRM_CFG);
+  const c = countSheetPlan(plan);
+  const report: Record<string, number> = {
+    'organizations new': c.organizations.new, 'organizations skipped (not confirmed)': c.organizations.skipped, 'organizations invalid': c.organizations.invalid,
+    'people new': c.people.new, 'people to fill blanks': c.people.update, 'people unchanged': c.people.unchanged, 'people conflict': c.people.conflict, 'people skipped': c.people.skipped, 'people invalid': c.people.invalid,
+    'mutual links to add': c.mutualLinks, 'mutual keys not found': c.unresolvedMutual, 'organizations to confirm': c.orgsToConfirm,
+  };
+  const warnings = [...people.unknownHeaders.map((h) => `People sheet: column "${h}" is not a template column and was ignored.`), ...orgs.unknownHeaders.map((h) => `Organizations sheet: column "${h}" is not a template column and was ignored.`)];
+  const run = async (confirm: string, onProgress: (m: string) => void = () => {}) => {
+    assertConfirm(plan, confirm); // throws before any write
+    const r = await applySheetPlan(plan, input, repo, CRM_CFG, confirm, onProgress);
+    const bad = r.failures.length ? ` ${r.failures.length} row(s) failed and were not written: ${r.failures.slice(0, 5).map((f) => `${f.key} (${f.message})`).join('; ')}${r.failures.length > 5 ? '; and more' : ''}.` : '';
+    return `Import finished. Created ${r.orgs} organizations and ${r.people} people, filled blanks on ${r.updated} people, set ${r.parentsSet} parent links, added ${r.links} mutual links.${bad} Choose the files again: it should now show nothing new.`;
+  };
+  return { report, hash: plan.hash, reportText: renderSheetReport(plan), run, warnings };
 }
 
 export async function planTrelloImport(store: OpsStore, x: TrelloExport) {
