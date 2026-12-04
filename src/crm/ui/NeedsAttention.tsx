@@ -1,16 +1,20 @@
 import { useMemo, useState } from 'react';
 import { duplicateOrgs, duplicatePeople } from '../model/dedupe.ts';
 import { parseSnapshot } from '../model/merge.ts';
+import { profileGaps, verifyList } from '../model/completeness.ts';
 import { useCrm } from './crmCtx';
 import { Section } from './parts';
 import { attention, orgNameOf } from './viewModel';
 
 const LIMIT = 50;
+const humanField = (k: string) => k.replace(/([A-Z])/g, ' $1').toLowerCase();
 
 export function NeedsAttention() {
-  const { data, cfg, today, actions, notify, openSheet } = useCrm();
+  const { data, cfg, completeness, today, actions, notify, openSheet } = useCrm();
   const [busy, setBusy] = useState(false);
   const a = useMemo(() => attention(data.people, data.interactions, today, cfg), [data, today, cfg]);
+  const gaps = useMemo(() => profileGaps(data.people.filter((p) => p.sensitivity !== 'Restricted'), today, completeness, cfg.defaultImportance), [data.people, today, completeness, cfg]);
+  const verify = useMemo(() => verifyList(data.people.filter((p) => p.sensitivity !== 'Restricted'), today, completeness, cfg.defaultImportance), [data.people, today, completeness, cfg]);
   const dupPeople = useMemo(() => duplicatePeople(data.people, cfg), [data.people, cfg]);
   const dupOrgs = useMemo(() => duplicateOrgs(data.orgs, cfg), [data.orgs, cfg]);
   const merges = useMemo(() => data.mergeLog.filter((e) => !e.undone && parseSnapshot(e.snapshot)).sort((x, y) => (y.mergedAt ?? '').localeCompare(x.mergedAt ?? '') || y.id - x.id).slice(0, 10), [data.mergeLog]);
@@ -28,6 +32,22 @@ export function NeedsAttention() {
   return (
     <section aria-labelledby="att-h" className="space-y-5">
       <h1 id="att-h" className="text-[1.75rem] md:text-display">Needs attention</h1>
+      <Section id="gaps-h" title={`Profile gaps (${gaps.length})`}>
+        <p className="text-xs text-ink-muted">People of importance {completeness.minImportance} or higher with fewer than all {completeness.coreFields.length} core fields filled. This list sends no reminders and does not change Today.</p>
+        <ul className="card divide-y divide-hairline" aria-label="Profile gaps">
+          {gaps.slice(0, LIMIT).map(({ person, result }) => <li key={person.id} className="flex flex-wrap justify-between gap-2 py-1 text-sm"><a className="underline-offset-2 hover:underline" href={`#/crm/person/${person.id}`}>{person.name}</a><span className="text-ink-muted">{result.filled} of {result.total} filled. Missing: {result.missing.map(humanField).join(', ')}</span></li>)}
+          {gaps.length > LIMIT && <li className="py-1 text-sm text-ink-muted">and {gaps.length - LIMIT} more</li>}
+          {!gaps.length && <li className="py-1 text-sm text-ink-muted">No gaps.</li>}
+        </ul>
+      </Section>
+      <Section id="verify-h" title={`Verify (${verify.length})`}>
+        <p className="text-xs text-ink-muted">People of importance {completeness.minImportance} or higher whose title, company and email were not confirmed in the last {completeness.staleDays} days. Open the person and choose Edit, then Verified today. Nothing is sent.</p>
+        <ul className="card divide-y divide-hairline" aria-label="Verify">
+          {verify.slice(0, LIMIT).map(({ person, result }) => <li key={person.id} className="flex flex-wrap justify-between gap-2 py-1 text-sm"><a className="underline-offset-2 hover:underline" href={`#/crm/person/${person.id}`}>{person.name}</a><span className="text-ink-muted">{result.daysSinceVerified === undefined ? 'Never verified' : `Verified ${result.daysSinceVerified} days ago`}</span></li>)}
+          {verify.length > LIMIT && <li className="py-1 text-sm text-ink-muted">and {verify.length - LIMIT} more</li>}
+          {!verify.length && <li className="py-1 text-sm text-ink-muted">Everyone tracked was verified recently.</li>}
+        </ul>
+      </Section>
       <Section id="dup-h" title={`Possible duplicates (${dupPeople.length})`}>
         <p className="text-xs text-ink-muted">Same email, or the same name in the same organization. Nothing is merged automatically.</p>
         <ul className="space-y-2" aria-label="Possible duplicate people">

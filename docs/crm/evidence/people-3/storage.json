@@ -1,0 +1,12 @@
+{
+  "note": "Fixture mode after the same steps. Key names only. ops-cache-v1, if present, is the existing task board cache.",
+  "localStorageKeys": [
+    "ops-founder"
+  ],
+  "sessionStorageKeys": [
+    "e2e-account"
+  ],
+  "indexedDbDatabases": [
+    "ops-cache-v1"
+  ]
+}

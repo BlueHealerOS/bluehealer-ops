@@ -189,6 +189,7 @@ function DeleteSheet({ personId, onClose }: { personId: number; onClose: () => v
           <li>the person record for {p.name}</li>
           <li>{pv.solo.length} {pv.solo.length === 1 ? 'interaction' : 'interactions'} only involving {p.name}</li>
           <li>{p.name} from {pv.shared.length} shared {pv.shared.length === 1 ? 'interaction' : 'interactions'} (the others stay)</li>
+          {pv.others.length > 0 && <li>{p.name} from the mutual connections of {pv.others.length} {pv.others.length === 1 ? 'person' : 'people'} ({pv.others.map((o) => o.name).join(', ')}); those people stay</li>}
           <li>{pv.mergeLogs.length} merge log {pv.mergeLogs.length === 1 ? 'entry' : 'entries'} for {p.name}</li>
         </ul>
         <p className="text-xs text-ink-muted">Items go to the SharePoint recycle bin. Follow-up tasks in the Tasks list are not deleted. This cannot be undone from the app.</p>

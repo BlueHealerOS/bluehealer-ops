@@ -3,7 +3,7 @@
 About 15 minutes, once, after the four CRM lists are provisioned and before the hub import. It uses two invented people and no real data. Claude Code never runs it: it needs your own sign-in to the real site.
 
 ## Why it exists
-The CRM was built and tested against a model of Microsoft Graph, not against SharePoint. Four behaviours are assumptions until this test runs:
+The CRM was built and tested against a model of Microsoft Graph, not against SharePoint. Eight behaviours are assumptions until this test runs:
 
 | # | Assumption | Tested in step |
 | --- | --- | --- |
@@ -11,6 +11,10 @@ The CRM was built and tested against a model of Microsoft Graph, not against Sha
 | A2 | A write with `If-Match` fails with 412 when the item changed since it was read. | 5 |
 | A3 | A multi-person lookup (the People column of an interaction) accepts a list of ids. | 4 |
 | A4 | Deleting an item through Graph sends it to the SharePoint recycle bin. | 6 and 7 |
+| A5 | MutualConnections, a same-list lookup that allows several values, accepts a list of ids. | 9 |
+| A6 | ParentOrganization, a same-list lookup, links two organizations and the child's people show on the parent page. | 9 |
+| A7 | A person with every column filled saves without a row-size error. | 9 |
+| A8 | Deleting a person who is another person's mutual connection succeeds and the link disappears. | 9 |
 
 ## Before you start
 - [ ] The provisioning dry run reports 0 changes ([provisioning-checklist.md](provisioning-checklist.md)).
@@ -22,8 +26,8 @@ To look at an item in SharePoint, open the site, choose Site contents, then the 
 
 ## Steps
 1. **Empty lists load.** Open CRM, then Today. Expect the page to load with no red error, and "Nobody is due". If it says a CRM list does not exist, provisioning is incomplete.
-2. **Add a person.** CRM, People, Add person. Name `Smoke Test One`, Relationship type `advisor`, leave Owner and Organization as they are, open More and enter the email. Add person. Expect the profile to open. In `CRM People` the item should show Stage `Active`, Importance `3`, Sensitivity `Normal`, your name as Owner, and the Organization `Independent` (the app creates it in `CRM Organizations` the first time).
-3. **Duplicate warning.** Add person again: `Smoke Test Two`, `advisor`, the same email. While you type, a "Possible duplicate: Smoke Test One (email)" note appears. Add person: a "Possible duplicate" sheet opens. Choose Create anyway. Expect the second profile to open.
+2. **Add a person.** CRM, People, Add person. First name `Smoke`, Last name `Test One`, Relationship type `advisor`, leave Owner and Organization as they are, open More and enter the email. Add person. Expect the profile to open. In `CRM People` the item should show Stage `Active`, Importance `3`, Sensitivity `Normal`, your name as Owner, and the Organization `Independent` (the app creates it in `CRM Organizations` the first time).
+3. **Duplicate warning.** Add person again: First name `Smoke`, Last name `Test Two`, `advisor`, the same email. While you type, a "Possible duplicate: Smoke Test One (email)" note appears. Add person: a "Possible duplicate" sheet opens. Choose Create anyway. Expect the second profile to open.
 4. **Log a contact with two people (A3).** On `Smoke Test One`, choose Log contact. Summary `Smoke test call`, Type `call`, tick "Follow-up needed (creates a task)". Open More, "Also with", choose `Smoke Test Two`. Save contact. Expect the confirmation message. Then check:
    - `CRM Interactions` has one item and its People column shows both names. If the column is empty, A3 failed.
    - On both people, `LastTwoWayAt` and `LastTouchAt` are today and `LastDirection` is `two-way`.
@@ -33,7 +37,14 @@ To look at an item in SharePoint, open the site, choose Site contents, then the 
 6. **Merge and undo (A4).** Reload. Open Needs attention. Under Possible duplicates choose Merge for the two smoke test people, keep `Smoke Test One`, Merge records. Expect the confirmation, one person fewer in People, and the interaction on `Smoke Test One` only. Open the site's Recycle bin: `Smoke Test Two` is there (A4). Back in Needs attention, Recent merges, choose Undo merge. Expect both people back, each with the "Smoke test call", and the interaction's People column showing both again. `Smoke Test Two` now has a new item id; that is expected.
 7. **Delete (A4).** Open `Smoke Test Two`, choose Delete. The sheet lists what goes. Delete person. Expect the person to leave People and the Recycle bin to show the deleted items. The shared interaction stays and now names only `Smoke Test One`.
 8. **Exports.** On `Smoke Test One` choose Export: a JSON file downloads and holds the person, the organization and the interaction. In CRM, Export, download the three CSV files and open each in a spreadsheet: names and accents display correctly and nothing starts with a stray symbol.
-9. **Clean up.** Delete what the test made: the `Smoke Test One` person, any remaining test interaction, every item in `CRM Merge Log`, and the "Follow up with Smoke Test One" task. Keep the `Independent` organization: the import reuses it. Items you delete go to the recycle bin; they can stay there.
+9. **Person card checks (D34), invented people only.**
+   - **A5:** Edit `Smoke Test Two`, open More, Context, and pick `Smoke Test One` under Mutual connections. Save. Expect the name to show on the profile and the `MutualConnections` column of `CRM People` to hold it.
+   - **A6:** Add two invented organizations, for example `Smoke Parent Org` and `Smoke Child Org`, setting the parent on the child (Add organization, or Parent organization on the child's page). Move `Smoke Test One` to the child. Expect the parent's page to list the child and show the person under "People at Smoke Child Org".
+   - **A7:** Edit `Smoke Test One` and fill every field, using the longest text each box allows. Save. Expect no size error. If SharePoint refuses, copy the exact message.
+   - **A8:** With A5 done, delete `Smoke Test One`. The sheet should say it will be removed from the mutual connections of `Smoke Test Two`. After deleting, `Smoke Test Two` shows no mutual connection.
+   - Also check Needs attention: set Importance 4 on a person with few fields and expect them under Profile gaps and Verify; choose Verified today in Edit and expect Verify to drop them.
+   - In CRM, Export: the people CSV has no personal columns until "Include personal fields" is ticked.
+10. **Clean up.** Delete what the test made: the `Smoke Test One` person (if A8 did not already), `Smoke Test Two`, the two smoke organizations, any remaining test interaction, every item in `CRM Merge Log`, and the "Follow up with Smoke Test One" task. Keep the `Independent` organization: the import reuses it. Items you delete go to the recycle bin; they can stay there.
 
 ## Results
 
@@ -43,6 +54,10 @@ To look at an item in SharePoint, open the site, choose Site contents, then the 
 | A2 | | `If-Match` is not enforced on the fields update. Fix: `patchPath` and the headers in `src/crm/graph/graphRepo.ts` (for example update the item instead of its fields). |
 | A3 | | The multi-person lookup is rejected or stored empty. Fix: `encodeFields` in `src/graph/codec.ts` (the shape of the value for a multi-value lookup). |
 | A4 | | Deleted items are not in the recycle bin. Then Delete, Merge and Undo merge need different wording and a different safety net: stop and tell Claude before using them on real data. |
+| A5 | | MutualConnections (a same-list lookup that allows several values) is rejected or stored empty. Fix: `look(..., { multiple: true })` in `src/crm/schema.ts`, or the shape written by `encodeFields`. Fallback: the ids-in-text pattern (`;12;45;`) in a small follow-up pull request. |
+| A6 | | ParentOrganization is rejected or the child's people do not appear on the parent page. Same fallback as A5. |
+| A7 | | A person with every column filled fails to save with a size error. Then the row is over SharePoint's size limit: stop, send back the exact message, and shorten the text maximums in `src/crm/schema.ts`. |
+| A8 | | Deleting a person who is another person's mutual connection fails, or the link stays. Fix: `deletePerson` in `src/crm/service.ts`. |
 
 ## What to send back
 For each row: pass or fail, and the exact text of any error message. Please do not send screenshots that show other lists, and never real names or addresses. Every failure above is a small, isolated change; none needs the data layer redesigned.

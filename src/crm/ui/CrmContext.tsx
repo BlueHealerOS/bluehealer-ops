@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { etToday } from '../../domain/time.ts';
 import cfgJson from '../../../config/crm-ranking.json';
+import completenessJson from '../../../config/crm-completeness.json';
+import { parseCompletenessConfig } from '../model/completeness.ts';
 import { parseRankingConfig } from '../model/config.ts';
 import type { RankingConfig } from '../model/types.ts';
 import { GraphRepo } from '../graph/graphRepo.ts';
@@ -14,6 +16,7 @@ import type { CrmData } from '../service.ts';
 import { Sheets } from './Sheets';
 
 export const CRM_CONFIG: RankingConfig = parseRankingConfig(cfgJson);
+export const COMPLETENESS_CONFIG = parseCompletenessConfig(completenessJson);
 type Person = CrmData['people'][number];
 
 type Boot = { kind: 'deciding' } | { kind: 'ready'; repo: CrmRepo; now: () => Date; fixture: boolean };
@@ -95,7 +98,7 @@ export function CrmProvider({ children }: { children: ReactNode }) {
 
   const today = boot.kind === 'ready' && boot.fixture ? etToday(boot.now()) : etToday(tick);
   const value = useMemo<CrmCtx | null>(() => (data && actions && boot.kind === 'ready'
-    ? { data, cfg: CRM_CONFIG, today, founder, fixture: boot.fixture, actions, reload, notify, openSheet: setSheet }
+    ? { data, cfg: CRM_CONFIG, completeness: COMPLETENESS_CONFIG, today, founder, fixture: boot.fixture, actions, reload, notify, openSheet: setSheet }
     : null), [data, actions, boot, today, founder, reload, notify]);
 
   if (error) return <div role="alert" className="card space-y-2"><p className="text-danger">The CRM could not be loaded. {error}</p><button className="btn" onClick={() => void reload()}>Try again</button></div>;
