@@ -1,3 +1,4 @@
+import { ALL_LISTS } from '../../src/schema/all';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyProvision, planProvision, toGraphColumn } from '../../src/provision/provision.ts';
@@ -99,18 +100,18 @@ describe('provisioning the CRM lists', () => {
     expect(people.columns.find((c) => c.name === 'Email')!.indexed).toBe(true);
     expect((await planProvision(client, sid, CRM_LISTS)).changes).toBe(0);
   });
-  it('leaves every Phase 1 list exactly as it was', async () => {
+  it('leaves every core list exactly as it was when the CRM lists are provisioned again', async () => {
     const { client, store, fake } = makeEnv();
     const sid = await store.siteId();
-    await applyProvision(client, await planProvision(client, sid, LISTS));
+    await applyProvision(client, await planProvision(client, sid, ALL_LISTS));
     fake.seed('Tasks', { Title: 'Existing task', Status: 'Next' });
     const before = JSON.stringify(fake.state.lists);
     const writes = fake.state.requests.length;
-    await applyProvision(client, await planProvision(client, sid, CRM_LISTS));
-    const after = fake.state.lists.filter((l) => !l.displayName.startsWith('CRM '));
-    expect(JSON.stringify(after)).toBe(before);
-    const mutating = fake.state.requests.slice(writes).filter((r) => r.method !== 'GET');
-    expect(mutating.every((r) => r.method === 'POST')).toBe(true); // creates only: no PATCH, no DELETE
+    const again = await planProvision(client, sid, CRM_LISTS);
+    expect(again.changes).toBe(0);
+    await applyProvision(client, again);
+    expect(JSON.stringify(fake.state.lists)).toBe(before);
+    expect(fake.state.requests.slice(writes).filter((r) => r.method !== 'GET')).toHaveLength(0);
   });
 });
 

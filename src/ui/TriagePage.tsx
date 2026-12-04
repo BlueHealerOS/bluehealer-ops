@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useOps } from './ctx';
-import { useItems, useNow, useWrite } from './data';
+import { useItems, useLookup, useNow, useWrite } from './data';
+import { CrmService } from '../crm/service';
+import { GraphRepo } from '../crm/graph/graphRepo';
+import { CRM_CONFIG } from '../crm/ui/CrmContext';
 import type { IntakeItem, MilestoneFull } from '../domain/types';
 import { proposalFor, resolveAcceptance, type Proposal } from '../domain/triage';
 import { etToday } from '../domain/time';
@@ -28,8 +31,10 @@ export function TriagePage() {
 }
 
 function TriageCard({ item, milestones }: { item: IntakeItem; milestones: MilestoneFull[] }) {
-  const { founder } = useOps();
+  const { founder, store } = useOps();
   const w = useWrite();
+  const crmPeople = useLookup('CRM People');
+  const [personId, setPersonId] = useState<number | undefined>();
   const today = etToday(useNow());
   const initial = proposalFor(item);
   const [p, setP] = useState<Proposal>(initial);
@@ -41,8 +46,13 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
   async function accept() {
     setBusy(true); setMsg(undefined);
     try {
-      const r = resolveAcceptance(item, { proposal: p, milestoneId, date: today });
-      if (r.list === 'Tasks' || r.list === 'Interactions') {
+      const r = resolveAcceptance(item, { proposal: p, milestoneId, personId: p.type === 'CRM interaction' ? personId : undefined, date: today });
+      if (r.list === 'CRM Interactions') {
+        if (!r.personId) { setMsg('Please choose the person this contact was with.'); return; }
+        const svc = new CrmService(new GraphRepo(store), CRM_CONFIG);
+        const logged = await svc.logContact({ personIds: [r.personId], summary: r.summary, date: r.date, type: 'message', sourceLink: r.sourceLink }, await svc.load());
+        await w.update('Intake', item.id, { TriageState: 'Accepted', ProposedType: p.type, ResultListName: 'CRM Interactions', ResultItemId: logged.interaction.id });
+      } else if (r.list === 'Tasks') {
         const created = await w.create<{ id: number }>(r.list, Object.fromEntries(Object.entries(r.fields).filter(([, v]) => v !== undefined)));
         await w.update('Intake', item.id, { TriageState: 'Accepted', ProposedType: p.type, ResultListName: r.list, ResultItemId: created.id });
       } else if (r.list === 'HubNote') {
@@ -71,6 +81,9 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
       <div className="grid gap-3 sm:grid-cols-2">
         <Select label="Type" value={p.type} options={C.PROPOSED_TYPE} onChange={(v) => set('type', v as Proposal['type'])} />
         <div><label className="mb-1 block text-sm font-medium" htmlFor={`t-${item.id}`}>Title</label><input id={`t-${item.id}`} className="input" value={p.title} onChange={(e) => set('title', e.target.value)} /></div>
+        {p.type === 'CRM interaction' && (
+          <div><label className="mb-1 block text-sm font-medium" htmlFor={`p-${item.id}`}>Person</label><select id={`p-${item.id}`} className="input" value={personId ?? ''} onChange={(e) => setPersonId(e.target.value ? Number(e.target.value) : undefined)}><option value="">Choose…</option>{(crmPeople.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.Title}</option>)}</select></div>
+        )}
         {p.type === 'task' && (
           <>
             <Select label="Owner" value={p.owner ?? founder} options={C.OWNERS} onChange={(v) => set('owner', v as Proposal['owner'])} />

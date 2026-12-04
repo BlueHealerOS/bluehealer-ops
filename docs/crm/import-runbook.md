@@ -1,5 +1,7 @@
 # Importing the hub registers (Santiago runs this)
 
+Preferred path: the Admin page, section Seed and one-time imports. Run `node scripts/hub-export.mjs <hub clone> <file outside this repository>`, choose that JSON under Hub export, read the counts, download the report (it names real records: keep it outside this repository), type the confirmation code and press Import now. Choosing the file again must show 0 new. The script steps below are the alternative.
+
 Claude Code never runs this against the real hub or the real Lists. It was built and tested only on the invented sample in `fixtures/crm/hub-sample/`. Field mapping: [import-mapping.md](import-mapping.md).
 
 ## What it does

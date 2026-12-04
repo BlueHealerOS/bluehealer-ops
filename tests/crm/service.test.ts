@@ -242,3 +242,35 @@ describe.each(harnesses)('CrmService on the %s', (_name, make) => {
     expect((await data()).interactions).toHaveLength(41);
   });
 });
+
+describe('logContact when the create response omits the People lookup (live smoke test, step 4)', () => {
+  it('still updates every person, because create reads the item back', async () => {
+    const h = await harnesses[1][1]();
+    await seed(h.repo);
+    h.raw!.fake.state.postOmitsFields = true;
+    const d = await loadCrm(h.repo);
+    const [a, b] = [personNamed(d, 'Blake'), personNamed(d, 'Finley')];
+    const r = await h.service.logContact({ personIds: [a.id, b.id], summary: 'Joint call', type: 'call' }, d);
+    expect(r.interaction.peopleIds.sort()).toEqual([a.id, b.id].sort());
+    expect(r.people).toHaveLength(2);
+    for (const p of r.people) expect(p).toMatchObject({ lastTwoWayAt: TODAY, lastTouchAt: TODAY, lastDirection: 'two-way' });
+    const after = await loadCrm(h.repo);
+    expect(staleSystemFields(after.people, after.interactions)).toEqual([]);
+  });
+});
+
+describe('a multi-person lookup the live site returns as objects (live smoke test, step 4)', () => {
+  it('reads People on interactions, so Needs attention sees the people and logContact updates them', async () => {
+    const h = await harnesses[1][1]();
+    h.raw!.fake.state.multiLookupAsObjects = true;
+    await seed(h.repo);
+    const d = await loadCrm(h.repo);
+    expect(d.interactions.every((i) => i.peopleIds.length > 0)).toBe(true);
+    expect(d.people.some((p) => p.organizationId !== undefined)).toBe(true);
+    const [a, b] = [personNamed(d, 'Blake'), personNamed(d, 'Finley')];
+    const r = await h.service.logContact({ personIds: [a.id, b.id], summary: 'Joint call', type: 'call' }, d);
+    for (const p of r.people) expect(p).toMatchObject({ lastTwoWayAt: TODAY, lastTouchAt: TODAY });
+    const after = await loadCrm(h.repo);
+    expect(staleSystemFields(after.people, after.interactions)).toEqual([]);
+  });
+});

@@ -64,12 +64,41 @@ test('Admin: seeding milestones and a Trello import with dry run', async ({ page
   await expect(page.getByText('Fictional card')).toBeVisible();
 });
 
+test('Admin: the activation check lists every list read-only, then the hub import needs the typed code', async ({ page }) => {
+  const { env } = await setup(page, { seed: false });
+  await page.goto('./#/admin');
+  await page.getByRole('button', { name: 'Run activation check' }).click();
+  const table = page.getByRole('table', { name: 'Activation check result' });
+  await expect(table.getByRole('row', { name: /CRM People yes 0 0 0 0/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: /^Tasks yes/ })).toBeVisible();
+  expect(env.fake.state.requests.filter((r) => r.method !== 'GET' && r.path.includes('/items'))).toHaveLength(0);
+  const hub = [
+    { kind: 'company', file: 'Example Clinic.md', fields: { relationship: 'Hospital partner', owner: 'santiago' } },
+    { kind: 'person', file: 'Avery Placeholder.md', fields: { organization: '[[Example Clinic]]', relationship: 'Customer discovery', email: 'avery@example.com', owner: 'santiago' } },
+  ];
+  await page.getByLabel('Hub export (People and Companies, JSON)').setInputFiles({ name: 'hub.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(hub)) });
+  const region = page.getByRole('region', { name: 'Hub import dry run (CRM lists)' });
+  await expect(region).toContainText('organizations new: 1');
+  await expect(region).toContainText('people new: 1');
+  const importNow = region.getByRole('button', { name: 'Import now' });
+  await expect(importNow).toBeDisabled();
+  await region.getByLabel('Confirmation code').fill('0000000000000000');
+  await expect(importNow).toBeDisabled();
+  const code = (await region.locator('code').innerText()).trim();
+  await region.getByLabel('Confirmation code').fill(code);
+  await importNow.click();
+  await expect(page.getByText(/Created 1 organizations, 1 people/)).toBeVisible();
+  expect(env.fake.state.lists.find((l) => l.displayName === 'CRM People')!.items).toHaveLength(1);
+  await page.getByLabel('Hub export (People and Companies, JSON)').setInputFiles({ name: 'hub.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(hub)) });
+  await expect(page.getByRole('region', { name: 'Hub import dry run (CRM lists)' })).toContainText('people new: 0');
+});
+
 test.describe('accessibility of the new pages', () => {
   for (const [name, path] of [['Milestones', '#/milestones'], ['Relationships', '#/crm/people'], ['Triage', '#/triage'], ['Meetings', '#/meetings']] as const) {
     test(`${name} has no serious axe violations`, async ({ page }) => {
       const { env } = await setup(page, { seed: false });
       env.fake.seed('Milestones', { Title: 'Fictional milestone', Status: 'at risk', Owner: 'Jay', TargetDate: '2027-02-26T12:00:00Z', BaselineDate: '2027-02-12T12:00:00Z', Track: ['Operations'] });
-      env.fake.seed('People', { Title: 'Avery Placeholder', RelationshipType: 'investor', Owner: 'Santiago' });
+      env.fake.seed('CRM People', { Title: 'Avery Placeholder', RelationshipType: 'investor', Owner: 'Santiago', Stage: 'Active' });
       env.fake.seed('Intake', { Title: 'Fictional item', Raw: 'text', TriageState: 'New', RawSource: 'quick add' });
       await page.goto(`./${path}`);
       await page.waitForLoadState('networkidle');

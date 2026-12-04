@@ -40,7 +40,10 @@ export class GraphRepo implements CrmRepo {
   async create(list: CrmListName, fields: Record<string, unknown>) {
     assertNoDealData(list, fields);
     const raw = await this.store.client.request<RawItem>('POST', `${await this.base(list)}/items`, { body: { fields: encodeFields(crmListDef(list), fields) } });
-    return raw.eTag ? this.row(list, raw) : (await this.get(list, Number(raw.id)))!;
+    // The POST response may omit lookup values (People), so read the item back, as update does.
+    const fresh = await this.get(list, Number(raw.id));
+    if (!fresh) throw new Error(`${list} item ${raw.id} disappeared after saving`);
+    return fresh;
   }
   async update(list: CrmListName, id: number, etag: string | undefined, fields: Record<string, unknown>) {
     assertNoDealData(list, fields);

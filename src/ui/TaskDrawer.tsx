@@ -12,12 +12,12 @@ import { DealDataError } from '../graph/store';
 import { Select } from './parts';
 import { useBoardOptional } from './board/context';
 
-const REQUIRED: Record<string, { key: keyof Task; list: 'Milestones' | 'KeyResults' | 'Applications' | 'People'; label: string } | undefined> = {
+const REQUIRED: Record<string, { key: keyof Task; list: 'Milestones' | 'KeyResults' | 'Applications' | 'CRM People'; label: string } | undefined> = {
   Milestone: { key: 'MilestoneLookupId', list: 'Milestones', label: 'Milestone' },
   'Key result': { key: 'KeyResultLookupId', list: 'KeyResults', label: 'Key result' },
   Application: { key: 'ApplicationLookupId', list: 'Applications', label: 'Application' },
-  'Fundraising follow-up': { key: 'PersonLookupId', list: 'People', label: 'Person' },
-  Relationship: { key: 'PersonLookupId', list: 'People', label: 'Person' },
+  'Fundraising follow-up': { key: 'PersonLookupId', list: 'CRM People', label: 'Person' },
+  Relationship: { key: 'PersonLookupId', list: 'CRM People', label: 'Person' },
 };
 
 export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () => void }) {

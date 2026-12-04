@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadBundle, modelFiles } from '../../src/engineering/load';
+import { loadBundle, modelFiles, stepFiles } from '../../src/engineering/load';
 import { parseFrontMatter } from '../../src/engineering/frontmatter';
 import { BundleError } from '../../src/engineering/validate';
 import { fixtureFS, memoryFS } from './helpers';
@@ -18,6 +18,18 @@ describe('loadBundle with the dummy bracket fixture', () => {
   it('uses only DEMO prefixes', async () => {
     const b = await loadBundle(fixtureFS());
     for (const t of b.trace) expect(t.id.startsWith('DEMO-')).toBe(true);
+  });
+});
+
+describe('model and STEP file lists', () => {
+  it('lists GLB display meshes and STEP files separately', async () => {
+    const base = fixtureFS();
+    const m = JSON.parse(base.files['manifest.json']!);
+    const e = m.files[0];
+    m.files = [e, { ...e, path: 'models/b.glb' }, { ...e, path: 'models/Assembly.STEP', kind: 'doc' }, { ...e, path: 'models/part.stp', kind: 'model' }];
+    const b = await loadBundle(memoryFS({ ...base.files, 'manifest.json': JSON.stringify(m) }));
+    expect(modelFiles(b)).toEqual(['models/bracket.glb', 'models/b.glb']);
+    expect(stepFiles(b)).toEqual(['models/Assembly.STEP', 'models/part.stp']);
   });
 });
 

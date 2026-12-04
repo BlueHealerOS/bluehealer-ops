@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useOps } from './ctx';
-import { LISTS, schemaHash, validateSchema } from '../schema/lists';
+import { ALL_LISTS } from '../schema/all';
+import { schemaHash, validateSchema } from '../schema/lists';
+import { activationCheck, describeGraphError, type ListStatus } from '../provision/activation';
+import { GraphRepo } from '../crm/graph/graphRepo';
+import { etToday } from '../domain/time';
 import { applyProvision, planProvision, type ProvisionPlan } from '../provision/provision';
 import { applyMigrationV2, prepareMigrationV2, restoreMigrationV2, type PreparedMigration } from '../provision/migrateV2';
 import { parseRollbackReport } from '../domain/migrateV2';
@@ -13,25 +17,26 @@ export function AdminPage() {
   const [log, setLog] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const problems = validateSchema(LISTS);
+  const problems = validateSchema(ALL_LISTS);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(undefined);
-    try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await fn(); } catch (e) { setError(describeGraphError(e)); } finally { setBusy(false); }
   }
   return (
     <section className="max-w-3xl space-y-4" aria-labelledby="adm-h">
       <a href="#/settings" className="text-sm text-primary-strong underline">Back to settings</a>
       <h1 id="adm-h" className="text-[1.75rem] md:text-display">Lists and imports</h1>
-      <p className="text-sm">Creates or updates the SharePoint lists and columns from the schema in this app (version {schemaHash(LISTS)}). It never deletes or renames anything, and running it again changes nothing. Review the dry run first.</p>
+      <p className="text-sm">Creates or updates the SharePoint lists and columns (the CRM lists first, then the rest) from the schema in this app (version {schemaHash(ALL_LISTS)}). It never deletes or renames anything, and running it again changes nothing. Review the dry run first.</p>
+      <ActivationPanel />
       {problems.length > 0 && <p role="alert" className="text-danger">Schema problems: {problems.join('; ')}</p>}
       <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={busy} onClick={() => run(async () => { setLog([]); setPlan(await planProvision(store.client, await store.siteId(), LISTS)); })}>Dry run</button>
+        <button className="btn btn-primary" disabled={busy} onClick={() => run(async () => { setLog([]); setPlan(await planProvision(store.client, await store.siteId(), ALL_LISTS)); })}>Dry run</button>
         <button className="btn" disabled={busy || !plan || plan.changes === 0} onClick={() => run(async () => {
           const out: string[] = [];
           await applyProvision(store.client, plan!, (m) => { out.push(m); setLog([...out]); });
           store.invalidate();
-          setPlan(await planProvision(store.client, plan!.siteId, LISTS));
+          setPlan(await planProvision(store.client, plan!.siteId, ALL_LISTS));
         })}>Apply {plan ? `(${plan.changes} changes)` : ''}</button>
       </div>
       {error && <p role="alert" className="rounded-md bg-danger-soft p-2 text-sm text-danger">{error}</p>}
@@ -142,14 +147,15 @@ function MigrationPanel() {
   );
 }
 
-type Pending = { title: string; report: Record<string, number>; run: (p?: (m: string) => void) => Promise<string> };
+type Pending = { title: string; report: Record<string, number>; run: (p?: (m: string) => void) => Promise<string>; confirm?: { hash: string; reportText: string; run: (typed: string, p?: (m: string) => void) => Promise<string> } };
 
 function ImportPanel() {
-  const { store } = useOps();
+  const { store, founder } = useOps();
   const [pending, setPending] = useState<Pending>();
+  const [typed, setTyped] = useState('');
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
-  async function guarded(fn: () => Promise<void>) { setBusy(true); setMsg(undefined); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } }
+  async function guarded(fn: () => Promise<void>) { setBusy(true); setMsg(undefined); try { await fn(); } catch (e) { setMsg(describeGraphError(e)); } finally { setBusy(false); } }
   const readFile = (f: File | undefined) => f ? f.text() : Promise.reject(new Error('Please choose a file.'));
   return (
     <div className="card space-y-3 text-sm" aria-label="Seed and imports">
@@ -160,7 +166,7 @@ function ImportPanel() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label htmlFor="hub-file" className="mb-1 block font-medium">Hub export (People and Companies, JSON)</label>
-          <input id="hub-file" type="file" accept="application/json,.json" className="input" disabled={busy} onChange={(e) => guarded(async () => { const p = await planHubImport(store, parseHubExport(await readFile(e.target.files?.[0]))); setPending({ title: 'Hub import dry run', report: p.report as unknown as Record<string, number>, run: p.run }); })} /></div>
+          <input id="hub-file" type="file" accept="application/json,.json" className="input" disabled={busy} onChange={(e) => guarded(async () => { const p = await planHubImport(new GraphRepo(store), parseHubExport(await readFile(e.target.files?.[0])), { today: etToday(new Date()), sharedOwner: founder }); setTyped(''); setPending({ title: 'Hub import dry run (CRM lists)', report: p.report, run: async () => '', confirm: { hash: p.hash, reportText: p.reportText, run: p.run } }); })} /></div>
         <div><label htmlFor="trello-file" className="mb-1 block font-medium">Trello board export (JSON)</label>
           <input id="trello-file" type="file" accept="application/json,.json" className="input" disabled={busy} onChange={(e) => guarded(async () => { const p = await planTrelloImport(store, JSON.parse(await readFile(e.target.files?.[0]))); setPending({ title: 'Trello import dry run', report: p.report, run: p.run }); })} /></div>
         <div><label htmlFor="curated-file" className="mb-1 block font-medium">Curated Trello dataset (JSON, records and events)</label>
@@ -170,10 +176,59 @@ function ImportPanel() {
         <div className="rounded-md border border-hairline p-3" role="region" aria-label={pending.title}>
           <h3 className="font-semibold">{pending.title}</h3>
           <ul className="mt-1 list-disc pl-5">{Object.entries(pending.report).map(([k, v]) => <li key={k}>{k}: {v}</li>)}</ul>
-          <div className="mt-2 flex gap-2"><button className="btn btn-primary" disabled={busy} onClick={() => guarded(async () => { setMsg(await pending.run((m) => setMsg(m))); setPending(undefined); })}>Import now</button><button className="btn" onClick={() => setPending(undefined)}>Cancel</button></div>
+          {pending.confirm && (
+            <div className="mt-2 space-y-2">
+              <p>Download the report and read it. It names real records, so it is only saved to your device. Then type the confirmation code <code>{pending.confirm.hash}</code> to enable the import.</p>
+              <div className="flex flex-wrap items-end gap-2">
+                <button className="btn" onClick={() => downloadText(`hub-import-report-${pending.confirm!.hash}.md`, pending.confirm!.reportText)}>Download report</button>
+                <div><label htmlFor="hub-confirm" className="mb-1 block font-medium">Confirmation code</label><input id="hub-confirm" className="input w-48" value={typed} onChange={(e) => setTyped(e.target.value.trim())} autoComplete="off" /></div>
+              </div>
+            </div>
+          )}
+          <div className="mt-2 flex gap-2"><button className="btn btn-primary" disabled={busy || (!!pending.confirm && typed !== pending.confirm.hash)} onClick={() => guarded(async () => { setMsg(pending.confirm ? await pending.confirm.run(typed, (m) => setMsg(m)) : await pending.run((m) => setMsg(m))); setPending(undefined); setTyped(''); })}>Import now</button><button className="btn" onClick={() => { setPending(undefined); setTyped(''); }}>Cancel</button></div>
         </div>
       )}
       {msg && <p role="status">{msg}</p>}
+    </div>
+  );
+}
+
+/** Read-only: which expected lists exist, what is missing, how many items each holds. It writes nothing. */
+function ActivationPanel() {
+  const { store } = useOps();
+  const [rows, setRows] = useState<ListStatus[]>();
+  const [site, setSite] = useState<'ok' | 'denied'>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  async function check() {
+    setBusy(true); setError(undefined);
+    try {
+      const probe = await store.probe();
+      setSite(probe);
+      setRows(probe === 'ok' ? await activationCheck(store.client, await store.siteId(), ALL_LISTS) : undefined);
+    } catch (e) { setError(describeGraphError(e)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="card space-y-3 text-sm" aria-label="Activation check">
+      <h2 className="font-semibold">Activation check</h2>
+      <p>Reads the site and lists without changing anything: whether each list exists, how many columns or choices are missing, whether a lookup points at the wrong list, and how many items it holds. Version history cannot be read through Graph: use the manual checklist below.</p>
+      <button className="btn btn-primary" disabled={busy} onClick={() => void check()}>Run activation check</button>
+      {error && <p role="alert" className="rounded-md bg-danger-soft p-2 text-danger">{error}</p>}
+      {site === 'denied' && <p role="alert" className="rounded-md bg-danger-soft p-2 text-danger">This account cannot open the founders' site.</p>}
+      {rows && (
+        <table className="w-full text-left" aria-label="Activation check result">
+          <thead><tr><th scope="col">List</th><th scope="col">Exists</th><th scope="col">Missing columns</th><th scope="col">Missing choices</th><th scope="col">Wrong lookups</th><th scope="col">Items</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.name}><th scope="row" className="font-normal">{r.name}</th><td>{r.exists ? 'yes' : 'no'}</td><td>{r.missingColumns}</td><td>{r.missingChoices}</td><td>{r.lookupMismatches.length ? r.lookupMismatches.join(', ') : 0}</td><td>{r.error ?? r.itemCount ?? '-'}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+      {rows?.some((r) => r.lookupShapes?.length) && (
+        <div aria-label="Lookup field shapes">
+          <h3 className="font-medium">Lookup field shapes (names and types only)</h3>
+          <ul className="list-disc pl-5">{rows.filter((r) => r.lookupShapes?.length).map((r) => <li key={r.name}>{r.name}: {r.lookupShapes!.join('; ')}</li>)}</ul>
+        </div>
+      )}
     </div>
   );
 }
