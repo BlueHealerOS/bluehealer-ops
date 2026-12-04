@@ -29,6 +29,8 @@ Target: the CRM list fields of `docs/crm/CONTEXT.md` section 4. The hub wins on 
 | status, hub_status, last_verified, last_editor, migrated_from, source, type | (none) | Not imported. |
 | file path | HubPath is not a People field; `SourceId` holds the hub path | Import identity for re-runs. |
 
+The person card columns added by D34 (name parts, job title, phones, mutual connections, newsletter status and the rest, see [PEOPLE-FIELDS.md](PEOPLE-FIELDS.md)) stay empty after an import, and no name splitting is guessed. Title is still the file name.
+
 ## Matching and conflicts
 - Identity: `SourceId` equal to the hub path means the same record. Otherwise the dedupe rules apply (exact normalized email, then same normalized name in the same organization).
 - Hub wins on identity fields (Title, Email, Organization). A different value in the Lists is a `conflict` row. Founder-edited fields (Importance, Comfort, AgreedCheckIn, Stage after import) are never overwritten.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvCell, deletionPreview, interactionsCsv, organizationsCsv, peopleCsv, personExport, toCsv } from '../../src/crm/export.ts';
+import { csvCell, deletionPreview, interactionsCsv, organizationsCsv, PEOPLE_HEADERS, PERSONAL_PEOPLE_COLUMNS, peopleCsv, personExport, toCsv } from '../../src/crm/export.ts';
 import { ConflictError, CrmValidationError } from '../../src/crm/graph/repo.ts';
 import { defaultChoices, mergedPatch, parseSnapshot, repoint } from '../../src/crm/model/merge.ts';
 import { staleSystemFields } from '../../src/crm/model/derived.ts';
@@ -145,11 +145,34 @@ describe('exports', () => {
   });
   it('the people csv leaves out Restricted people unless included', () => {
     const lines = peopleCsv(data).trim().split('\r\n');
-    expect(lines[0]).toBe('id,name,organization,relationship_type,owner,email,importance,comfort,agreed_check_in,stage,sensitivity,last_two_way_at,last_touch_at,last_direction,source_id');
+    expect(lines[0]).toBe(PEOPLE_HEADERS.join(','));
+    expect(lines[0]).toContain(',newsletter_status');
     expect(lines).toHaveLength(20); // header plus 19
     expect(peopleCsv(data)).not.toContain('Oakley Example');
     expect(peopleCsv(data, { includeRestricted: true }).trim().split('\r\n')).toHaveLength(21);
     expect(peopleCsv(data)).toContain('1,Avery Fixture,Example Capital,investor,Santiago,avery.fixture@example.com,5,,,Following up,Normal,2026-11-09,2026-11-20,two-way,');
+  });
+  it('the weekly people csv omits personal columns unless the tick is set, and exports the newsletter status', () => {
+    const plain = peopleCsv(data);
+    for (const h of PERSONAL_PEOPLE_COLUMNS) expect(plain.split('\r\n')[0]!.split(',')).not.toContain(h);
+    expect(PERSONAL_PEOPLE_COLUMNS).toEqual(['other_emails', 'personal_phone', 'whatsapp', 'assistant', 'birthday', 'mailing_address', 'personal_context']);
+    expect(plain).not.toContain('avery.fixture.alt@example.net');
+    expect(plain).not.toContain('sailing');
+    const withPersonal = peopleCsv(data, { includePersonal: true });
+    const head = withPersonal.split('\r\n')[0]!.split(',');
+    for (const h of PERSONAL_PEOPLE_COLUMNS) expect(head).toContain(h);
+    expect(withPersonal).toContain('avery.fixture.alt@example.net');
+    // newsletter_status is the last column of the plain file, so each row ends with its value
+    const ends = plain.trim().split('\r\n').slice(1).map((r) => r.split(',').pop());
+    expect(ends.filter((v) => v === 'unsubscribed')).toHaveLength(1);
+    expect(ends.filter((v) => v === 'subscribed')).toHaveLength(1);
+    expect(ends.every((v) => ['not subscribed', 'subscribed', 'unsubscribed'].includes(v!))).toBe(true);
+  });
+  it('export one person includes the personal fields', () => {
+    const avery = data.people.find((x) => x.name === 'Avery Fixture')!;
+    const json = JSON.stringify(personExport(avery, data, new Date('2026-11-23T00:00:00Z')));
+    expect(json).toContain('avery.fixture.alt@example.net');
+    expect(json).toContain('sailing');
   });
   it('the interactions csv leaves out Restricted interactions and names people', () => {
     const all = interactionsCsv(data, { includeRestricted: true }).trim().split('\r\n');

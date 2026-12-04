@@ -14,14 +14,41 @@ export function csvCell(v: string | number | boolean | undefined | null): string
 export const toCsv = (headers: string[], rows: (string | number | boolean | undefined | null)[][]): string =>
   [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 
-export interface CsvOptions { includeRestricted?: boolean }
+export interface CsvOptions { includeRestricted?: boolean; /** Adds the personal columns (see PERSONAL_PEOPLE_COLUMNS). Default off. */ includePersonal?: boolean }
 const orgName = (d: Pick<CrmData, 'orgs'>, id: number | undefined) => d.orgs.find((o) => o.id === id)?.name ?? '';
 
-export const PEOPLE_HEADERS = ['id', 'name', 'organization', 'relationship_type', 'owner', 'email', 'importance', 'comfort', 'agreed_check_in', 'stage', 'sensitivity', 'last_two_way_at', 'last_touch_at', 'last_direction', 'source_id'];
+type Cell = string | number | boolean | undefined | null;
+interface PeopleColumn { header: string; personal?: boolean; value(p: CrmPerson, d: CrmData): Cell }
+const lines = (v: string | undefined) => (v ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).join(' | ');
+/** The weekly People CSV, in column order. Columns marked personal appear only with includePersonal. */
+const PEOPLE_COLUMNS: PeopleColumn[] = [
+  { header: 'id', value: (p) => p.id }, { header: 'name', value: (p) => p.name }, { header: 'organization', value: (p, d) => orgName(d, p.organizationId) },
+  { header: 'relationship_type', value: (p) => p.relationshipType }, { header: 'owner', value: (p) => p.owner }, { header: 'email', value: (p) => p.email },
+  { header: 'importance', value: (p) => p.importance }, { header: 'comfort', value: (p) => p.comfort }, { header: 'agreed_check_in', value: (p) => p.agreedCheckIn },
+  { header: 'stage', value: (p) => p.stage }, { header: 'sensitivity', value: (p) => p.sensitivity }, { header: 'last_two_way_at', value: (p) => p.lastTwoWayAt },
+  { header: 'last_touch_at', value: (p) => p.lastTouchAt }, { header: 'last_direction', value: (p) => p.lastDirection }, { header: 'source_id', value: (p) => p.sourceId },
+  { header: 'honorific', value: (p) => p.honorific }, { header: 'first_name', value: (p) => p.firstName }, { header: 'middle_name', value: (p) => p.middleName },
+  { header: 'last_name', value: (p) => p.lastName }, { header: 'suffix', value: (p) => p.suffix }, { header: 'goes_by', value: (p) => p.goesBy },
+  { header: 'degrees', value: (p) => p.degrees }, { header: 'alma_mater', value: (p) => p.almaMater }, { header: 'job_title', value: (p) => p.jobTitle },
+  { header: 'also_affiliated', value: (p) => lines(p.alsoAffiliated) }, { header: 'work_phone', value: (p) => p.workPhone },
+  { header: 'preferred_channel', value: (p) => p.preferredChannel }, { header: 'linkedin', value: (p) => p.linkedIn }, { header: 'profile_links', value: (p) => lines(p.profileLinks) },
+  { header: 'short_bio', value: (p) => p.shortBio }, { header: 'notes', value: (p) => p.notes },
+  { header: 'mutual_connections', value: (p, d) => (p.mutualConnectionIds ?? []).map((id) => d.people.find((x) => x.id === id)?.name ?? '').filter(Boolean).join('; ') },
+  { header: 'mutual_connections_note', value: (p) => lines(p.mutualConnectionsNote) }, { header: 'source', value: (p) => p.source }, { header: 'location', value: (p) => p.location },
+  { header: 'time_zone', value: (p) => p.timeZone }, { header: 'preferred_language', value: (p) => p.preferredLanguage }, { header: 'last_verified', value: (p) => p.lastVerified },
+  { header: 'specialty', value: (p) => (p.specialty ?? []).join('; ') }, { header: 'newsletter_status', value: (p) => p.newsletterStatus ?? 'not subscribed' },
+  { header: 'other_emails', personal: true, value: (p) => lines(p.otherEmails) }, { header: 'personal_phone', personal: true, value: (p) => p.personalPhone },
+  { header: 'whatsapp', personal: true, value: (p) => p.whatsApp }, { header: 'assistant', personal: true, value: (p) => p.assistant },
+  { header: 'birthday', personal: true, value: (p) => p.birthday }, { header: 'mailing_address', personal: true, value: (p) => p.mailingAddress },
+  { header: 'personal_context', personal: true, value: (p) => p.personalContext },
+];
+/** Columns left out of the weekly People CSV unless "Include personal fields" is ticked. */
+export const PERSONAL_PEOPLE_COLUMNS = PEOPLE_COLUMNS.filter((c) => c.personal).map((c) => c.header);
+export const PEOPLE_HEADERS = PEOPLE_COLUMNS.filter((c) => !c.personal).map((c) => c.header);
 export function peopleCsv(d: CrmData, o: CsvOptions = {}): string {
-  const rows = d.people.filter((p) => o.includeRestricted || p.sensitivity !== 'Restricted')
-    .map((p) => [p.id, p.name, orgName(d, p.organizationId), p.relationshipType, p.owner, p.email, p.importance, p.comfort, p.agreedCheckIn, p.stage, p.sensitivity, p.lastTwoWayAt, p.lastTouchAt, p.lastDirection, p.sourceId]);
-  return toCsv(PEOPLE_HEADERS, rows);
+  const cols = PEOPLE_COLUMNS.filter((c) => !c.personal || o.includePersonal);
+  const rows = d.people.filter((p) => o.includeRestricted || p.sensitivity !== 'Restricted').map((p) => cols.map((c) => c.value(p, d)));
+  return toCsv(cols.map((c) => c.header), rows);
 }
 export const ORG_HEADERS = ['id', 'name', 'type', 'domain', 'relationship_to_bh', 'hub_path'];
 export const organizationsCsv = (d: CrmData): string => toCsv(ORG_HEADERS, d.orgs.map((x: CrmOrg) => [x.id, x.name, x.orgType, x.domain, x.relationshipToBH, x.hubPath]));

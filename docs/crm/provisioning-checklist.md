@@ -36,8 +36,9 @@ Create each list as a blank list, with the exact name and column internal names 
 
 ## Check afterwards
 - [ ] Four new lists exist and each shows only the founders in its permissions.
-- [ ] `CRM People` has 14 columns including Title; `CRM Interactions` has 9; `CRM Organizations` has 5; `CRM Merge Log` has 7.
+- [ ] `CRM People` has the 45 columns listed in lists/README.md including Title (14 before D34); `CRM Interactions` has 9; `CRM Organizations` has 5; `CRM Merge Log` has 7.
 - [ ] The dry run reports 0 changes.
+- [ ] D34 person card, if the lists already exist: run the dry run, then Apply (it adds the new `CRM People` columns and `ParentOrganization` on `CRM Organizations`; nothing is edited or deleted), then the dry run again and expect 0 changes. The columns, limits and the two same-list lookups (`MutualConnections`, `ParentOrganization`) are described in [PEOPLE-FIELDS.md](PEOPLE-FIELDS.md). If a column name clashes with a SharePoint built-in (for example Location, Birthday or Source), stop and tell Claude before continuing.
 - [ ] Run the [live smoke test](live-smoke-test.md) with two invented people, before the import.
 - [ ] The lists are empty. Importing is a separate step (Stage 3) that you run yourself.
 

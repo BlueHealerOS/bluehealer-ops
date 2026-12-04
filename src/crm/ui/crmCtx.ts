@@ -1,3 +1,4 @@
+import type { CompletenessConfig } from '../model/completeness.ts';
 import { createContext, useContext } from 'react';
 import type { CrmOrg, CrmPerson, Owner, RankingConfig, Stage } from '../model/types.ts';
 import type { WithEtag } from '../graph/mappers.ts';
@@ -37,6 +38,7 @@ export interface CrmActions {
 export interface CrmCtx {
   data: CrmData;
   cfg: RankingConfig;
+  completeness: CompletenessConfig;
   today: string;
   founder: Owner;
   fixture: boolean;

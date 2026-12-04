@@ -1,0 +1,9 @@
+{
+  "note": "Fixture mode: Needs attention, Export, one people CSV download. No request touched a CRM list.",
+  "requestsByOrigin": {
+    "http://localhost:4173": 13,
+    "https://graph.microsoft.com": 7
+  },
+  "requestsToCrmLists": 0,
+  "otherOrigins": []
+}
