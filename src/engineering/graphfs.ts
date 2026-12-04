@@ -56,6 +56,9 @@ export async function listBundles(client: GraphClient, site: LibrarySite, librar
   } catch (e) { if (e instanceof GraphError && e.status === 404) return []; throw e; }
 }
 
+/** Retries for a model file read (throttling or a transient 503 or 504); other reads keep one. */
+export const BYTES_RETRIES = 3;
+
 export class GraphFS implements BundleFS {
   readonly name: string;
   readonly writable = true;
@@ -99,11 +102,11 @@ export class GraphFS implements BundleFS {
     return out.sort();
   }
 
-  private async metaFor(path: string): Promise<Meta> {
+  private async metaFor(path: string, maxRetries = 1): Promise<Meta> {
     const k = clean(path);
     const known = this.meta.get(k);
     if (known) return known;
-    try { this.note(k, await this.req<Item>('GET', `${await this.itemUrl(path)}?${SELECT}`)); }
+    try { this.note(k, await this.req<Item>('GET', `${await this.itemUrl(path)}?${SELECT}`, { maxRetries })); }
     catch (e) { if (this.isNotFound(e)) throw new Error(`not found: ${path}`, { cause: e }); throw e; }
     return this.meta.get(k)!;
   }
@@ -118,10 +121,12 @@ export class GraphFS implements BundleFS {
   }
 
   async readBytes(path: string): Promise<ArrayBuffer> {
-    const k = clean(path); const m = await this.metaFor(path);
+    const k = clean(path); const m = await this.metaFor(path, BYTES_RETRIES);
     const hit = this.bytes.get(k);
     if (hit && m.etag && hit.etag === m.etag) return hit.value;
-    const value = await this.req<ArrayBuffer>('GET', `${await this.itemUrl(path)}:/content`, { responseType: 'arrayBuffer' });
+    // Model files are larger than the JSON files and are read once per open, so they get a larger retry budget. The client
+    // honours Retry-After and otherwise backs off exponentially (0.5 s, 1 s, 2 s) with jitter.
+    const value = await this.req<ArrayBuffer>('GET', `${await this.itemUrl(path)}:/content`, { responseType: 'arrayBuffer', maxRetries: BYTES_RETRIES });
     if (m.etag) this.bytes.set(k, { etag: m.etag, value });
     return value;
   }

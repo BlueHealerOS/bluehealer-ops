@@ -74,6 +74,22 @@ test.describe('engineering workspace, cloud source', () => {
     await expect(page.locator('canvas')).toHaveCount(0);
   });
 
+  test('a models-only bundle opens without a warning, and a listed file that is missing is explained', async ({ page }) => {
+    const { drive } = await library(page);
+    const manifest = JSON.parse(Buffer.from(readTree().find((f) => f.path === 'manifest.json')!.b64, 'base64').toString('utf8'));
+    const glb = readTree().find((f) => f.path === 'models/bracket.glb')!;
+    const entry = manifest.files.find((f: { path: string }) => f.path === 'models/bracket.glb');
+    drive.put('bundles/zz-models/manifest.json', JSON.stringify({ ...manifest, bundle_id: 'zz-models', files: [entry] }));
+    drive.put('bundles/zz-models/models/bracket.glb', Uint8Array.from(Buffer.from(glb.b64, 'base64')).buffer);
+    drive.put('bundles/zz-gone/manifest.json', JSON.stringify({ ...manifest, bundle_id: 'zz-gone', files: [entry] }));
+    await page.goto('./#/engineering/review');
+    await page.getByLabel('Bundle').selectOption('zz-models');
+    await expect(page.locator('canvas')).toBeVisible();
+    await expect(page.getByText(/could not be used/)).toHaveCount(0);
+    await page.getByLabel('Bundle').selectOption('zz-gone');
+    await expect(page.getByRole('alert').filter({ hasText: 'is not in the bundle folder' })).toBeVisible();
+  });
+
   test('a change made outside the tab shows the banner, and Load changes reads it', async ({ page }) => {
     const { drive } = await library(page);
     await page.goto('./#/engineering/review');

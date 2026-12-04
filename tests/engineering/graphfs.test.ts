@@ -126,6 +126,34 @@ describe('GraphFS throttling', () => {
   });
 });
 
+describe('GraphFS model file reads', () => {
+  const bytes = new Uint8Array(5 * 1024 * 1024).map((_, i) => i % 251).buffer; // above the 4 MB simple-upload limit; reads are a plain GET
+  it('reads a file larger than 4 MB with one content GET', async () => {
+    const { drive, fs } = setup();
+    drive.put(P('models/big.glb'), bytes);
+    const got = await fs.readBytes('models/big.glb');
+    expect(got.byteLength).toBe(bytes.byteLength);
+    expect(drive.state.requests.filter((r) => r.path.endsWith(':/content') && r.method === 'GET')).toHaveLength(1);
+  });
+  it('retries a throttled model read up to three times with Retry-After, then succeeds', async () => {
+    const { drive, fs, sleeps } = setup();
+    drive.put(P('models/m.glb'), new Uint8Array([1, 2]).buffer);
+    await fs.list('models'); drive.state.throttleNext = 3; // the library is already resolved when a model is opened
+    expect(new Uint8Array(await fs.readBytes('models/m.glb'))).toEqual(new Uint8Array([1, 2]));
+    expect(sleeps).toHaveLength(3);
+  });
+  it('gives up after the third retry with the 429 status', async () => {
+    const { drive, fs } = setup();
+    drive.put(P('models/m.glb'), new Uint8Array([1]).buffer);
+    await fs.list('models'); drive.state.throttleNext = 4;
+    await expect(fs.readBytes('models/m.glb')).rejects.toMatchObject({ status: 429 });
+  });
+  it('keeps a missing file as a not-found error', async () => {
+    const { fs } = setup();
+    await expect(fs.readBytes('models/none.glb')).rejects.toThrow(/not found/);
+  });
+});
+
 describe('GraphFS with the review store and the bundle loader', () => {
   const load = (files: Record<string, string>) => {
     const t = setup();

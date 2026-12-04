@@ -97,3 +97,24 @@ describe('trace schema 0.2', () => {
     }
   });
 });
+
+describe('graph.json is optional for a bundle that lists a model', () => {
+  const base = fixtureFS();
+  const noGraph = Object.fromEntries(Object.entries(base.files).filter(([k]) => k !== 'graph.json'));
+  it('opens a models-only bundle without a problem', async () => {
+    const b = await loadBundle(memoryFS(noGraph));
+    expect(b.graph).toBeNull();
+    expect(b.problems).toEqual([]);
+    expect(modelFiles(b)).toEqual(['models/bracket.glb']);
+  });
+  it('still reports a missing graph when no model is listed (trace bundles unchanged)', async () => {
+    const m = JSON.parse(base.files['manifest.json']!);
+    m.files = m.files.filter((f: { path: string }) => !f.path.endsWith('.glb'));
+    const b = await loadBundle(memoryFS({ ...noGraph, 'manifest.json': JSON.stringify(m) }));
+    expect(b.problems.length).toBeGreaterThan(0);
+  });
+  it('still reports a graph.json that is present but invalid', async () => {
+    const b = await loadBundle(memoryFS({ ...noGraph, 'graph.json': '{not json' }));
+    expect(b.problems.join(' ')).toContain('graph.json is not valid JSON');
+  });
+});
