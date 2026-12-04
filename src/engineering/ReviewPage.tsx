@@ -3,6 +3,7 @@ import type { Session } from './session';
 import { ReviewQueue } from './ReviewQueue';
 import { createReview } from './reviewStore';
 import { modelFiles, stepFiles } from './load';
+import { modelReadMessage } from './modelErrors';
 import type { Bundle } from './types';
 import type { Placement } from './ModelViewer';
 
@@ -21,7 +22,7 @@ function useModel(session: Session, bundle: Bundle, choice: string | null) {
     session.fs.readBytes(path).then(async (bytes) => {
       const actual = hex(await crypto.subtle.digest('SHA-256', bytes));
       if (live) setState({ bytes, error: null, stale: expected !== null && actual !== expected });
-    }).catch((e: Error) => { if (live) setState({ bytes: null, error: `The model ${path} could not be read: ${e.message}`, stale: false }); });
+    }).catch((e: Error) => { if (live) setState({ bytes: null, error: modelReadMessage(path, e), stale: false }); });
     return () => { live = false; };
   }, [path, expected, session.fs]);
   return { path, ...state };

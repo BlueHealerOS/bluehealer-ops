@@ -17,11 +17,19 @@ export async function loadBundle(fs: BundleFS): Promise<Bundle> {
   const problems: string[] = [];
 
   let graph: Graph | null = null;
-  try {
-    const g = parseJson(await fs.readText('graph.json'), 'graph.json');
-    checkVersion('graph', g, 'graph.json');
-    graph = validateAgainst<Graph>('graph', g, 'graph.json');
-  } catch (e) { problems.push((e as Error).message); }
+  // A bundle that lists a GLB display model may have no graph.json (a models-only bundle): that is not a problem.
+  // A graph.json that is present but invalid is always reported, and a bundle without models still reports a missing graph.
+  const modelsOnlyOk = manifest.files.some((f) => f.kind === 'model' && f.path.endsWith('.glb'));
+  let graphText: string | null = null;
+  try { graphText = await fs.readText('graph.json'); }
+  catch (e) { if (!modelsOnlyOk) problems.push((e as Error).message); }
+  if (graphText !== null) {
+    try {
+      const g = parseJson(graphText, 'graph.json');
+      checkVersion('graph', g, 'graph.json');
+      graph = validateAgainst<Graph>('graph', g, 'graph.json');
+    } catch (e) { problems.push((e as Error).message); }
+  }
 
   // The 96 trace files and the review items are read in parallel (the Graph client keeps four requests in flight).
   // Results are assembled in listing order so the output and the problem list match a sequential read.
