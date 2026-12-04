@@ -172,7 +172,8 @@
     },
     {
       "name": "LinkedIn",
-      "type": "url"
+      "type": "text",
+      "max": 255
     },
     {
       "name": "ProfileLinks",

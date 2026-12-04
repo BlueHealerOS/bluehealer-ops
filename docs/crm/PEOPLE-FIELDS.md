@@ -44,7 +44,7 @@ Contact (8)
 | PersonalPhone | text | 40 | |
 | WhatsApp | text | 40 | |
 | PreferredChannel | choice | | work email, other email, work phone, personal phone, WhatsApp, LinkedIn |
-| LinkedIn | url | | |
+| LinkedIn | text, 255 | | A web address (http or https), checked by the app. Was planned as a hyperlink column; Graph refused to create that type, so it is plain text |
 | ProfileLinks | note | 500 | One per line |
 
 Context (15)

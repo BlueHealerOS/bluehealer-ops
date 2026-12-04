@@ -29,7 +29,6 @@ const text = (name: string, o: Partial<Column> = {}): Column => ({ name, type: '
 const note = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'note', ...o });
 const choice = (name: string, choices: readonly string[], o: Partial<Column> = {}): Column => ({ name, type: 'choice', choices: [...choices], ...o });
 const multi = (name: string, choices: readonly string[], o: Partial<Column> = {}): Column => ({ name, type: 'multichoice', choices: [...choices], ...o });
-const link = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'url', ...o });
 const date = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'date', ...o });
 const num = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'number', ...o });
 const look = (name: string, lookup: string, o: Partial<Column> = {}): Column => ({ name, type: 'lookup', lookup, ...o });
@@ -52,7 +51,7 @@ export const CRM_LISTS: ListDef[] = [
     date('AgreedCheckIn'),
     choice('Stage', STAGES, { required: true, default: 'Active' }),
     choice('Sensitivity', SENSITIVITIES, { default: 'Normal' }),
-    // D34 person card. Text and note maximums are enforced by the app; SharePoint enforces only the text maximums.
+    // D34 person card. LinkedIn is a text column, not a hyperlink column: Graph refused to create the hyperlink type here ("Invalid request"). The service checks that it is an http or https address. Text and note maximums are enforced by the app; SharePoint enforces only the text maximums.
     // Identity
     text('Honorific', { max: 20 }), text('FirstName', { max: 80 }), text('MiddleName', { max: 80 }), text('LastName', { max: 120 }),
     text('Suffix', { max: 20 }), text('GoesBy', { max: 80 }), text('Degrees', { max: 60 }), text('AlmaMater', { max: 120 }),
@@ -60,7 +59,7 @@ export const CRM_LISTS: ListDef[] = [
     text('JobTitle', { max: 120 }), note('AlsoAffiliated', { max: 500 }),
     // Contact (Email is above)
     note('OtherEmails', { max: 500 }), text('WorkPhone', { max: 40 }), text('PersonalPhone', { max: 40 }), text('WhatsApp', { max: 40 }),
-    choice('PreferredChannel', PREFERRED_CHANNELS), link('LinkedIn'), note('ProfileLinks', { max: 500 }),
+    choice('PreferredChannel', PREFERRED_CHANNELS), text('LinkedIn', { max: 255 }), note('ProfileLinks', { max: 500 }),
     // Context
     note('ShortBio', { max: 500 }), note('Notes'), look('MutualConnections', CRM_PEOPLE, { multiple: true }), note('MutualConnectionsNote', { max: 500 }),
     text('Birthday', { max: 10 }), note('Source', { max: 300 }), text('Location', { max: 120 }), choice('TimeZone', TIME_ZONES), choice('PreferredLanguage', LANGUAGES),

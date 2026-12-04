@@ -28,7 +28,7 @@ describe('CRM list schemas (context section 4)', () => {
     expect(cols.filter((c) => c.required).map((c) => c.name)).toEqual(['Organization', 'RelationshipType', 'Owner', 'Stage']); // FirstName and LastName are never required columns
     const count = (t: string) => cols.filter((c) => c.type === t).length;
     expect({ text: count('text'), note: count('note'), choice: count('choice'), multichoice: count('multichoice'), lookup: count('lookup'), url: count('url'), number: count('number'), date: count('date') })
-      .toEqual({ text: 18, note: 8, choice: 9, multichoice: 1, lookup: 2, url: 1, number: 2, date: 4 });
+      .toEqual({ text: 19, note: 8, choice: 9, multichoice: 1, lookup: 2, url: 0, number: 2, date: 4 });
   });
   it('every text and note column has a maximum except Email, SourceId and Notes', () => {
     const open = crmListDef(CRM_PEOPLE).columns.filter((c) => (c.type === 'text' || c.type === 'note') && c.max === undefined).map((c) => c.name);
