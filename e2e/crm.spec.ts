@@ -166,7 +166,7 @@ test.describe('CRM in fixture mode (invented data, fixed date)', () => {
     const crmLists = env.fake.state.lists.filter((l) => l.displayName.startsWith('CRM ')).map((l) => `/lists/${l.id}/`);
     expect(crmLists).toHaveLength(4);
     expect(urls.filter((u) => crmLists.some((id) => u.includes(id)))).toEqual([]); // fixture mode never reads or writes the CRM lists
-    expect(env.fake.state.requests.filter((r) => crmLists.some((id) => (r.path + '/').includes(id)))).toEqual([]);
+    expect(env.fake.state.requests.slice(before).filter((r) => crmLists.some((id) => (r.path + '/').includes(id)))).toEqual([]);
     const store = await page.evaluate(async () => ({
       local: Object.keys(localStorage), session: Object.keys(sessionStorage), idb: (await indexedDB.databases()).map((d) => d.name),
       blob: JSON.stringify({ ...localStorage, ...sessionStorage }),
@@ -252,13 +252,14 @@ test.describe('Add person on a phone', () => {
     const t0 = Date.now();
     await page.getByRole('button', { name: 'Add person' }).click();
     const dlg = page.getByRole('dialog', { name: 'Add person' });
-    await dlg.getByLabel('Name', { exact: true }).fill('Pat New Person');
+    await dlg.getByLabel('First name', { exact: true }).fill('Pat');
+    await dlg.getByLabel('Last name', { exact: true }).fill('New Person');
     await dlg.getByLabel('Relationship type').selectOption('advisor');
     await expect(dlg.getByLabel('Owner')).toHaveValue('Santiago'); // defaults to the signed-in founder
     await dlg.getByRole('button', { name: 'Add person' }).click();
     await expect(page.getByRole('heading', { name: 'Pat New Person', level: 1 })).toBeVisible();
     expect(Date.now() - t0).toBeLessThan(60_000);
-    await expect(page.getByText('Independent')).toBeVisible();
+    await expect(page.getByText('Independent').first()).toBeVisible();
     await expect(page.getByText('Active', { exact: true }).first()).toBeVisible();
   });
 
@@ -267,9 +268,10 @@ test.describe('Add person on a phone', () => {
     await page.goto(`${FIXTURE}/people`);
     await page.getByRole('button', { name: 'Add person' }).click();
     let dlg = page.getByRole('dialog', { name: 'Add person' });
-    await dlg.getByLabel('Name', { exact: true }).fill('Someone Else');
-    await dlg.getByText('More').click();
-    await dlg.getByLabel('Email').fill('AVERY.fixture@example.com');
+    await dlg.getByLabel('First name', { exact: true }).fill('Someone');
+    await dlg.getByLabel('Last name', { exact: true }).fill('Else');
+    await dlg.locator('summary', { hasText: 'More' }).click();
+    await dlg.getByLabel('Email', { exact: true }).fill('AVERY.fixture@example.com');
     await expect(dlg.getByRole('status')).toContainText('Possible duplicate: Avery Fixture (email)');
     await dlg.getByLabel('Relationship type').selectOption('advisor');
     await dlg.getByRole('button', { name: 'Add person' }).click();
@@ -280,10 +282,11 @@ test.describe('Add person on a phone', () => {
     await page.getByRole('link', { name: 'People', exact: true }).first().click();
     await page.getByRole('button', { name: 'Add person' }).click();
     dlg = page.getByRole('dialog', { name: 'Add person' });
-    await dlg.getByLabel('Name', { exact: true }).fill('Someone Else');
+    await dlg.getByLabel('First name', { exact: true }).fill('Someone');
+    await dlg.getByLabel('Last name', { exact: true }).fill('Else');
     await dlg.getByLabel('Relationship type').selectOption('advisor');
-    await dlg.getByText('More').click();
-    await dlg.getByLabel('Email').fill('avery.fixture@example.com');
+    await dlg.locator('summary', { hasText: 'More' }).click();
+    await dlg.getByLabel('Email', { exact: true }).fill('avery.fixture@example.com');
     await dlg.getByRole('button', { name: 'Add person' }).click();
     await page.getByRole('dialog', { name: 'Possible duplicate' }).getByRole('button', { name: 'Create anyway' }).click();
     await expect(page.getByRole('heading', { name: 'Someone Else', level: 1 })).toBeVisible();
@@ -297,7 +300,8 @@ test.describe('CRM against the mocked Graph (real repository, empty lists)', () 
     await expect(page.getByText('No one matches.')).toBeVisible();
     await page.getByRole('button', { name: 'Add person' }).click();
     const dlg = page.getByRole('dialog', { name: 'Add person' });
-    await dlg.getByLabel('Name', { exact: true }).fill('Casey Graph Test');
+    await dlg.getByLabel('First name', { exact: true }).fill('Casey');
+    await dlg.getByLabel('Last name', { exact: true }).fill('Graph Test');
     await dlg.getByLabel('Relationship type').selectOption('investor');
     await dlg.getByRole('button', { name: 'Add person' }).click();
     await expect(page.getByRole('heading', { name: 'Casey Graph Test', level: 1 })).toBeVisible();

@@ -65,3 +65,24 @@ describe('needs attention', () => {
     expect(a.stale).toEqual([]);
   });
 });
+
+describe('person card views (D34)', () => {
+  it('searches the name used in greetings, other emails and name parts, and filters on newsletter status', async () => {
+    const { filterPeople, emptyFilters, filtersFromQuery } = await import('../../src/crm/ui/viewModel.ts');
+    const n = (f: object) => filterPeople(fx.people, fx.orgs, { ...emptyFilters(), ...f }).map((p) => p.name);
+    expect(n({ search: 'saoirse' })).toEqual(['Sage Example']); // first name, while the stored name uses the name they go by
+    expect(n({ search: 'fixture.alt@example.net' })).toEqual(['Avery Fixture']); // an other email
+    expect(n({ search: 'vega' })).toEqual(['Tatum Vega Fixture']);
+    expect(n({ newsletterStatus: 'unsubscribed' })).toEqual(['Indigo Example']);
+    expect(n({ newsletterStatus: 'subscribed' })).toEqual(['Avery Fixture']);
+    expect(n({ newsletterStatus: 'not subscribed' })).toHaveLength(18); // a blank status counts as not subscribed
+    expect(filtersFromQuery('newsletter=unsubscribed').newsletterStatus).toBe('unsubscribed');
+  });
+  it('an organization page lists its parent, children, and the people of every organization below it', async () => {
+    const { orgTree } = await import('../../src/crm/ui/viewModel.ts');
+    const parent = fx.orgs.find((o) => o.name === 'Example Device Co')!, child = fx.orgs.find((o) => o.name === 'Example Sensors Ltd')!;
+    const t = orgTree(parent, fx.orgs, fx.people);
+    expect([t.parent, t.children.map((c) => c.name), t.own.length, t.below.map((b) => [b.org.name, b.people.map((p) => p.name)])]).toEqual([undefined, ['Example Sensors Ltd'], 0, [['Example Sensors Ltd', ['Lane Example']]]]);
+    expect(orgTree(child, fx.orgs, fx.people).parent?.name).toBe('Example Device Co');
+  });
+});

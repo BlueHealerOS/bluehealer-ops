@@ -71,7 +71,8 @@ test('recording: Add person on a phone with the required fields only', async ({ 
     await page.waitForTimeout(800);
     await page.getByRole('button', { name: 'Add person' }).click();
     const dlg = page.getByRole('dialog', { name: 'Add person' });
-    await dlg.getByLabel('Name', { exact: true }).pressSequentially('Pat New Person', { delay: 40 });
+    await dlg.getByLabel('First name', { exact: true }).pressSequentially('Pat', { delay: 40 });
+    await dlg.getByLabel('Last name', { exact: true }).pressSequentially('New Person', { delay: 40 });
     await dlg.getByLabel('Relationship type').selectOption('advisor');
     await page.waitForTimeout(500);
     await dlg.getByRole('button', { name: 'Add person' }).click();

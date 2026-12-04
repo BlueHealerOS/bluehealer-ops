@@ -2,15 +2,16 @@
 import { daysSinceTwoWay, eligibleForToday, nextCheckIn } from '../model/ranking.ts';
 import { staleSystemFields } from '../model/derived.ts';
 import { normalizeEmail } from '../model/dedupe.ts';
+import { descendantIds } from '../model/orgTree.ts';
 import type { CrmInteraction, CrmOrg, CrmPerson, Owner, RankingConfig } from '../model/types.ts';
 
-export interface PeopleFilters { search: string; organizationId?: number; relationshipType?: string; owner?: Owner; stage?: string; importance?: number }
+export interface PeopleFilters { search: string; organizationId?: number; relationshipType?: string; owner?: Owner; stage?: string; importance?: number; newsletterStatus?: string }
 export const emptyFilters = (): PeopleFilters => ({ search: '' });
 
 export const orgNameOf = (orgs: CrmOrg[], id: number | undefined): string => orgs.find((o) => o.id === id)?.name ?? '';
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
-/** Search covers name, organization and email. Filters combine with AND. Sorted by name. */
+/** Search covers name, the name used in greetings, organization, and every email address. Filters combine with AND. Sorted by name. A blank newsletter status counts as not subscribed. */
 export function filterPeople(people: CrmPerson[], orgs: CrmOrg[], f: PeopleFilters): CrmPerson[] {
   const q = f.search.trim().toLowerCase();
   return people
@@ -19,7 +20,8 @@ export function filterPeople(people: CrmPerson[], orgs: CrmOrg[], f: PeopleFilte
       && (!f.owner || p.owner === f.owner)
       && (!f.stage || p.stage === f.stage)
       && (f.importance === undefined || (p.importance ?? 3) === f.importance)
-      && (!q || `${p.name} ${orgNameOf(orgs, p.organizationId)} ${p.email ?? ''}`.toLowerCase().includes(q)))
+      && (!f.newsletterStatus || (p.newsletterStatus ?? 'not subscribed') === f.newsletterStatus)
+      && (!q || `${p.name} ${p.goesBy ?? ''} ${p.firstName ?? ''} ${p.lastName ?? ''} ${orgNameOf(orgs, p.organizationId)} ${p.email ?? ''} ${p.otherEmails ?? ''}`.toLowerCase().includes(q)))
     .sort(byName);
 }
 
@@ -28,6 +30,7 @@ export function filtersFromQuery(query: string): PeopleFilters {
   const q = new URLSearchParams(query);
   const f = emptyFilters();
   if (q.get('relationship')) f.relationshipType = q.get('relationship')!;
+  if (q.get('newsletter')) f.newsletterStatus = q.get('newsletter')!;
   return f;
 }
 
@@ -46,6 +49,17 @@ export function orgSummaries(orgs: CrmOrg[], people: CrmPerson[], type?: string,
 /** An organization's people: most important first, then most recent contact. */
 export function orgPeople(org: CrmOrg, people: CrmPerson[]): CrmPerson[] {
   return people.filter((p) => p.organizationId === org.id).sort((a, b) => (b.importance ?? 3) - (a.importance ?? 3) || (b.lastTwoWayAt ?? '').localeCompare(a.lastTwoWayAt ?? '') || byName(a, b));
+}
+
+export interface OrgTree { parent?: CrmOrg; children: CrmOrg[]; own: CrmPerson[]; below: { org: CrmOrg; people: CrmPerson[] }[] }
+/** An organization page: its parent, its child organizations, its own people, and the people of every organization below it (any depth). */
+export function orgTree(org: CrmOrg, orgs: CrmOrg[], people: CrmPerson[]): OrgTree {
+  const below = descendantIds(orgs, org.id).map((id) => orgs.find((o) => o.id === id)!).map((o) => ({ org: o, people: orgPeople(o, people) })).filter((x) => x.people.length);
+  return {
+    parent: orgs.find((o) => o.id === org.parentOrganizationId),
+    children: orgs.filter((o) => o.parentOrganizationId === org.id).sort(byName),
+    own: orgPeople(org, people), below,
+  };
 }
 
 const newest = (a: CrmInteraction, b: CrmInteraction) => b.date.localeCompare(a.date) || b.id - a.id;

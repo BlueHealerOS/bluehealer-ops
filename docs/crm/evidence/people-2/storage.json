@@ -1,0 +1,14 @@
+{
+  "note": "Fixture mode after one Add person. Key names only. ops-cache-v1 is the existing task board cache.",
+  "localStorageKeys": [
+    "ops-founder"
+  ],
+  "sessionStorageKeys": [
+    "e2e-account"
+  ],
+  "indexedDbDatabases": [
+    "ops-cache-v1"
+  ],
+  "taskBoardCacheCollections": [],
+  "newPersonInCache": false
+}

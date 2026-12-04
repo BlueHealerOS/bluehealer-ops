@@ -9,7 +9,7 @@ import { wouldCycle } from './model/orgTree.ts';
 import type { CrmInteraction, CrmOrg, CrmPerson, Direction, InteractionType, Owner, RankingConfig, Sensitivity, Stage } from './model/types.ts';
 import { interactionFromRow, interactionToFields, mergeLogFromRow, mergeLogToFields, orgFromRow, orgToFields, personFromRow, personToFields, type MergeLogEntry, type WithEtag } from './graph/mappers.ts';
 import { mergedPatch, parseSnapshot, repoint, type MergeChoices, type MergeSnapshot } from './model/merge.ts';
-import { deletionPreview } from './export.ts';
+import { deletionPreview, deletionPreviewOrg } from './export.ts';
 import { ConflictError, CrmValidationError, assertNoDealData, type CrmRepo } from './graph/repo.ts';
 import { CRM_INTERACTIONS, CRM_MERGE_LOG, CRM_ORGANIZATIONS, CRM_PEOPLE, crmListDef, LANGUAGES, NEWSLETTER_STATUSES, ORG_TYPES, OWNERS, PREFERRED_CHANNELS, RELATIONSHIP_TYPES, SPECIALTIES, STAGES, TIME_ZONES } from './schema.ts';
 
@@ -119,6 +119,29 @@ export class CrmService {
       if (wouldCycle(data.orgs, org.id, parentId)) bad('An organization cannot be its own parent or sit below one of its own child organizations.', 'parentOrganization');
     }
     return orgFromRow(await this.repo.update(CRM_ORGANIZATIONS, org.id, org.etag, orgToFields({ parentOrganizationId: parentId })));
+  }
+
+  /**
+   * Deletes one organization (to the SharePoint recycle bin). "Independent" and organizations that still have people are refused: move or
+   * delete the people first. Interactions that point to it lose that link (the interactions stay), and its child organizations lose their parent.
+   * Every record that must change is checked first, so nothing is written if one of them changed.
+   */
+  async deleteOrganization(orgId: number, data: CrmData): Promise<{ interactionsUpdated: number; childrenCleared: number }> {
+    const org = data.orgs.find((o) => o.id === orgId) as WithEtag<CrmOrg> | undefined;
+    if (!org) return bad('That organization no longer exists. Reload.');
+    if (org.name === 'Independent') bad('Independent holds people without an organization, so it cannot be deleted.');
+    const pv = deletionPreviewOrg(orgId, data);
+    if (pv.people.length) bad(`${pv.people.length} ${pv.people.length === 1 ? 'person still belongs' : 'people still belong'} to ${org.name}. Please move or delete them first.`);
+    const fresh = await this.repo.get(CRM_ORGANIZATIONS, orgId);
+    if (!fresh) bad('That organization no longer exists. Reload.');
+    if (org.etag && fresh!.etag !== org.etag) throw new ConflictError();
+    for (const [list, rows] of [[CRM_ORGANIZATIONS, pv.children], [CRM_INTERACTIONS, pv.interactions]] as const) { // preflight: nothing is written if one changed
+      for (const r of rows) { const f = await this.repo.get(list, r.id); if (!f || (r.etag && f.etag !== r.etag)) throw new ConflictError(); }
+    }
+    for (const i of pv.interactions) await this.repo.update(CRM_INTERACTIONS, i.id, i.etag, interactionToFields({ organizationId: null }));
+    await this.clearParentLinks(orgId, data);
+    await this.repo.remove(CRM_ORGANIZATIONS, orgId);
+    return { interactionsUpdated: pv.interactions.length, childrenCleared: pv.children.length };
   }
 
   /** For when an organization that is a parent is deleted: clears the link on its children first. Returns how many children changed. */

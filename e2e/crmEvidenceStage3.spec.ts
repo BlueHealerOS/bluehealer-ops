@@ -12,11 +12,12 @@ async function seedDuplicate(page: Page) {
   await page.goto(`${FIXTURE}/people`);
   await page.getByRole('button', { name: 'Add person' }).click();
   const dlg = page.getByRole('dialog', { name: 'Add person' });
-  await dlg.getByLabel('Name', { exact: true }).fill('Avery F.');
+  await dlg.getByLabel('First name', { exact: true }).fill('Avery');
+  await dlg.getByLabel('Last name', { exact: true }).fill('F.');
   await dlg.getByLabel('Relationship type').selectOption('investor');
   await dlg.getByLabel('Organization').selectOption({ label: 'Example Capital' });
-  await dlg.getByText('More').click();
-  await dlg.getByLabel('Email').fill('avery.fixture@example.com');
+  await dlg.locator('summary', { hasText: 'More' }).click();
+  await dlg.getByLabel('Email', { exact: true }).fill('avery.fixture@example.com');
   await dlg.getByLabel('Importance (1 to 5)').selectOption('2');
   await dlg.getByRole('button', { name: 'Add person' }).click();
   await page.getByRole('dialog', { name: 'Possible duplicate' }).getByRole('button', { name: 'Create anyway' }).click();
