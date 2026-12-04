@@ -31,10 +31,10 @@ Add an Engineering workspace to bluehealer-ops. The tab is for seeing and readin
 ```
 <bundle>/
   manifest.json          list of every file, with type, tool, hash and time
-  models/*.glb           display meshes (STEP stays upstream; GLB only in the MVP)
+  models/*.glb           display meshes (STEP stays upstream; GLB only in the MVP); metres, Y up, one named node per part
   calcs/*.json           hand calculation results with units
   trace/*.md             one trace item per file, YAML front matter
-  graph.json             generated from trace/ and manifest.json; never edited by hand
+  graph.json             generated from trace/ and manifest.json; never edited by hand; optional when the manifest lists a GLB model
   review/<id>.json       one review item per file
 ```
 All schemas carry `"schema": "<name>/0.1"`. Breaking changes raise the version; the tab refuses unknown major versions with a clear message.
@@ -111,6 +111,8 @@ Gap rules in v0.1: a design output with no verification; a design input with no 
 
 ## 7. Viewer stack
 - 3D: three.js with GLTFLoader, OrbitControls, one clipping plane, point-to-point measure, part tree from GLB node names, pins rendered as HTML overlays. Clicking a pin restores its saved camera.
+- Model view in the cloud (V, accepted by the owner on a first model-only bundle): the model opens through GraphFS with no local folder. `readBytes` is a plain content read, cached by eTag, with up to three retries on 429, 503 or 504 (Retry-After honoured, otherwise exponential backoff). The file is checked against the manifest hash and the tab warns on a mismatch. Reads above 4 MB use the same call (the 4 MB limit in Graph applies to simple uploads); this is unverified against the live service (U). A bundle that lists several GLB files shows a "Model file" picker, and pins are filtered to the chosen file. STEP-only bundles show "STEP preview not available; GLB needed". Read errors name the cause (403, missing file, busy library). A bundle with a model needs no `graph.json`; a present but invalid one is still reported.
+- Known rough edge (owner feedback): in measure and pin modes a click both places a point and may be read as a camera move, so navigation while measuring is uncomfortable. Not changed yet.
 - Graph: Cytoscape.js, six-column layout (need, input, output, verification, assumption, glossary), click to highlight everything upstream and downstream, gaps outlined in the danger colour.
 - Both bundled with the app through npm and Vite, pinned versions, no CDN at runtime.
 - Deferred: STEP in the browser (occt-import-js is LGPL-2.1; licence review first), FEA fields (vtk.js), KiCanvas, evidence and coupling panels.
