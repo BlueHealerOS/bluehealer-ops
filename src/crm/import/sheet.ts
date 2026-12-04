@@ -125,6 +125,16 @@ function mergeInto(existing: CrmPerson, incoming: Fields, key: string): { fill: 
     if (empty) { if (!(k === 'newsletterStatus' && v === 'not subscribed')) { fill[k] = v; filled.push(k); } }
     else if (!sameText(have, v)) kept.push(k);
   }
+  // The stored name (Title) is rebuilt from the name parts. If filling parts would change it, the parts are kept out and the name is reported as kept.
+  const partKeys = ['firstName', 'lastName', 'goesBy'] as const;
+  if (partKeys.some((k) => k in fill)) {
+    const merged = { firstName: (fill.firstName as string | undefined) ?? existing.firstName, lastName: (fill.lastName as string | undefined) ?? existing.lastName, goesBy: (fill.goesBy as string | undefined) ?? existing.goesBy };
+    const built = displayName(merged);
+    if (built && !sameText(built, existing.name)) {
+      for (const k of partKeys) if (k in fill) { delete fill[k]; filled.splice(filled.indexOf(k), 1); }
+      kept.push('name');
+    }
+  }
   if (blank(existing.sourceId)) { fill.sourceId = `${SHEET_PREFIX}${key}`; filled.push('sourceId'); }
   return { fill: fill as Fields, filled, kept };
 }
@@ -229,7 +239,7 @@ export function planSheetImport(input: SheetInput, current: SheetCurrent, cfg: R
   }
 
   // Second pass: MutualConnections by key (sheet rows that will exist, or existing sheet-keyed people).
-  const known = (k: string): PersonRef | undefined => (sheetKeys.has(k) ? { key: k } : byKey.get(k) ? { id: byKey.get(k)!.id } : undefined);
+  const known = (k: string): PersonRef | undefined => (byKey.get(k) ? { id: byKey.get(k)!.id } : sheetKeys.has(k) ? { key: k } : undefined);
   for (const { key, row } of parsedRows) {
     const v = clean(row.MutualConnections); if (!v) continue;
     const from: PersonRef = byKey.get(key) ? { id: byKey.get(key)!.id } : { key };
