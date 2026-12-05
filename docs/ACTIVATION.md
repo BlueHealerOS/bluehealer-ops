@@ -21,6 +21,8 @@ Stop on any 403, 412 or unexpected count.
 
 Intake loop S2 (lifecycle columns): after it merges, step 2 shows 17 additions on a site provisioned before it: 13 columns (Intake 8, Tasks 4, CRM People 1) and 4 sets of appended choices (Intake TriageState, ProposedType and RawSource, Tasks Kind). Nothing is removed, no default changes, and existing rows are untouched. Run the dry run first and apply as usual; Claude never runs the apply. Nothing writes the new columns until a later stage.
 
+Intake loop S5 (dedupe keys), after step 2: on Admin, press "Create salt" once (it can never be replaced, so do it only when you are ready to keep it), then "Update person keys". Both are founder actions in the app; Claude does not run them. The first creates one Settings row `dedupeSalt`; the second writes `EmailKeys` on CRM People rows that have an address, adding keys and never removing any. Until the salt exists, contact candidates from routines wait and the export carries no keys.
+
 Step 2 caveat: an existing Tasks or Programs list with a lookup to an older People or Organizations list is reported by step 1 and not changed by step 2. Decide with Santiago before continuing.
 
 ## Engineering model view from the cloud

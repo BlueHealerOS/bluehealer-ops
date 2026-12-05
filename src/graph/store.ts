@@ -1,6 +1,7 @@
 import { GraphClient, GraphError, SCOPES } from './client';
 import { decodeItem, encodeFields, type Decoded, type RawItem } from './codec';
 import { LISTS, type ListDef } from '../schema/lists';
+import { CRM_LISTS } from '../crm/schema';
 import { dealDataProblem } from '../domain/guards';
 
 export interface SiteConfig { siteHostname: string; sitePath: string }
@@ -77,7 +78,7 @@ export class OpsStore {
   }
 
   private def(name: string): ListDef {
-    const d = LISTS.find((l) => l.name === name);
+    const d = LISTS.find((l) => l.name === name) ?? CRM_LISTS.find((l) => l.name === name);
     if (!d) throw new Error(`Unknown list ${name}`);
     return d;
   }
