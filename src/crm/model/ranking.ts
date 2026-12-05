@@ -1,5 +1,6 @@
 import { addDays, diffDays } from '../../domain/time.ts';
 import { lastInteractions } from './derived.ts';
+import { isTeam } from './team.ts';
 import type { CrmInteraction, CrmPerson, Owner, Ranked, RankingConfig, Stage } from './types.ts';
 
 const ELIGIBLE_STAGES: readonly Stage[] = ['Active', 'Intro pending', 'Identified', 'Contacted', 'Meeting held', 'Following up', 'Committed'];
@@ -8,8 +9,8 @@ const DUE_WHEN_NEW: readonly Stage[] = ['Active', 'Contacted', 'Meeting held', '
 
 export const cadenceDays = (p: CrmPerson, cfg: RankingConfig): number => cfg.cadenceDays[p.relationshipType] ?? cfg.cadenceDays.default;
 
-/** Stage, sensitivity and nothing else. Restricted, Mapped, Targeted, Dormant, Closed, Passed and Do not contact are out. */
-export const eligibleForToday = (p: CrmPerson): boolean => ELIGIBLE_STAGES.includes(p.stage) && p.sensitivity === 'Normal';
+/** Stage, sensitivity and team. Restricted, Mapped, Targeted, Dormant, Closed, Passed, Do not contact and team members (D35) are out. */
+export const eligibleForToday = (p: CrmPerson): boolean => ELIGIBLE_STAGES.includes(p.stage) && p.sensitivity === 'Normal' && !isTeam(p);
 
 export const daysSinceTwoWay = (p: CrmPerson, today: string): number | undefined => (p.lastTwoWayAt ? diffDays(today, p.lastTwoWayAt) : undefined);
 

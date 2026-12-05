@@ -11,7 +11,7 @@ import { interactionFromRow, interactionToFields, mergeLogFromRow, mergeLogToFie
 import { mergedPatch, parseSnapshot, repoint, type MergeChoices, type MergeSnapshot } from './model/merge.ts';
 import { deletionPreview, deletionPreviewOrg } from './export.ts';
 import { ConflictError, CrmValidationError, assertNoDealData, type CrmRepo } from './graph/repo.ts';
-import { CRM_INTERACTIONS, CRM_MERGE_LOG, CRM_ORGANIZATIONS, CRM_PEOPLE, crmListDef, LANGUAGES, NEWSLETTER_STATUSES, ORG_TYPES, OWNERS, PREFERRED_CHANNELS, RELATIONSHIP_TYPES, SPECIALTIES, STAGES, TIME_ZONES } from './schema.ts';
+import { CRM_INTERACTIONS, CRM_MERGE_LOG, CRM_ORGANIZATIONS, CRM_PEOPLE, crmListDef, EMAIL_STATUSES, LANGUAGES, LAST_CONTACT_TYPES, TAG_MAX, TAGS, TEAM_TAG, NEWSLETTER_STATUSES, ORG_TYPES, OWNERS, PREFERRED_CHANNELS, RELATIONSHIP_TYPES, SPECIALTIES, STAGES, TIME_ZONES } from './schema.ts';
 
 export interface CrmData { orgs: WithEtag<CrmOrg>[]; people: WithEtag<CrmPerson>[]; interactions: WithEtag<CrmInteraction>[]; mergeLog: MergeLogEntry[] }
 
@@ -39,7 +39,7 @@ const text = (v: unknown, label: string, max: number, required = false): string 
 };
 
 /** The D34 person card fields a founder may enter. Everything is optional. */
-export type CardInput = Partial<Pick<CrmPerson, 'honorific' | 'firstName' | 'middleName' | 'lastName' | 'suffix' | 'goesBy' | 'degrees' | 'almaMater' | 'jobTitle' | 'alsoAffiliated' | 'otherEmails' | 'workPhone' | 'personalPhone' | 'whatsApp' | 'preferredChannel' | 'linkedIn' | 'profileLinks' | 'shortBio' | 'notes' | 'mutualConnectionIds' | 'mutualConnectionsNote' | 'birthday' | 'source' | 'location' | 'timeZone' | 'preferredLanguage' | 'lastVerified' | 'assistant' | 'specialty' | 'newsletterStatus' | 'mailingAddress' | 'personalContext'>>;
+export type CardInput = Partial<Pick<CrmPerson, 'honorific' | 'firstName' | 'middleName' | 'lastName' | 'suffix' | 'goesBy' | 'degrees' | 'almaMater' | 'jobTitle' | 'alsoAffiliated' | 'otherEmails' | 'workPhone' | 'personalPhone' | 'whatsApp' | 'preferredChannel' | 'linkedIn' | 'profileLinks' | 'shortBio' | 'notes' | 'mutualConnectionIds' | 'mutualConnectionsNote' | 'birthday' | 'source' | 'location' | 'timeZone' | 'preferredLanguage' | 'lastVerified' | 'assistant' | 'specialty' | 'newsletterStatus' | 'mailingAddress' | 'personalContext' | 'lastContactDate' | 'lastContactType' | 'tags' | 'nextAction' | 'nextActionDate' | 'emailStatus' | 'country' | 'hubPath' | 'currentCity' | 'currentState' | 'currentCountry'>>;
 export interface NewPerson extends CardInput {
   /** Required unless a first and last name are given: then the stored name is built from the parts. */
   name?: string; relationshipType: string; owner: Owner; organizationId?: number; email?: string; importance?: number; comfort?: number;
@@ -58,11 +58,36 @@ const TEXT_LABELS: Partial<Record<keyof CardInput, [column: string, label: strin
   shortBio: ['ShortBio', 'the short bio'], notes: ['Notes', 'the notes'], mutualConnectionsNote: ['MutualConnectionsNote', 'the mutual connections note'],
   source: ['Source', 'the source'], location: ['Location', 'the location'], assistant: ['Assistant', 'the assistant'], mailingAddress: ['MailingAddress', 'the mailing address'],
   personalContext: ['PersonalContext', 'the personal context'],
+  nextAction: ['NextAction', 'the next action'], country: ['Country', 'the country'], hubPath: ['HubPath', 'the hub path'],
+  currentCity: ['CurrentCity', 'the current city'], currentState: ['CurrentState', 'the current state'], currentCountry: ['CurrentCountry', 'the current country'],
 };
 const CHOICES: Partial<Record<keyof CardInput, [readonly string[], string]>> = {
   preferredChannel: [PREFERRED_CHANNELS, 'preferred channel'], timeZone: [TIME_ZONES, 'time zone'], preferredLanguage: [LANGUAGES, 'preferred language'],
+  lastContactType: [LAST_CONTACT_TYPES, 'last contact type'], emailStatus: [EMAIL_STATUSES, 'email status'],
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** A real calendar date written YYYY-MM-DD (so 2026-02-30 is refused). */
+export function realDate(v: unknown): v is string {
+  if (!isDate(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+/** Tags: up to 20, each 1 to TAG_MAX characters with no semicolon or line break, no currency figure; duplicates ignoring case collapse, and a known tag takes its listed spelling. */
+export function cleanTags(v: unknown): string[] {
+  if (!Array.isArray(v)) return bad('Please enter valid tags.', 'tags');
+  const out: string[] = [];
+  for (const raw of v as unknown[]) {
+    const t = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
+    if (!t) continue;
+    if (t.length > TAG_MAX) bad(`A tag is limited to ${TAG_MAX} characters.`, 'tags');
+    if (/[;\r\n]/.test(t)) bad('A tag cannot contain a semicolon or a line break.', 'tags');
+    const p = dealDataProblem(t); if (p) bad(p, 'tags');
+    const known = TAGS.find((k) => k.toLowerCase() === t.toLowerCase()) ?? t;
+    if (!out.some((o) => o.toLowerCase() === known.toLowerCase())) out.push(known);
+  }
+  if (out.length > 20) bad('Please keep to 20 tags or fewer.', 'tags');
+  return out;
+}
 /** MM-DD or YYYY-MM-DD, a real calendar date (29 February allowed without a year). Never used in ranking. */
 export function validBirthday(v: string): boolean {
   const m = /^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(v);
@@ -71,7 +96,7 @@ export function validBirthday(v: string): boolean {
   if (year < 1900 || month < 1 || month > 12) return false;
   return day >= 1 && day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
-const CARD_KEYS = [...Object.keys(TEXT_LABELS), ...Object.keys(CHOICES), 'otherEmails', 'linkedIn', 'birthday', 'lastVerified', 'mutualConnectionIds', 'specialty', 'newsletterStatus'] as (keyof CardInput)[];
+const CARD_KEYS = [...Object.keys(TEXT_LABELS), ...Object.keys(CHOICES), 'otherEmails', 'linkedIn', 'birthday', 'lastVerified', 'mutualConnectionIds', 'specialty', 'newsletterStatus', 'lastContactDate', 'nextActionDate', 'tags'] as (keyof CardInput)[];
 export interface NewInteraction {
   personIds: number[]; summary: string; date?: string; type?: InteractionType; direction?: Direction; followUpNeeded?: boolean; sourceLink?: string;
 }
@@ -185,6 +210,18 @@ export class CrmService {
           if ((v as string) > this.today()) bad('The date last verified cannot be in the future.', 'lastVerified');
           out[k] = v; break;
         }
+        case 'lastContactDate': {
+          if (v === '') { out[k] = null; break; }
+          if (!realDate(v)) bad('The last contact date must be a full date, for example 2026-03-14.', 'lastContactDate');
+          if ((v as string) > this.today()) bad('The last contact date cannot be in the future.', 'lastContactDate');
+          out[k] = v; break;
+        }
+        case 'nextActionDate': {
+          if (v === '') { out[k] = null; break; }
+          if (!realDate(v)) bad('The next action date must be a full date, for example 2026-03-14.', 'nextActionDate');
+          out[k] = v; break;
+        }
+        case 'tags': { const t = cleanTags(v); out[k] = t.length ? t : null; break; }
         case 'specialty': {
           if (!Array.isArray(v)) bad('Please choose valid specialties.', 'specialty');
           const vals = [...new Set((v as unknown[]).map((x) => oneOf(x, SPECIALTIES, 'specialty')))];
@@ -217,15 +254,17 @@ export class CrmService {
     if ((parts.firstName || parts.lastName) && !(parts.firstName && parts.lastName)) bad('Please enter both a first name and a last name.', parts.firstName ? 'lastName' : 'firstName');
     const name = displayName(parts) ?? text(i.name, 'a name', 255, true)!;
     const owner = oneOf(i.owner, OWNERS, 'owner');
-    const relationshipType = oneOf(i.relationshipType, RELATIONSHIP_TYPES, 'relationship type');
+    // A team-tagged person needs no relationship type: it is set to the team type (D35). Everyone else must choose one.
+    const relationshipType = !i.relationshipType && card.tags?.includes(TEAM_TAG) ? TEAM_TAG : oneOf(i.relationshipType, RELATIONSHIP_TYPES, 'relationship type');
     const stage = i.stage === undefined ? 'Active' : oneOf(i.stage, STAGES, 'stage');
     const email = text(i.email, 'an email address', 255)?.toLowerCase();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) bad('That email address does not look right.', 'email');
     if (i.agreedCheckIn !== undefined && !isDate(i.agreedCheckIn)) bad('The agreed check-in must be a date.', 'agreedCheckIn');
+    if (card.emailStatus && !email) bad('An email status needs an email address.', 'emailStatus');
     const organizationId = i.organizationId ?? (await this.ensureIndependent(data)).id;
     if (i.organizationId !== undefined && !data.orgs.some((o) => o.id === i.organizationId)) bad('That organization no longer exists. Reload.', 'organization');
     const sensitivity = i.sensitivity ? oneOf(i.sensitivity, ['Normal', 'Restricted'] as const, 'sensitivity') : this.cfg.familyInvestorsRestricted && relationshipType === 'family and friends' ? 'Restricted' : 'Normal';
-    const duplicates = findPersonDuplicates({ name, email, organizationId, otherEmails: card.otherEmails ?? undefined, ...parts }, data.people, this.cfg);
+    const duplicates = findPersonDuplicates({ name, email, emailStatus: card.emailStatus ?? undefined, organizationId, otherEmails: card.otherEmails ?? undefined, ...parts }, data.people, this.cfg);
     if (duplicates.length && !opts.allowDuplicate) return { duplicates };
     const fields = personToFields({
       name, organizationId, relationshipType, owner, email, importance: score(i.importance, 'Importance') ?? this.cfg.defaultImportance, comfort: score(i.comfort, 'Comfort'),
@@ -243,6 +282,10 @@ export class CrmService {
     if (card.newsletterStatus === 'subscribed' && p.newsletterStatus === 'unsubscribed' && !ctx.resubscribeConfirmed)
       bad('This person asked to stop receiving the newsletter. Please confirm that they have asked to be added again.', 'newsletterStatus');
     Object.assign(out, card);
+    // EmailStatus describes the Email: it needs one, and it is cleared with it.
+    const emailAfter = patch.email === undefined ? p.email : patch.email === null ? undefined : text(patch.email, 'an email address', 255);
+    if (card.emailStatus && !emailAfter) bad('An email status needs an email address.', 'emailStatus');
+    if (!emailAfter && p.emailStatus && !('emailStatus' in card)) out.emailStatus = null;
     const hadParts = !!(p.firstName || p.lastName);
     if ('firstName' in card || 'lastName' in card || 'goesBy' in card) {
       const merged = { firstName: 'firstName' in card ? card.firstName ?? undefined : p.firstName, lastName: 'lastName' in card ? card.lastName ?? undefined : p.lastName, goesBy: 'goesBy' in card ? card.goesBy ?? undefined : p.goesBy };

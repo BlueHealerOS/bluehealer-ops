@@ -3,7 +3,7 @@ type: specification
 owner: santiago
 status: for review; extends docs/crm/CONTEXT.md (v2). Where this file conflicts with CONTEXT.md section 4, this file wins (D34).
 date: 2026-12-03
-decision: D34
+decision: D34, amended by D35 (section 9)
 ---
 # CRM person card: full field set and build plan (D34)
 
@@ -117,3 +117,33 @@ Excluded on purpose: expectation or exchange fields for physicians (D31), photos
 - Same-list lookups (A5, A6): the provisioner supports them; SharePoint behaviour is unverified until the live test.
 - Q9: the seven core fields and the 365-day staleness are proposals; Santiago confirms or changes them in the review of PR 1.
 - Personal fields are personal data: export-one and delete-one cover them, and the weekly CSV omits them by default.
+
+## 9. D35: import columns (2026-12-05)
+Eleven columns were added so the spreadsheet import can carry what the hub notes hold. Internal names are exact and the order is the order in the import template. All are optional in SharePoint. People now has **52 user columns** (41 from D34, 11 here), plus 5 system fields and the built-in Title.
+
+| Column | Type | Max | Note |
+| LastContactDate | date | | Full dates only (YYYY-MM-DD). A partial source date stays blank. Never in the future |
+| LastContactType | choice | | Our outreach; Their message, reply needed; Their message, no reply needed; Two-way call or meeting; Unknown |
+| Tags | multichoice, fill-in values allowed | | Starter value: BlueHealer team. Any other tag of up to 60 characters, without a semicolon or line break, up to 20 per person |
+| NextAction | text | 200 | Deal-data guard applies |
+| NextActionDate | date | | |
+| EmailStatus | choice | | Verified; Unverified; Role address. Blank when there is no email; cleared when the Email is cleared |
+| Country | text | 80 | Base country |
+| HubPath | text | 260 | Hub note path, traceability only |
+| CurrentCity | text | 80 | Where the person is now, for travel planning |
+| CurrentState | text | 80 | |
+| CurrentCountry | text | 80 | |
+
+Decisions taken with the columns:
+- **Typed and system last contact stay separate.** `LastContactDate` and `LastContactType` are typed values imported from the hub. `LastTouchAt`, `LastTwoWayAt` and `LastDirection` are still written by the app from Interactions. Ranking reads only the system fields and is unchanged (`config/crm-ranking.json` stays at 1.0.0). With about 200 Active people and no Interactions every one is due (score 8 x Importance + 40), the top five is the highest Importance in name order, and Today is a flood: see `tests/crm/importColumns.test.ts`. Whether ranking should read the typed pair is open.
+- **Team members.** A person tagged `BlueHealer team` (or with the relationship type `BlueHealer team`, a new RelationshipType value) is not a contact to nurture. `isTeam` (`src/crm/model/team.ts`) leaves them out of Today, Upcoming, Waiting on, the indicators, effectiveness, Profile gaps, Verify, "no interaction", "missing email" and the newsletter audience (`newsletterAudience`). They stay in Possible duplicates and in the stale system fields check. A team-tagged person added without a relationship type gets `BlueHealer team`, because RelationshipType stays a required column in SharePoint.
+- **Tags** is a multichoice column that allows fill-in values (`allowTextEntry`). Writing a value that is not in the list through Graph is not documented, so smoke test A11 checks it. If A11 fails, delete the empty Tags column and a small follow-up pull request makes it a note column with one tag per line.
+- **Location** (existing) stays the free-text base place, `Country` is the base country, and `CurrentCity`, `CurrentState`, `CurrentCountry` are where the person is now. Proposed, not added: `CurrentLocationAsOf` (a date), so a stale present location can be shown as old.
+- **Identity keys.** `SourceId` stays the import identity (`sheet:<Key>`, or the hub path for the hub import). `HubPath` holds the hub note path. The sheet import matches Key, then HubPath (a stored HubPath, or a stored SourceId equal to it), then email, then name in the same organization. The same value is never written to both: a HubPath cell may not start with `sheet:`, and a person already holding the path in SourceId does not get it again in HubPath. The hub import never writes People.HubPath.
+- **Role addresses.** An Email whose EmailStatus is `Role address` is never a duplicate key (create, Needs attention, sheet import). On merge a role-address Email of the losing record is not moved into OtherEmails; the merge snapshot keeps it, so Undo merge restores it.
+- **Merge survivorship.** Country, HubPath, NextAction, NextActionDate and the Current* fields keep the kept record's value and fill blanks. Tags are a union (ignoring case). LastContactDate keeps the later date and LastContactType follows the record that supplied it. EmailStatus follows the surviving Email.
+- **Commas in LastContactType labels** are safe: the CSV writer quotes them, the reader unquotes them, and the template's list validation points at cells on its Lists sheet instead of an inline comma list. No label needs renaming.
+
+Limits (the unverified A7 point). Microsoft documents the row size and per-type column limits only for SharePoint Server ("Software boundaries and limits for SharePoint Servers 2016 and 2019", Microsoft Learn): 8,000 bytes per row, 300 reserved, so 7,700 for user columns; bytes per column: single line of text 30, multiple lines 22, choice 30, multiple choice 22, number 14, date and time 14, lookup 10; maximum columns per type: text 255, note 350, choice 255, multiple choice 350, number and date 550, lookup 750; list view lookup threshold 12 joins. The SharePoint Online limits page ("SharePoint limits", Service Descriptions) states none of these, so they are the best documented figure, not a guarantee for Microsoft 365. At 52 user columns People has 25 text, 9 note, 11 choice, 2 multiple choice, 2 number, 6 date and 2 lookup columns: 1,454 bytes, or 1,484 with Title, and every type is far under its maximum. Lookups stay at 2. Nothing is exceeded; the live check is smoke test A9. `tests/crm/schema.test.ts` pins these counts.
+
+Code: `src/crm/schema.ts` (value lists `LAST_CONTACT_TYPES`, `EMAIL_STATUSES`, `TAGS`, `TEAM_TAG`), `src/schema/lists.ts` and `src/provision/provision.ts` (`fillIn`), `src/crm/model/team.ts`, `dedupe.ts`, `merge.ts`, `ranking.ts`, `completeness.ts`, `src/crm/service.ts`, `src/crm/import/sheet.ts`, `scripts/crm/write-import-template.mjs`. The UI, People filters, profile and export arrive in the next pull request. The provisioning dry run after this change lists the 11 columns as additions plus one added choice value (`BlueHealer team` on RelationshipType).

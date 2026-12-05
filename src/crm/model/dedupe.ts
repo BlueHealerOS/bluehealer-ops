@@ -23,10 +23,13 @@ export function normalizeDomain(d: string | undefined): string | undefined {
   return v || undefined;
 }
 
-/** Every address of a person: Email and each line of OtherEmails, normalized. Blanks and placeholders are left out. */
-export function personEmails(p: Pick<CrmPerson, 'email' | 'otherEmails'>, cfg: Pick<RankingConfig, 'placeholderEmailPatterns'>): Set<string> {
+/**
+ * Every address of a person: Email and each line of OtherEmails, normalized. Blanks and placeholders are left out. An Email whose
+ * EmailStatus is "Role address" (a shared mailbox such as info@) is never a key, so two people may share it without a duplicate flag (D35).
+ */
+export function personEmails(p: Pick<CrmPerson, 'email' | 'otherEmails'> & { emailStatus?: string }, cfg: Pick<RankingConfig, 'placeholderEmailPatterns'>): Set<string> {
   const out = new Set<string>();
-  for (const raw of [p.email, ...(p.otherEmails ?? '').split(/[\r\n;,]+/)]) { const e = normalizeEmail(raw, cfg); if (e) out.add(e); }
+  for (const raw of [p.emailStatus === 'Role address' ? undefined : p.email, ...(p.otherEmails ?? '').split(/[\r\n;,]+/)]) { const e = normalizeEmail(raw, cfg); if (e) out.add(e); }
   return out;
 }
 /** Names a person can be matched on: Title, first and last name, and the name they go by with their last name. */
@@ -43,7 +46,7 @@ const shares = <T>(a: Set<T>, b: Set<T>) => [...a].some((x) => b.has(x));
 export interface PersonDuplicate { id: number; name: string; reason: 'email' | 'name and organization' }
 
 /** Duplicate check for a person about to be created: exact normalized email, then same normalized name in the same organization. */
-export function findPersonDuplicates(cand: Pick<CrmPerson, 'name'> & Partial<Pick<CrmPerson, 'email' | 'otherEmails' | 'firstName' | 'lastName' | 'goesBy' | 'organizationId' | 'id'>>, people: CrmPerson[], cfg: RankingConfig): PersonDuplicate[] {
+export function findPersonDuplicates(cand: Pick<CrmPerson, 'name'> & Partial<Pick<CrmPerson, 'email' | 'otherEmails' | 'emailStatus' | 'firstName' | 'lastName' | 'goesBy' | 'organizationId' | 'id'>>, people: CrmPerson[], cfg: RankingConfig): PersonDuplicate[] {
   const emails = personEmails(cand, cfg), names = personNameKeys(cand);
   const out: PersonDuplicate[] = [];
   for (const p of people) {

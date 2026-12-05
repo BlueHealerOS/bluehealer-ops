@@ -13,7 +13,7 @@ for (const l of CRM_LISTS) writeFileSync(new URL(fileFor(l.name), out), JSON.str
 
 const cell = (c) => [
   c.type + (c.multiple ? ' (several)' : ''), c.required ? 'yes' : '', c.lookup ?? '', c.choices ? c.choices.join(', ') : '',
-  [c.default ? `default ${c.default}` : '', c.min !== undefined ? `min ${c.min}` : '', c.max !== undefined ? `max ${c.max}` : '', c.indexed ? 'indexed' : ''].filter(Boolean).join(', '),
+  [c.default ? `default ${c.default}` : '', c.min !== undefined ? `min ${c.min}` : '', c.max !== undefined ? `max ${c.max}` : '', c.indexed ? 'indexed' : '', c.fillIn ? 'fill-in values allowed' : ''].filter(Boolean).join(', '),
 ];
 const md = [
   '# CRM list schemas', '',

@@ -24,7 +24,7 @@ export function toGraphColumn(c: Column, listIds: Map<string, string>) {
     case 'date': return { ...base, dateTime: { format: 'dateOnly' } };
     case 'datetime': return { ...base, dateTime: { format: 'dateTime' } };
     case 'choice': return { ...base, choice: { allowTextEntry: false, choices: c.choices, displayAs: 'dropDownMenu' }, ...(c.default ? { defaultValue: { value: c.default } } : {}) };
-    case 'multichoice': return { ...base, choice: { allowTextEntry: false, choices: c.choices, displayAs: 'checkBoxes' } };
+    case 'multichoice': return { ...base, choice: { allowTextEntry: c.fillIn === true, choices: c.choices, displayAs: 'checkBoxes' } };
     case 'lookup': {
       const id = listIds.get(c.lookup!);
       if (!id) throw new Error(`Lookup target ${c.lookup} not created yet for ${c.name}`);
@@ -104,7 +104,7 @@ export async function applyProvision(client: GraphClient, plan: ProvisionPlan, l
       log(`Added column ${p.list.name}.${c.name}`);
     }
     for (const m of p.missingChoices) {
-      await client.request('PATCH', `${base(id)}/columns/${m.remoteId}`, { body: { choice: { allowTextEntry: false, choices: m.all, displayAs: m.column.type === 'multichoice' ? 'checkBoxes' : 'dropDownMenu' } } });
+      await client.request('PATCH', `${base(id)}/columns/${m.remoteId}`, { body: { choice: { allowTextEntry: m.column.fillIn === true, choices: m.all, displayAs: m.column.type === 'multichoice' ? 'checkBoxes' : 'dropDownMenu' } } });
       log(`Added choices ${m.values.join(', ')} to ${p.list.name}.${m.column.name}`);
     }
   }

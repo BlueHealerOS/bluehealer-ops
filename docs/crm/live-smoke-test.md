@@ -3,7 +3,7 @@
 About 15 minutes, once, after the four CRM lists are provisioned and before the hub import. It uses two invented people and no real data. Claude Code never runs it: it needs your own sign-in to the real site.
 
 ## Why it exists
-The CRM was built and tested against a model of Microsoft Graph, not against SharePoint. Eight behaviours are assumptions until this test runs:
+The CRM was built and tested against a model of Microsoft Graph, not against SharePoint. Eleven behaviours are assumptions until this test runs:
 
 | # | Assumption | Tested in step |
 | --- | --- | --- |
@@ -15,6 +15,9 @@ The CRM was built and tested against a model of Microsoft Graph, not against Sha
 | A6 | ParentOrganization, a same-list lookup, links two organizations and the child's people show on the parent page. | 9 |
 | A7 | A person with every column filled saves without a row-size error. | 9 |
 | A8 | Deleting a person who is another person's mutual connection succeeds and the link disappears. | 9 |
+| A9 | A person with every column filled, including the 11 D35 import columns, saves without a size error. | 9 |
+| A10 | A person tagged BlueHealer team never appears in Today. | 9 |
+| A11 | Tags accepts a value that is not in its list (a fill-in choice) and reads it back. | 9 |
 
 ## Before you start
 - [ ] The provisioning dry run reports 0 changes ([provisioning-checklist.md](provisioning-checklist.md)).
@@ -42,6 +45,9 @@ To look at an item in SharePoint, open the site, choose Site contents, then the 
    - **A6:** Add two invented organizations, for example `Smoke Parent Org` and `Smoke Child Org`, setting the parent on the child (Add organization, or Parent organization on the child's page). Move `Smoke Test One` to the child. Expect the parent's page to list the child and show the person under "People at Smoke Child Org".
    - **A7:** Edit `Smoke Test One` and fill every field, using the longest text each box allows. Save. Expect no size error. If SharePoint refuses, copy the exact message.
    - **A8:** With A5 done, delete `Smoke Test One`. The sheet should say it will be removed from the mutual connections of `Smoke Test Two`. After deleting, `Smoke Test Two` shows no mutual connection.
+   - **A9 (D35):** repeat A7 for `Smoke Test One` with the 11 import columns filled as well (a full date for LastContactDate and NextActionDate, each text box at its maximum, LastContactType and EmailStatus chosen, two tags). Save. Expect no size error. The estimate is about 1.5 KB of the 7,700 byte row limit; if SharePoint refuses, copy the exact message.
+   - **A10 (D35):** add an invented person `Smoke Team Member` with Tags `BlueHealer team`, Stage Active, no relationship type chosen. Expect the profile to open with Relationship type `BlueHealer team`. Open Today and "Show all due": the person never appears, and does not appear under Profile gaps, Verify or Upcoming either.
+   - **A11 (D35):** edit `Smoke Test One` and add the tag `smoke tag` (not in the list). Save and reload. Expect the tag to show. In `CRM People` the Tags column holds it. If SharePoint refuses it, copy the exact message: the fallback is a note column with one tag per line, in a small follow-up pull request.
    - Also check Needs attention: set Importance 4 on a person with few fields and expect them under Profile gaps and Verify; choose Verified today in Edit and expect Verify to drop them.
    - In CRM, Export: the people CSV has no personal columns until "Include personal fields" is ticked.
 10. **Clean up.** Delete what the test made: the `Smoke Test One` person (if A8 did not already), `Smoke Test Two`, the two smoke organizations, any remaining test interaction, every item in `CRM Merge Log`, and the "Follow up with Smoke Test One" task. Keep the `Independent` organization: the import reuses it. Items you delete go to the recycle bin; they can stay there.
@@ -58,6 +64,9 @@ To look at an item in SharePoint, open the site, choose Site contents, then the 
 | A6 | | ParentOrganization is rejected or the child's people do not appear on the parent page. Same fallback as A5. |
 | A7 | | A person with every column filled fails to save with a size error. Then the row is over SharePoint's size limit: stop, send back the exact message, and shorten the text maximums in `src/crm/schema.ts`. |
 | A8 | | Deleting a person who is another person's mutual connection fails, or the link stays. Fix: `deletePerson` in `src/crm/service.ts`. |
+| A9 | | A person with every column filled fails to save with a size error. Same fix as A7: stop, send back the exact message, and shorten the text maximums in `src/crm/schema.ts`. |
+| A10 | | The team person appears in Today. Stop and tell Claude: `eligibleForToday` in `src/crm/model/ranking.ts` and `isTeam` in `src/crm/model/team.ts`. |
+| A11 | | Tags rejects a value outside its list. Delete the empty Tags column and ask for the note column fallback before the import. |
 
 ## What to send back
 For each row: pass or fail, and the exact text of any error message. Please do not send screenshots that show other lists, and never real names or addresses. Every failure above is a small, isolated change; none needs the data layer redesigned.

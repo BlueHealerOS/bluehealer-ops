@@ -16,6 +16,8 @@ const PERSON: Entry<CrmPerson>[] = [
   ['mutualConnectionsNote', 'MutualConnectionsNote'], ['birthday', 'Birthday'], ['source', 'Source'], ['location', 'Location'], ['timeZone', 'TimeZone'],
   ['preferredLanguage', 'PreferredLanguage'], ['lastVerified', 'LastVerified'], ['assistant', 'Assistant'], ['specialty', 'Specialty'],
   ['newsletterStatus', 'NewsletterStatus'], ['mailingAddress', 'MailingAddress'], ['personalContext', 'PersonalContext'],
+  ['lastContactDate', 'LastContactDate'], ['lastContactType', 'LastContactType'], ['tags', 'Tags'], ['nextAction', 'NextAction'], ['nextActionDate', 'NextActionDate'],
+  ['emailStatus', 'EmailStatus'], ['country', 'Country'], ['hubPath', 'HubPath'], ['currentCity', 'CurrentCity'], ['currentState', 'CurrentState'], ['currentCountry', 'CurrentCountry'],
 ];
 const INTERACTION: Entry<CrmInteraction>[] = [
   ['summary', 'Title'], ['date', 'Date'], ['type', 'InteractionType'], ['direction', 'Direction'], ['peopleIds', 'PeopleLookupId'],

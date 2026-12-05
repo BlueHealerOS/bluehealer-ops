@@ -24,7 +24,8 @@
         "consultant",
         "partner",
         "ecosystem",
-        "family and friends"
+        "family and friends",
+        "BlueHealer team"
       ],
       "required": true
     },
@@ -285,6 +286,72 @@
       "name": "PersonalContext",
       "type": "text",
       "max": 200
+    },
+    {
+      "name": "LastContactDate",
+      "type": "date"
+    },
+    {
+      "name": "LastContactType",
+      "type": "choice",
+      "choices": [
+        "Our outreach",
+        "Their message, reply needed",
+        "Their message, no reply needed",
+        "Two-way call or meeting",
+        "Unknown"
+      ]
+    },
+    {
+      "name": "Tags",
+      "type": "multichoice",
+      "choices": [
+        "BlueHealer team"
+      ],
+      "fillIn": true
+    },
+    {
+      "name": "NextAction",
+      "type": "text",
+      "max": 200
+    },
+    {
+      "name": "NextActionDate",
+      "type": "date"
+    },
+    {
+      "name": "EmailStatus",
+      "type": "choice",
+      "choices": [
+        "Verified",
+        "Unverified",
+        "Role address"
+      ]
+    },
+    {
+      "name": "Country",
+      "type": "text",
+      "max": 80
+    },
+    {
+      "name": "HubPath",
+      "type": "text",
+      "max": 260
+    },
+    {
+      "name": "CurrentCity",
+      "type": "text",
+      "max": 80
+    },
+    {
+      "name": "CurrentState",
+      "type": "text",
+      "max": 80
+    },
+    {
+      "name": "CurrentCountry",
+      "type": "text",
+      "max": 80
     },
     {
       "name": "LastTwoWayAt",

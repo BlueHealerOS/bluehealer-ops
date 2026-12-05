@@ -2,6 +2,7 @@
 import { daysSinceTwoWay, eligibleForToday, nextCheckIn } from '../model/ranking.ts';
 import { staleSystemFields } from '../model/derived.ts';
 import { normalizeEmail } from '../model/dedupe.ts';
+import { isTeam } from '../model/team.ts';
 import { descendantIds } from '../model/orgTree.ts';
 import type { CrmInteraction, CrmOrg, CrmPerson, Owner, RankingConfig } from '../model/types.ts';
 
@@ -88,9 +89,9 @@ export function attention(people: CrmPerson[], interactions: CrmInteraction[], t
   const important = (a: CrmPerson, b: CrmPerson) => (b.importance ?? 3) - (a.importance ?? 3) || byName(a, b);
   return {
     stale: staleSystemFields(people, interactions),
-    noInteraction: people.filter((p) => !touched.has(p.id)).sort(important),
+    noInteraction: people.filter((p) => !isTeam(p) && !touched.has(p.id)).sort(important),
     noCheckInDate: people.filter((p) => eligibleForToday(p) && nextCheckIn(p, today, cfg) === undefined).sort(important),
-    missingEmail: people.filter((p) => !normalizeEmail(p.email, cfg)).sort(important),
+    missingEmail: people.filter((p) => !isTeam(p) && !normalizeEmail(p.email, cfg)).sort(important),
     restricted: people.filter((p) => p.sensitivity === 'Restricted').sort(byName),
   };
 }

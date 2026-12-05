@@ -2,10 +2,11 @@
 // Rule for every automated write: create new records and fill blanks, never overwrite a value that is already set. Manual edits in the app can.
 import { dealDataProblem } from '../../domain/guards.ts';
 import { findPersonDuplicates, normalizeDomain, normalizeName, personEmails } from '../model/dedupe.ts';
+import { isTeam } from '../model/team.ts';
 import { displayName } from '../model/names.ts';
 import type { CrmOrg, CrmPerson, RankingConfig } from '../model/types.ts';
-import { CRM_PEOPLE, crmListDef, LANGUAGES, NEWSLETTER_STATUSES, ORG_TYPES, OWNERS, PREFERRED_CHANNELS, RELATIONSHIP_TYPES, REL_TO_BH, SENSITIVITIES, SPECIALTIES, STAGES, TIME_ZONES } from '../schema.ts';
-import { validBirthday } from '../service.ts';
+import { CRM_PEOPLE, crmListDef, EMAIL_STATUSES, LANGUAGES, LAST_CONTACT_TYPES, TEAM_TAG, NEWSLETTER_STATUSES, ORG_TYPES, OWNERS, PREFERRED_CHANNELS, RELATIONSHIP_TYPES, REL_TO_BH, SENSITIVITIES, SPECIALTIES, STAGES, TIME_ZONES } from '../schema.ts';
+import { cleanTags, realDate, validBirthday } from '../service.ts';
 import { planHash } from './plan.ts';
 
 /** One parsed sheet row: header text to trimmed cell text. File reading is a separate step. */
@@ -50,8 +51,9 @@ const TEXT: [header: string, key: keyof CrmPerson][] = [
   ['Honorific', 'honorific'], ['MiddleName', 'middleName'], ['Suffix', 'suffix'], ['GoesBy', 'goesBy'], ['Degrees', 'degrees'], ['AlmaMater', 'almaMater'],
   ['JobTitle', 'jobTitle'], ['WorkPhone', 'workPhone'], ['PersonalPhone', 'personalPhone'], ['WhatsApp', 'whatsApp'], ['ShortBio', 'shortBio'], ['Notes', 'notes'],
   ['MutualConnectionsNote', 'mutualConnectionsNote'], ['Source', 'source'], ['Location', 'location'], ['Assistant', 'assistant'], ['MailingAddress', 'mailingAddress'], ['PersonalContext', 'personalContext'],
+  ['NextAction', 'nextAction'], ['Country', 'country'], ['HubPath', 'hubPath'], ['CurrentCity', 'currentCity'], ['CurrentState', 'currentState'], ['CurrentCountry', 'currentCountry'],
 ];
-const DEAL_GUARDED = new Set(['Notes', 'Source', 'ShortBio', 'AlsoAffiliated', 'MutualConnectionsNote', 'PersonalContext']);
+const DEAL_GUARDED = new Set(['NextAction', 'Notes', 'Source', 'ShortBio', 'AlsoAffiliated', 'MutualConnectionsNote', 'PersonalContext']);
 // list-like columns where new lines are added to existing ones and nothing is removed
 const UNION: [header: string, key: 'otherEmails' | 'alsoAffiliated' | 'profileLinks'][] = [['OtherEmails', 'otherEmails'], ['AlsoAffiliated', 'alsoAffiliated'], ['ProfileLinks', 'profileLinks']];
 
@@ -79,6 +81,11 @@ function parsePerson(r: SheetRow): Parsed {
   for (const [h, k] of [['AgreedCheckIn', 'agreedCheckIn'], ['LastVerified', 'lastVerified']] as const) {
     const v = get(h); if (v) { if (!DATE_RE.test(v) || Number.isNaN(Date.parse(v))) errors.push(`${h}: use YYYY-MM-DD`); else f[k] = v; }
   }
+  // D35: full dates only. A partial source date (year, or year and month) is left blank in the sheet, so a partial value here is an error.
+  for (const [h, k] of [['LastContactDate', 'lastContactDate'], ['NextActionDate', 'nextActionDate']] as const) {
+    const v = get(h); if (v) { if (!realDate(v)) errors.push(`${h}: use a full date, YYYY-MM-DD`); else f[k] = v; }
+  }
+  const hp = f.hubPath; if (hp && /^sheet:/i.test(hp)) errors.push('HubPath: a hub note path, never a sheet key (SourceId holds the key)');
   for (const [h, k] of [['Importance', 'importance'], ['Comfort', 'comfort']] as const) {
     const v = get(h); if (v) { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 5) errors.push(`${h}: whole number from 1 to 5`); else f[k] = n; }
   }
@@ -91,6 +98,11 @@ function parsePerson(r: SheetRow): Parsed {
   choose('TimeZone', TIME_ZONES, (v) => { f.timeZone = v; });
   choose('PreferredLanguage', LANGUAGES, (v) => { f.preferredLanguage = v; });
   choose('NewsletterStatus', NEWSLETTER_STATUSES, (v) => { f.newsletterStatus = v; });
+  choose('LastContactType', LAST_CONTACT_TYPES, (v) => { f.lastContactType = v; });
+  choose('EmailStatus', EMAIL_STATUSES, (v) => { f.emailStatus = v; });
+  if (f.emailStatus && !f.email) errors.push('EmailStatus: needs an Email on the same row');
+  const tg = get('Tags');
+  if (tg) { try { const t = cleanTags(lines(tg)); if (t.length) f.tags = t; } catch (e) { errors.push(`Tags: ${e instanceof Error ? e.message : 'not valid'}`); } }
   const sp = get('Specialty');
   if (sp) {
     const out: string[] = [];
@@ -115,11 +127,19 @@ function mergeInto(existing: CrmPerson, incoming: Fields, key: string): { fill: 
       if (add.length) { fill[k] = [...old, ...add].join('\n'); filled.push(k); }
       continue;
     }
-    if (k === 'specialty') {
-      const old = (have as string[] | undefined) ?? [], add = (v as string[]).filter((s) => !old.includes(s));
+    if (k === 'specialty' || k === 'tags') {
+      const old = (have as string[] | undefined) ?? [], add = (v as string[]).filter((s) => !old.some((o) => o.toLowerCase() === s.toLowerCase()));
       if (add.length) { fill[k] = [...old, ...add]; filled.push(k); }
       continue;
     }
+    // EmailStatus describes one address: it is filled only when the stored Email is the sheet's Email (or is being filled with it now).
+    if (k === 'emailStatus') {
+      const sheetEmail = incoming.email, storedEmail = existing.email;
+      if (blank(have) && sheetEmail && (blank(storedEmail) || storedEmail!.toLowerCase() === sheetEmail)) { fill[k] = v; filled.push(k); }
+      continue;
+    }
+    // The hub path of a person matched on SourceId is already stored there: the same value is never written to both fields.
+    if (k === 'hubPath' && existing.sourceId === v) continue;
     // the default "not subscribed" means no choice was made yet, so it may be filled; any other stored choice is kept
     const empty = blank(have) || (k === 'newsletterStatus' && have === 'not subscribed');
     if (empty) { if (!(k === 'newsletterStatus' && v === 'not subscribed')) { fill[k] = v; filled.push(k); } }
@@ -197,7 +217,9 @@ export function planSheetImport(input: SheetInput, current: SheetCurrent, cfg: R
     const existing = byKey.get(key);
     const orgKey = normalizeName(orgName);
     if (!existing) {
-      const missing = ['Organization', 'RelationshipType', 'Owner', 'FirstName', 'LastName'].filter((h) => !clean(r[h]));
+      // A person tagged "BlueHealer team" needs no RelationshipType (it is set to the team type).
+      const team = isTeam({ tags: fields.tags, relationshipType: '' });
+      const missing = ['Organization', 'RelationshipType', 'Owner', 'FirstName', 'LastName'].filter((h) => !clean(r[h]) && !(team && h === 'RelationshipType'));
       if (missing.length) { add('invalid', `required for a new person: ${missing.join(', ')}`); continue; }
     }
     if (orgName && !willExist.has(orgKey)) {
@@ -205,13 +227,23 @@ export function planSheetImport(input: SheetInput, current: SheetCurrent, cfg: R
       if (!listed) orgsToConfirm.push(orgName);
       add('skipped', listed ? 'organization is not confirmed' : 'organization is not listed or confirmed'); continue;
     }
-    const emails = personEmails({ email: fields.email, otherEmails: fields.otherEmails }, cfg);
+    const emails = personEmails({ email: fields.email, otherEmails: fields.otherEmails, emailStatus: fields.emailStatus }, cfg);
     const clash = [...emails].find((e) => seenEmail.has(e) && seenEmail.get(e) !== key);
     if (clash) { add('conflict', `email also used by row ${seenEmail.get(clash)}`); continue; }
     for (const e of emails) seenEmail.set(e, key);
 
     // Identity: key, then email, then name in the same organization (never auto-merged).
     let target = existing;
+    if (!target && fields.hubPath) {
+      const hub = current.people.filter((p) => p.hubPath === fields.hubPath || p.sourceId === fields.hubPath);
+      if (hub.length > 1) { add('conflict', 'the hub path matches more than one existing person'); continue; }
+      if (hub.length === 1) {
+        if (hub[0]!.sourceId?.startsWith(SHEET_PREFIX) && hub[0]!.sourceId !== `${SHEET_PREFIX}${key}`) { add('conflict', 'the hub path belongs to a person imported under a different key'); continue; }
+        const other = emails.size ? current.people.filter((p) => p.id !== hub[0]!.id && [...personEmails(p, cfg)].some((e) => emails.has(e))) : [];
+        if (other.length) { add('conflict', 'the hub path and the email point to different people'); continue; }
+        target = hub[0];
+      }
+    }
     if (!target && emails.size) {
       const hits = current.people.filter((p) => [...personEmails(p, cfg)].some((e) => emails.has(e)));
       if (hits.length > 1) { add('conflict', 'the email matches more than one existing person'); continue; }
@@ -226,7 +258,7 @@ export function planSheetImport(input: SheetInput, current: SheetCurrent, cfg: R
       const dup = findPersonDuplicates({ name: nm, firstName: fields.firstName, lastName: fields.lastName, goesBy: fields.goesBy, organizationId: orgId }, current.people, cfg);
       if (dup.length) { add('conflict', 'same name in the same organization as an existing person: match it by hand, nothing was written'); continue; }
       sheetKeys.add(key); parsedRows.push({ key, row: r });
-      creates.push({ key, sourceId: `${SHEET_PREFIX}${key}`, orgName, fields: { ...fields, name: nm || key, relationshipType: fields.relationshipType!, owner: fields.owner! } });
+      creates.push({ key, sourceId: `${SHEET_PREFIX}${key}`, orgName, fields: { ...fields, name: nm || key, relationshipType: fields.relationshipType ?? TEAM_TAG, owner: fields.owner! } });
       add('new');
       continue;
     }

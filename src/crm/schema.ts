@@ -10,7 +10,7 @@ export type CrmListName = typeof CRM_ORGANIZATIONS | typeof CRM_PEOPLE | typeof 
 
 export const ORG_TYPES = ['hospital system', 'payer', 'surgeon practice', 'industry', 'vendor', 'investor', 'accelerator or grantor', 'counsel', 'consultant', 'academic', 'competitor', 'government', 'other'] as const;
 export const REL_TO_BH = ['customer prospect', 'partner', 'vendor', 'investor', 'advisor', 'ecosystem', 'none yet'] as const;
-export const RELATIONSHIP_TYPES = ['investor', 'advisor', 'clinical advisor', 'KOL', 'customer discovery', 'hospital', 'payer', 'vendor', 'counsel', 'consultant', 'partner', 'ecosystem', 'family and friends'] as const;
+export const RELATIONSHIP_TYPES = ['investor', 'advisor', 'clinical advisor', 'KOL', 'customer discovery', 'hospital', 'payer', 'vendor', 'counsel', 'consultant', 'partner', 'ecosystem', 'family and friends', 'BlueHealer team'] as const;
 export const OWNERS = ['Santiago', 'Jay'] as const;
 export const STAGES = ['Mapped', 'Targeted', 'Intro pending', 'Active', 'Dormant', 'Closed', 'Do not contact', 'Identified', 'Contacted', 'Meeting held', 'Following up', 'Committed', 'Passed'] as const;
 export const SENSITIVITIES = ['Normal', 'Restricted'] as const;
@@ -24,6 +24,14 @@ export const TIME_ZONES = ['America/New_York', 'America/Chicago', 'America/Denve
 export const LANGUAGES = ['English', 'Spanish', 'other'] as const;
 /** Starter values; the founders edit the list in SharePoint. */
 export const SPECIALTIES = ['orthopedics', 'vascular surgery', 'regulatory', 'reimbursement', 'quality', 'engineering', 'clinical research', 'finance', 'legal', 'other'] as const;
+
+/** D35 import columns. The labels hold commas on purpose; Tags values must not hold semicolons or line breaks. */
+export const LAST_CONTACT_TYPES = ['Our outreach', 'Their message, reply needed', 'Their message, no reply needed', 'Two-way call or meeting', 'Unknown'] as const;
+export const EMAIL_STATUSES = ['Verified', 'Unverified', 'Role address'] as const;
+/** Starter tags. Tags accepts other values too (fill-in choice). The team tag is also the team marker (see model/team.ts). */
+export const TEAM_TAG = 'BlueHealer team';
+export const TAGS = [TEAM_TAG] as const;
+export const TAG_MAX = 60;
 
 const text = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'text', ...o });
 const note = (name: string, o: Partial<Column> = {}): Column => ({ name, type: 'note', ...o });
@@ -65,6 +73,9 @@ export const CRM_LISTS: ListDef[] = [
     text('Birthday', { max: 10 }), note('Source', { max: 300 }), text('Location', { max: 120 }), choice('TimeZone', TIME_ZONES), choice('PreferredLanguage', LANGUAGES),
     date('LastVerified'), text('Assistant', { max: 200 }), multi('Specialty', SPECIALTIES), choice('NewsletterStatus', NEWSLETTER_STATUSES, { default: 'not subscribed' }),
     note('MailingAddress', { max: 300 }), text('PersonalContext', { max: 200 }),
+    // D35 import columns (order equals the import template). Tags accepts values that are not in the list (fillIn).
+    date('LastContactDate'), choice('LastContactType', LAST_CONTACT_TYPES), multi('Tags', TAGS, { fillIn: true }), text('NextAction', { max: 200 }), date('NextActionDate'),
+    choice('EmailStatus', EMAIL_STATUSES), text('Country', { max: 80 }), text('HubPath', { max: 260 }), text('CurrentCity', { max: 80 }), text('CurrentState', { max: 80 }), text('CurrentCountry', { max: 80 }),
     // System fields: written only by the app or scripts, never typed.
     date('LastTwoWayAt'),
     date('LastTouchAt'),

@@ -11,12 +11,12 @@ export type MergeChoices = Partial<Record<MergeField, MergeChoice>>;
 const blank = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
 
 /** D34 survivorship. Name parts follow the chosen name. These single values keep the kept record's value and fill a blank from the other record. */
-export const FILL_FIELDS = ['degrees', 'almaMater', 'jobTitle', 'workPhone', 'personalPhone', 'whatsApp', 'preferredChannel', 'linkedIn', 'profileLinks', 'shortBio', 'notes', 'birthday', 'source', 'location', 'timeZone', 'preferredLanguage', 'lastVerified', 'assistant', 'mailingAddress', 'personalContext'] as const;
+export const FILL_FIELDS = ['degrees', 'almaMater', 'jobTitle', 'workPhone', 'personalPhone', 'whatsApp', 'preferredChannel', 'linkedIn', 'profileLinks', 'shortBio', 'notes', 'birthday', 'source', 'location', 'timeZone', 'preferredLanguage', 'lastVerified', 'assistant', 'mailingAddress', 'personalContext', 'nextAction', 'nextActionDate', 'country', 'hubPath', 'currentCity', 'currentState', 'currentCountry'] as const;
 export const NAME_PART_FIELDS = ['honorific', 'firstName', 'middleName', 'lastName', 'suffix', 'goesBy'] as const;
 /** Combined by union, never overwritten. */
 export const UNION_FIELDS = ['otherEmails', 'alsoAffiliated', 'mutualConnectionsNote', 'mutualConnectionIds', 'specialty'] as const;
 /** Every field a person merge can write on the surviving record. */
-export type MergePatchField = MergeField | (typeof FILL_FIELDS)[number] | (typeof NAME_PART_FIELDS)[number] | (typeof UNION_FIELDS)[number] | 'newsletterStatus';
+export type MergePatchField = MergeField | (typeof FILL_FIELDS)[number] | (typeof NAME_PART_FIELDS)[number] | (typeof UNION_FIELDS)[number] | 'newsletterStatus' | 'tags' | 'lastContactDate' | 'lastContactType' | 'emailStatus';
 export type MergePatch = { [K in MergePatchField]?: CrmPerson[K] | null };
 
 const NEWSLETTER_RANK: Record<NewsletterStatus, number> = { 'not subscribed': 0, subscribed: 1, unsubscribed: 2 };
@@ -61,7 +61,9 @@ export function mergedPatch(keep: CrmPerson, lose: CrmPerson, choices: MergeChoi
   for (const f of FILL_FIELDS) set(f, blank(keep[f]) ? lose[f] : keep[f]);
 
   const email = (chosen('email') as string | undefined)?.toLowerCase();
-  const otherEmail = [keep.email, lose.email].find((e) => e && e.toLowerCase() !== email && normalizeEmail(e, cfg));
+  // D35: a role address (a shared mailbox) is never moved into OtherEmails, where it would become a duplicate key. The snapshot still holds it.
+  const asOther = (r: CrmPerson) => (r.emailStatus === 'Role address' ? undefined : r.email);
+  const otherEmail = [asOther(keep), asOther(lose)].find((e) => e && e.toLowerCase() !== email && normalizeEmail(e, cfg));
   const others = noteLines(unionLines(keep.otherEmails, lose.otherEmails, otherEmail)).filter((l) => l.toLowerCase() !== email);
   set('otherEmails', others.length ? others.join('\n') : undefined);
   set('alsoAffiliated', unionLines(keep.alsoAffiliated, lose.alsoAffiliated));
@@ -69,6 +71,18 @@ export function mergedPatch(keep: CrmPerson, lose: CrmPerson, choices: MergeChoi
   const mutual = [...new Set([...(keep.mutualConnectionIds ?? []), ...(lose.mutualConnectionIds ?? [])])].filter((id) => id !== keep.id && id !== lose.id);
   set('mutualConnectionIds', mutual);
   set('specialty', [...new Set([...(keep.specialty ?? []), ...(lose.specialty ?? [])])]);
+  const tags = [...(keep.tags ?? [])];
+  for (const t of lose.tags ?? []) if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) tags.push(t); // case-insensitive union, first spelling kept
+  set('tags', tags);
+  // LastContactDate keeps the later date and LastContactType follows the record that supplied it (the kept record's type on a tie, a blank type filled).
+  const loseLater = !!lose.lastContactDate && (!keep.lastContactDate || lose.lastContactDate > keep.lastContactDate);
+  const lcFrom = loseLater ? lose : keep, lcOther = loseLater ? keep : lose;
+  set('lastContactDate', lcFrom.lastContactDate);
+  set('lastContactType', blank(lcFrom.lastContactType) && lcFrom.lastContactDate === lcOther.lastContactDate ? lcOther.lastContactType : lcFrom.lastContactType);
+  // EmailStatus follows the surviving Email: the chosen record's status, or the other record's when both hold the same address and the chosen one has none.
+  const emailFrom = (choices.email ?? 'keep') === 'lose' ? lose : keep, emailOther = emailFrom === keep ? lose : keep;
+  const sameAddress = !!emailFrom.email && emailFrom.email.toLowerCase() === (emailOther.email ?? '').toLowerCase();
+  set('emailStatus', !email ? undefined : emailFrom.emailStatus ?? (sameAddress ? emailOther.emailStatus : undefined));
   const status = stricterNewsletter(keep.newsletterStatus, lose.newsletterStatus);
   if (status !== (keep.newsletterStatus ?? 'not subscribed')) patch.newsletterStatus = status;
   return patch;
