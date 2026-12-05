@@ -82,7 +82,7 @@ describe('restricted records never leave the app by digest or export', () => {
     expect(text).toContain('Fixture Visible');
     expect(text).not.toContain('Fixture Hidden');
     expect(text).not.toContain('example.com'); // names, ids and owners only
-    expect(JSON.parse(text).people).toEqual([{ id: 1, title: 'Fixture Visible', owner: 'Jay' }]);
+    expect(JSON.parse(text).people).toEqual([{ id: 1, title: 'Fixture Visible', owner: 'Jay', emailKeys: [] }]); // v2 adds emailKeys, empty without a salt
   });
   it('digest is not delivered during quiet hours', () => {
     expect(buildDigest({ tasks }, TODAY, 'Santiago', NIGHT).deliver).toBe(false);

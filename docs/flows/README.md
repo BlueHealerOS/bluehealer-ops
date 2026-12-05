@@ -7,7 +7,7 @@ Flows are built in the Power Automate interface, not in this repository, so thes
 | F1 Intake mailbox to Intake list | [F1-intake.md](F1-intake.md) | 1 |
 | iPhone share Shortcut | [shortcut.md](shortcut.md) | 1 |
 | F2 Daily digest | [F2-daily-digest.md](F2-daily-digest.md) | 1 |
-| F4 Routine export | [F4-routine-export.md](F4-routine-export.md) | 1 |
+| F4 Routine export (version 2) | [F4-routine-export.md](F4-routine-export.md), [export.v2.schema.json](export.v2.schema.json) | 1, revised in intake loop S4 |
 | F6 App request to the intake mailbox | [F6-app-request.md](F6-app-request.md) | v2 phase A |
 | Routine prompts and the proposals contract | [routines.md](routines.md), [proposal.schema.json](proposal.schema.json) | 1 and 2 |
 | Proposals contract version 2 (not yet in use by routines) | [proposal.v2.schema.json](proposal.v2.schema.json) | intake loop S1 |
