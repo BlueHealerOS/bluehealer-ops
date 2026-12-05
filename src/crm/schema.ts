@@ -70,6 +70,7 @@ export const CRM_LISTS: ListDef[] = [
     date('LastTouchAt'),
     choice('LastDirection', DIRECTION_CHOICES),
     text('SourceId', { indexed: true }),
+    note('EmailKeys', { max: 2000 }), // salted hashes of every address of the person; written only by the app (intake loop S5), never typed
   ] },
   { name: CRM_INTERACTIONS, description: 'Logged contacts. No summaries of counsel, equity, tax, banking or deal-structure conversations: link the SharePoint track folder instead.', columns: [
     date('Date', { required: true }),

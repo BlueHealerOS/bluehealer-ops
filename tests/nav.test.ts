@@ -6,6 +6,7 @@ describe('display labels', () => {
   it('shows Suggested for the stored Proposed value and leaves other values alone', () => {
     expect(statusLabel('Proposed')).toBe('Suggested');
     expect(triageStateLabel('Proposed')).toBe('Suggested');
+    for (const s of ['New', 'Triaged', 'Registered', 'Matured', 'Parked', 'Accepted', 'Rejected']) expect(triageStateLabel(s)).toBe(s);
     expect(statusLabel('Next')).toBe('Next');
     expect(statusLabel(undefined)).toBe('');
   });

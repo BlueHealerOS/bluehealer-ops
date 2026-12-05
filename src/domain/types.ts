@@ -52,6 +52,11 @@ export interface Task {
   ClosedBy?: V<typeof C.CLOSED_BY>;
   LooksDone?: boolean;
   RequestedBy?: string;
+  // intake loop (docs/intake-loop/STAGE0-REPORT.md section 3.3)
+  Domain?: V<typeof C.INTAKE_DOMAIN>;
+  PriorityReason?: string;
+  Confidence?: V<typeof C.CONFIDENCE_LEVELS>;
+  IntakeId?: number;
 }
 
 export interface Milestone {
@@ -155,6 +160,15 @@ export interface IntakeItem {
   ExtId?: string;
   Source?: string;
   ReminderOptIn?: boolean;
+  // intake loop lifecycle; all blank on rows that existed before it
+  Category?: V<typeof C.CATEGORY>;
+  Domain?: V<typeof C.INTAKE_DOMAIN>;
+  RevisitDate?: string;
+  ReasonNote?: string;
+  DedupeKey?: string;
+  StateChangedAt?: string;
+  ProposalId?: string;
+  ProposalFile?: string;
 }
 export interface MeetingRec {
   id: number;

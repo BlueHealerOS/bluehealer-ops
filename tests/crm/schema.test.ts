@@ -18,17 +18,17 @@ describe('CRM list schemas (context section 4)', () => {
     expect(CRM_LISTS.map((l) => l.name)).toEqual(['CRM Organizations', 'CRM People', 'CRM Interactions', 'CRM Merge Log']);
     for (const l of CRM_LISTS) expect(LISTS.some((x) => x.name === l.name)).toBe(false);
   });
-  it('People has the D34 person card: 41 user columns plus 4 system fields, 4 required', () => {
+  it('People has the D34 person card: 41 user columns plus 5 system fields, 4 required', () => {
     const cols = crmListDef(CRM_PEOPLE).columns;
     const names = cols.map((c) => c.name);
-    expect(names).toHaveLength(45);
-    expect(new Set(names).size).toBe(45);
+    expect(names).toHaveLength(46);
+    expect(new Set(names).size).toBe(46);
     expect(names.slice(0, 9)).toEqual(['Organization', 'RelationshipType', 'Owner', 'Email', 'Importance', 'Comfort', 'AgreedCheckIn', 'Stage', 'Sensitivity']);
-    expect(names.slice(-4)).toEqual(['LastTwoWayAt', 'LastTouchAt', 'LastDirection', 'SourceId']);
+    expect(names.slice(-5)).toEqual(['LastTwoWayAt', 'LastTouchAt', 'LastDirection', 'SourceId', 'EmailKeys']); // EmailKeys: intake loop S2, app-written hashes
     expect(cols.filter((c) => c.required).map((c) => c.name)).toEqual(['Organization', 'RelationshipType', 'Owner', 'Stage']); // FirstName and LastName are never required columns
     const count = (t: string) => cols.filter((c) => c.type === t).length;
     expect({ text: count('text'), note: count('note'), choice: count('choice'), multichoice: count('multichoice'), lookup: count('lookup'), url: count('url'), number: count('number'), date: count('date') })
-      .toEqual({ text: 19, note: 8, choice: 9, multichoice: 1, lookup: 2, url: 0, number: 2, date: 4 });
+      .toEqual({ text: 19, note: 9, choice: 9, multichoice: 1, lookup: 2, url: 0, number: 2, date: 4 });
   });
   it('every text and note column has a maximum except Email, SourceId and Notes', () => {
     const open = crmListDef(CRM_PEOPLE).columns.filter((c) => (c.type === 'text' || c.type === 'note') && c.max === undefined).map((c) => c.name);

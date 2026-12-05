@@ -19,6 +19,8 @@ Stop on any 403, 412 or unexpected count.
 | 10 | Hub import | Admin, Hub export | counts, report downloaded, code typed | the counts and the created totals; second choice shows 0 new |
 | 11 | Trello import | Admin | raw export or curated dataset (decide here; the curated one adds restricted-row handling and staging rows) | the dry-run counts |
 
+Intake loop S2 (lifecycle columns): after it merges, step 2 shows 17 additions on a site provisioned before it: 13 columns (Intake 8, Tasks 4, CRM People 1) and 4 sets of appended choices (Intake TriageState, ProposedType and RawSource, Tasks Kind). Nothing is removed, no default changes, and existing rows are untouched. Run the dry run first and apply as usual; Claude never runs the apply. Nothing writes the new columns until a later stage.
+
 Step 2 caveat: an existing Tasks or Programs list with a lookup to an older People or Organizations list is reported by step 1 and not changed by step 2. Decide with Santiago before continuing.
 
 ## Engineering model view from the cloud
