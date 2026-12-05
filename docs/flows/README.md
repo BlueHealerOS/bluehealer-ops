@@ -11,7 +11,8 @@ Flows are built in the Power Automate interface, not in this repository, so thes
 | F6 App request to the intake mailbox | [F6-app-request.md](F6-app-request.md) | v2 phase A |
 | Routine prompts and the proposals contract | [routines.md](routines.md), [proposal.schema.json](proposal.schema.json) | 1 and 2 |
 | Proposals contract version 2 (not yet in use by routines) | [proposal.v2.schema.json](proposal.v2.schema.json) | intake loop S1 |
-| F3 Meeting packs, F5 Proposals in | not yet written | 2 |
+| F5 Proposals in (runs inside the app) | [F5-proposals-in.md](F5-proposals-in.md) | intake loop S3 |
+| F3 Meeting packs | not yet written | 2 |
 
 Rules that every flow follows:
 1. Quiet hours 21:00 to 07:00 America/New_York. Set the time zone on every trigger to (UTC-05:00) Eastern Time (US and Canada).
