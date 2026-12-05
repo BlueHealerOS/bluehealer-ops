@@ -8,12 +8,18 @@ import type { IntakeItem, Task } from './types';
 
 export type ExistingIntake = Pick<IntakeItem, 'id' | 'Title' | 'TriageState' | 'ProposalId' | 'DedupeKey' | 'ProposalJson' | 'ProposedType' | 'Rationale' | 'Category' | 'Domain' | 'ProposalFile'>;
 export type ExistingTask = Pick<Task, 'id' | 'Status' | 'LooksDone'>;
-export interface IngestExisting { intake: ExistingIntake[]; tasks: ExistingTask[] }
+export interface IngestExisting {
+  intake: ExistingIntake[]; tasks: ExistingTask[];
+  /** Keys of every known CRM person (from EmailKeys). A candidate whose key is here is already known. */
+  knownKeys?: Set<string>;
+  /** No dedupe salt exists yet: a candidate cannot be checked against known people, so it is not created. */
+  noSalt?: boolean;
+}
 
 export interface IngestCounts {
   created: number; updated: number; looksDone: number; personal: number; invalid: number;
   /** Not written because something already covers it. */
-  skipped: { alreadyIngested: number; suppressed: number; duplicateOpen: number; alreadyProposed: number; unknownIntake: number; unknownTask: number; taskClosedOrFlagged: number };
+  skipped: { alreadyIngested: number; suppressed: number; duplicateOpen: number; alreadyProposed: number; unknownIntake: number; unknownTask: number; taskClosedOrFlagged: number; knownPerson: number; noSalt: number };
 }
 export interface IngestPlan {
   creates: Record<string, unknown>[];
@@ -22,7 +28,7 @@ export interface IngestPlan {
   counts: IngestCounts;
 }
 
-export const emptyCounts = (): IngestCounts => ({ created: 0, updated: 0, looksDone: 0, personal: 0, invalid: 0, skipped: { alreadyIngested: 0, suppressed: 0, duplicateOpen: 0, alreadyProposed: 0, unknownIntake: 0, unknownTask: 0, taskClosedOrFlagged: 0 } });
+export const emptyCounts = (): IngestCounts => ({ created: 0, updated: 0, looksDone: 0, personal: 0, invalid: 0, skipped: { alreadyIngested: 0, suppressed: 0, duplicateOpen: 0, alreadyProposed: 0, unknownIntake: 0, unknownTask: 0, taskClosedOrFlagged: 0, knownPerson: 0, noSalt: 0 } });
 
 /** States in which a founder has decided. A key that matches one of these is suppressed. */
 const DECIDED = new Set(['Accepted', 'Converted', 'Rejected', 'Parked']);
@@ -69,6 +75,12 @@ export function planIngest(file: ParsedProposals, fileName: string, existing: In
       plan.taskUpdates.push({ id: t.id, fields: { LooksDone: true } });
       c.looksDone++;
       continue;
+    }
+
+    // A contact candidate is checked against the people already in CRM. Without a salt there is no way to check, so it waits.
+    if (full.type === 'CRM candidate') {
+      if (existing.noSalt) { c.skipped.noSalt++; continue; }
+      if (full.dedupeKey && existing.knownKeys?.has(full.dedupeKey)) { c.skipped.knownPerson++; continue; }
     }
 
     // Suppression and duplicates by key. The row a proposal targets (by intakeId) never counts against itself.

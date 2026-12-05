@@ -9,6 +9,7 @@ import { proposalFor, resolveAcceptance, resolvePark, resolveReject, type Propos
 import { maturity } from '../domain/maturity';
 import { parseStoredProposal } from '../domain/proposal';
 import { describeReport, runIngest } from '../ingest/run';
+import { captureKey } from '../ingest/keys';
 import { useQueryClient } from '@tanstack/react-query';
 import { etToday } from '../domain/time';
 import { effectiveCategory, effectiveDomain, isTriageOpen } from '../domain/lifecycle';
@@ -103,7 +104,12 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
     const r = kind === 'reject' ? resolveReject(reason, nowIso) : resolvePark(revisit, today, nowIso);
     if (!r.ok) { setMsg(r.error); return; }
     setBusy(true); setMsg(undefined);
-    try { await w.update('Intake', item.id, await store.existingFields('Intake', r.fields)); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    try {
+      const fields = await store.existingFields('Intake', r.fields);
+      // A decision on a captured link also suppresses that link later. Blank only: an existing key is never replaced.
+      if (!item.DedupeKey) { const key = await captureKey(store, item.Raw); if (key) Object.assign(fields, await store.existingFields('Intake', { DedupeKey: key })); }
+      await w.update('Intake', item.id, fields);
+    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   }
   const decideUi = (
     <>

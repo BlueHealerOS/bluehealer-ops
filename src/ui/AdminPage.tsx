@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createSalt, loadSalt, syncPersonKeys } from '../ingest/keys';
 import { useOps } from './ctx';
 import { ALL_LISTS } from '../schema/all';
 import { schemaHash, validateSchema } from '../schema/lists';
@@ -54,6 +55,7 @@ export function AdminPage() {
       {log.length > 0 && <pre className="card overflow-x-auto text-xs" aria-label="Provisioning log">{log.join('\n')}</pre>}
       <MigrationPanel />
       <WorkstreamPanel />
+      <KeysPanel />
       <ImportPanel />
       <div className="card space-y-2 text-sm">
         <h2 className="font-semibold">Version history checklist (manual)</h2>
@@ -241,6 +243,34 @@ function ActivationPanel() {
           <ul className="list-disc pl-5">{rows.filter((r) => r.lookupShapes?.length).map((r) => <li key={r.name}>{r.name}: {r.lookupShapes!.join('; ')}</li>)}</ul>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The dedupe salt and the person keys (intake loop S5). The salt is created once and never replaced. */
+function KeysPanel() {
+  const { store } = useOps();
+  const [salt, setSalt] = useState<'unknown' | 'yes' | 'no'>('unknown');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string>();
+  const [error, setError] = useState<string>();
+  async function guarded(fn: () => Promise<void>) { setBusy(true); setMsg(undefined); setError(undefined); try { await fn(); } catch (e) { setError(describeGraphError(e)); } finally { setBusy(false); } }
+  return (
+    <div className="card space-y-2 text-sm" aria-label="Dedupe keys">
+      <h2 className="font-semibold">Dedupe keys</h2>
+      <p>Keys let the routines skip people and finds you have already decided on, without any address or title in the file they read. The salt is a random value kept in the Settings list. Create it once: it can never be replaced, because every key depends on it.</p>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn" disabled={busy} onClick={() => guarded(async () => { const s = await loadSalt(store); setSalt(s ? 'yes' : 'no'); setMsg(s ? 'The salt exists.' : 'There is no salt yet.'); })}>Check salt</button>
+        <button className="btn" disabled={busy || salt === 'yes'} onClick={() => guarded(async () => { const r = await createSalt(store); setSalt('yes'); setMsg(r.created ? 'The salt was created.' : 'A salt row already exists. Nothing was changed.'); })}>Create salt</button>
+        <button className="btn" disabled={busy} onClick={() => guarded(async () => {
+          const s = await loadSalt(store);
+          if (!s) { setSalt('no'); setError('Please create the salt first.'); return; }
+          const r = await syncPersonKeys(store, s);
+          setMsg(`${r.updated} of ${r.people} people updated${r.failed ? `, ${r.failed} could not be written` : ''}. Existing keys are kept.`);
+        })}>Update person keys</button>
+      </div>
+      {msg && <p role="status">{msg}</p>}
+      {error && <p role="alert" className="text-danger">{error}</p>}
     </div>
   );
 }

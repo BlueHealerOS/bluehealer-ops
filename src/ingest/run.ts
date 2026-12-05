@@ -6,6 +6,7 @@ import { GraphError } from '../graph/client';
 import type { OpsStore } from '../graph/store';
 import { resolveLibrary, type LibrarySite } from '../engineering/graphfs';
 import { parseProposalFile } from '../domain/proposal';
+import { knownPersonKeys, loadSalt, syncPersonKeys, withKeys } from './keys';
 import { emptyCounts, planIngest, type IngestCounts, type ExistingIntake, type ExistingTask } from '../domain/ingest';
 
 export const PROPOSALS_DIR = 'routine/proposals';
@@ -67,6 +68,8 @@ export async function runIngest(d: IngestDeps): Promise<IngestReport> {
 
   const intake = await store.items<ExistingIntake>('Intake');
   let tasks: ExistingTask[] | undefined;
+  let saltRead: { v: string | undefined } | undefined;
+  let knownKeys: Set<string> | undefined;
   // One ledger row per file: a file read again after it was replaced updates its row instead of adding a second one.
   const record = async (name: string, v: LedgerValue) => {
     const fields = { Title: `${LEDGER_PREFIX}${name}`, Key: `${LEDGER_PREFIX}${name}`, ValueJson: JSON.stringify(v), Scope: 'global' };
@@ -86,7 +89,11 @@ export async function runIngest(d: IngestDeps): Promise<IngestReport> {
         continue;
       }
       if (parsed.file.proposals.some((p) => 'type' in p && p.type === 'looks done')) tasks ??= await store.items<ExistingTask>('Tasks', { filter: "fields/Status ne 'Done' and fields/Status ne 'Dropped'" });
-      const plan = planIngest(parsed.file, name, { intake, tasks: tasks ?? [] }, now().toISOString());
+      const hasCandidate = parsed.file.proposals.some((p) => 'type' in p && p.type === 'CRM candidate');
+      const salt = (saltRead ??= { v: await loadSalt(store) }).v;
+      // People are read only when a candidate needs checking. Their keys are brought up to date first, so a person added since the last sync is recognised.
+      if (hasCandidate && !knownKeys) { if (salt) await syncPersonKeys(store, salt); knownKeys = salt ? await knownPersonKeys(store) : new Set<string>(); }
+      const plan = planIngest(await withKeys(parsed.file, salt), name, { intake, tasks: tasks ?? [], knownKeys, noSalt: !salt }, now().toISOString());
 
       let failed = 0;
       if (plan.creates.length) {
@@ -128,7 +135,8 @@ export function describeReport(r: IngestReport): string {
   if (c.created) parts.push(`${c.created} new`);
   if (c.updated) parts.push(`${c.updated} updated`);
   if (c.looksDone) parts.push(`${c.looksDone} marked "Looks done?"`);
-  const sk = Object.values(c.skipped).reduce((a, b) => a + b, 0);
+  const sk = Object.entries(c.skipped).reduce((a, [k, b]) => a + (k === 'noSalt' ? 0 : b), 0);
+  if (c.skipped.noSalt) parts.push(`${c.skipped.noSalt} contact candidate(s) wait for the dedupe salt (Admin)`);
   if (sk) parts.push(`${sk} left out as already known`);
   if (c.personal) parts.push(`${c.personal} personal item(s) discarded`);
   if (c.invalid) parts.push(`${c.invalid} item(s) not valid`);
