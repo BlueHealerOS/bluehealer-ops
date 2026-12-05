@@ -18,7 +18,7 @@ export function Sheets({ state, onClose }: { state: SheetState | null; onClose: 
   switch (state.kind) {
     case 'log': return <LogContactSheet personId={state.personId} onClose={onClose} />;
     case 'snooze': return <SnoozeSheet person={state.person} onClose={onClose} />;
-    case 'person': return <PersonSheet person={state.person} organizationId={state.organizationId} onClose={onClose} />;
+    case 'person': return <PersonSheet person={state.person} organizationId={state.organizationId} draft={state.draft} onClose={onClose} />;
     case 'org': return <OrgSheet onClose={onClose} />;
     case 'orgParent': return <OrgParentSheet orgId={state.orgId} onClose={onClose} />;
     case 'orgDelete': return <OrgDeleteSheet orgId={state.orgId} onClose={onClose} />;

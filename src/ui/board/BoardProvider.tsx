@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type Rea
 import { useQueryClient } from '@tanstack/react-query';
 import { useOps } from '../ctx';
 import { useToast } from '../toast';
+import { useOutreachOffer } from '../outreach';
 import { useV2Ready, type TaskItem } from '../data';
 import type { Task } from '../../domain/types';
 import { WriteQueue, type KnownState } from '../../data/writeQueue';
@@ -37,6 +38,7 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
   const { store, founder } = useOps();
   const qc = useQueryClient();
   const toast = useToast();
+  const offerOutreach = useOutreachOffer();
   const readyRef = useRef(ready);
   readyRef.current = ready;
 
@@ -100,6 +102,7 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
     queue.enqueue(task.id, c.update as Fields, { known: knownOf(task), close: c.close });
     // A recurring card makes its next instance now; if the close is undone, that instance is dropped with a reason.
     const nextP = c.next ? store.create<Task>('Tasks', c.next as Record<string, unknown>).then((n) => { setCards((cs) => [...cs, n as TaskItem]); return n.id; }).catch(() => undefined) : undefined;
+    void offerOutreach(task);
     toast.notify(`Closed "${task.Title}".`, {
       ms: 10_000,
       action: {
@@ -113,7 +116,7 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
         },
       },
     });
-  }, [founder, queue, store, qc, toast, patchOnScreen, setCards]);
+  }, [founder, queue, store, qc, toast, offerOutreach, patchOnScreen, setCards]);
 
   const moveCard: BoardApi['moveCard'] = useCallback((task, to, index, columnCards): MoveResult => {
     if (to === 'Done') { closeCard(task); return { ok: true }; }

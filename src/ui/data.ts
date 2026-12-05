@@ -13,6 +13,7 @@ import { indexedDbCacheStore, loadCache, saveCache, type CachedRecord } from '..
 import { APP_VERSION } from '../appVersion';
 import { validateTransition } from '../domain/tasks';
 import { closeTask } from '../domain/closeTask';
+import { useOutreachOffer } from './outreach';
 import type { LogEntry } from '../reminders/rules';
 
 export type TaskItem = Decoded<Task>;
@@ -167,6 +168,7 @@ export function useTaskActions() {
   const { store, founder } = useOps();
   const qc = useQueryClient();
   const board = useBoardOptional();
+  const offerOutreach = useOutreachOffer();
   const refresh = () => qc.invalidateQueries({ queryKey: ['tasks'] });
   const now = () => new Date();
   return {
@@ -198,7 +200,7 @@ export function useTaskActions() {
         await store.update('Tasks', a.task.id, update);
         if (c.next) await store.create('Tasks', c.next);
       },
-      onSuccess: refresh,
+      onSuccess: (_r, a) => { void refresh(); if (!board?.ready) void offerOutreach(a.task); }, // the board offers it itself when it closes a card
     }),
     snooze: useMutation({
       mutationFn: async (a: { list: string; recordId: number; trigger: string; until: string }) => {

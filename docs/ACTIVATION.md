@@ -23,6 +23,8 @@ Intake loop S2 (lifecycle columns): after it merges, step 2 shows 17 additions o
 
 Intake loop S5 (dedupe keys), after step 2: on Admin, press "Create salt" once (it can never be replaced, so do it only when you are ready to keep it), then "Update person keys". Both are founder actions in the app; Claude does not run them. The first creates one Settings row `dedupeSalt`; the second writes `EmailKeys` on CRM People rows that have an address, adding keys and never removing any. Until the salt exists, contact candidates from routines wait and the export carries no keys.
 
+Intake loop S6 (outreach): needs the Tasks `Kind` choice `Outreach` from the S2 apply. Without it the task is still created but not marked as outreach, so closing it offers no person form.
+
 Step 2 caveat: an existing Tasks or Programs list with a lookup to an older People or Organizations list is reported by step 1 and not changed by step 2. Decide with Santiago before continuing.
 
 ## Engineering model view from the cloud
