@@ -101,6 +101,11 @@ const FullSchema = z.object({
 });
 
 export type FullProposal = z.infer<typeof FullSchema>;
+/** A proposal stored on an Intake row (`ProposalJson`) in version 2 form, or undefined when the text is empty, not JSON, or not a version 2 proposal. */
+export function parseStoredProposal(json: string | undefined): FullProposal | undefined {
+  if (!json) return undefined;
+  try { const r = FullSchema.safeParse(JSON.parse(json)); return r.success ? r.data : undefined; } catch { return undefined; }
+}
 export type StubProposal = z.infer<typeof StubSchema>;
 export type ProposalV2 = FullProposal | StubProposal;
 export const isStub = (p: ProposalV2): p is StubProposal => (STUB_DOMAINS as readonly string[]).includes(p.domain);

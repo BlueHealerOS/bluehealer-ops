@@ -1,7 +1,8 @@
+import type { IntakeItem } from '../src/domain/types';
 import { describe, expect, it } from 'vitest';
 import { progress, SEED_MILESTONES, slipDays, withBaseline } from '../src/domain/milestones';
 import { findDuplicates, followUpsDueThisWeek, investorBoard, jaroWinkler, lastContact, planInteraction, renderTemplate, EMAIL_TEMPLATES, stagesFor } from '../src/domain/crm';
-import { proposalFor, resolveAcceptance } from '../src/domain/triage';
+import { proposalFor, resolveAcceptance, resolvePark, resolveReject } from '../src/domain/triage';
 import { fillBlanks, mapOrg, mapPerson, mapTrello, type HubRecord } from '../src/domain/imports';
 import { CRM_LISTS } from '../src/crm/schema';
 
@@ -111,5 +112,30 @@ describe('imports', () => {
     expect(r.skipped).toBe(2);
     expect(r.items).toHaveLength(1);
     expect(r.items[0]).toMatchObject({ Title: 'Open card', ExtId: 'trello:a', RawSource: 'Trello import', TriageState: 'New', Labels: 'tech' });
+  });
+});
+
+describe('triage v2 (intake loop S3)', () => {
+  const base = { id: 9, Title: 'Draft the outline', TriageState: 'Proposed' } as IntakeItem;
+  const full = { proposalId: 'p1', type: 'task', category: 'task', domain: 'BlueHealer', title: 'Draft the outline', rationale: 'Asked for.', outcome: 'An outline.', doneWhen: 'Read.', context: ['Call on Monday'], firstAction: 'Copy headings.', owner: 'Santiago', estimateMinutes: 30, priority: 'P2', priorityReason: 'Blocks the review', confidence: 'high', links: ['https://example.com/a'], blockedBy: [3, 4], orgIds: [2], waitingFor: { who: 'Avery Placeholder', checkAgain: '2026-12-20' } };
+  it('reads a stored v2 proposal and keeps the extra fields', () => {
+    const p = proposalFor({ ...base, ProposalJson: JSON.stringify(full) });
+    expect(p).toMatchObject({ type: 'task', outcome: 'An outline.', priority: 'P2', confidence: 'high' });
+  });
+  it('enters Backlog with the new fields only when the board is ready', () => {
+    const p = proposalFor({ ...base, ProposalJson: JSON.stringify(full) });
+    const r = resolveAcceptance(base, { proposal: p, date: '2026-12-06', boardReady: true });
+    expect(r).toMatchObject({ list: 'Tasks', fields: { Status: 'Backlog', Domain: 'BlueHealer', PriorityReason: 'Blocks the review', Confidence: 'high', IntakeId: 9, Priority: 'P2', EstimateMinutes: 30, BlockedByIds: ';3;4;', OrgIds: ';2;', WaitingFor: 'Avery Placeholder', CheckAgain: '2026-12-20', Links: '["https://example.com/a"]', Checklist: '[{"text":"Copy headings.","done":false}]' } });
+    const f = (r as { fields: Record<string, unknown> }).fields;
+    expect(f.Description).toBe('Outcome: An outline.\nDone when: Read.\nContext: Call on Monday\nLinks: https://example.com/a');
+    expect(f).not.toHaveProperty('Status', 'Done');
+    expect(resolveAcceptance(base, { proposal: p, date: '2026-12-06' })).toMatchObject({ fields: { Status: 'Inbox' } });
+  });
+  it('rejects only with a reason, and parks only to a future date', () => {
+    expect(resolveReject('  ', 'n').ok).toBe(false);
+    expect(resolveReject('Not relevant', 'n')).toEqual({ ok: true, fields: { TriageState: 'Rejected', ReasonNote: 'Not relevant', StateChangedAt: 'n' } });
+    expect(resolvePark('2026-12-01', '2026-12-06', 'n').ok).toBe(false);
+    expect(resolvePark('bad', '2026-12-06', 'n').ok).toBe(false);
+    expect(resolvePark('2027-01-10', '2026-12-06', 'n')).toEqual({ ok: true, fields: { TriageState: 'Parked', RevisitDate: '2027-01-10', StateChangedAt: 'n' } });
   });
 });

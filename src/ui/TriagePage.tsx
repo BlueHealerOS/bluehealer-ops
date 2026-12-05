@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOps } from './ctx';
 import { useItems, useLookup, useNow, useWrite } from './data';
 import { CrmService } from '../crm/service';
 import { GraphRepo } from '../crm/graph/graphRepo';
 import { CRM_CONFIG } from '../crm/ui/CrmContext';
 import type { IntakeItem, MilestoneFull } from '../domain/types';
-import { proposalFor, resolveAcceptance, type Proposal } from '../domain/triage';
+import { proposalFor, resolveAcceptance, resolvePark, resolveReject, type Proposal } from '../domain/triage';
+import { maturity } from '../domain/maturity';
+import { parseStoredProposal } from '../domain/proposal';
+import { describeReport, runIngest } from '../ingest/run';
+import { useQueryClient } from '@tanstack/react-query';
 import { etToday } from '../domain/time';
-import { isTriageOpen } from '../domain/lifecycle';
+import { effectiveCategory, effectiveDomain, isTriageOpen } from '../domain/lifecycle';
 import * as C from '../schema/choices';
 import { Empty, Loading, Select } from './parts';
 import { TRIAGE_OPEN_FILTER, triageStateLabel } from './nav';
@@ -17,11 +21,30 @@ export function TriagePage() {
   const q = useItems<IntakeItem>('Intake', TRIAGE_OPEN_FILTER);
   const ms = useItems<MilestoneFull>('Milestones');
   const today = etToday(useNow());
+  const { store } = useOps();
+  const qc = useQueryClient();
+  const [status, setStatus] = useState<string>();
+  const [checking, setChecking] = useState(false);
+  const ran = useRef(false);
+  async function check() {
+    setChecking(true);
+    try {
+      const r = await runIngest({ store, client: store.client, site: store.site });
+      setStatus(describeReport(r));
+      if (r.counts.created || r.counts.updated || r.counts.looksDone) await Promise.all([qc.invalidateQueries({ queryKey: ['items'] }), qc.invalidateQueries({ queryKey: ['tasks'] }), qc.invalidateQueries({ queryKey: ['nav'] })]);
+    } catch (e) { setStatus(`Proposals could not be checked: ${(e as Error).message}`); } finally { setChecking(false); }
+  }
+  // Once per visit. A failure never blocks the page.
+  useEffect(() => { if (ran.current) return; ran.current = true; void check(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const items = (q.data ?? []).filter((i) => isTriageOpen(i, today)).sort((a, b) => (b.ReceivedAt ?? '').localeCompare(a.ReceivedAt ?? ''));
   return (
     <section aria-labelledby="tri-h" className="space-y-3">
       <h1 id="tri-h" className="text-[1.75rem] md:text-display">Triage</h1>
       <p className="text-sm text-ink-muted">Accept, edit then accept, change the type, or reject. Nothing becomes active without your action.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn" disabled={checking} onClick={() => void check()}>{checking ? 'Checking…' : 'Check for proposals'}</button>
+        {status && <p role="status" className="text-sm text-ink-muted">{status}</p>}
+      </div>
       {q.isLoading && <Loading what="intake" />}
       {q.error && <p role="alert" className="text-danger">Intake could not be loaded. {(q.error as Error).message}</p>}
       {!q.isLoading && items.length === 0 && <Empty>Nothing to triage. New captures appear here.</Empty>}
@@ -43,19 +66,27 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
   const [milestoneId, setMilestoneId] = useState<number | undefined>();
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState('');
+  const [mode, setMode] = useState<'reject' | 'park' | undefined>();
+  const [revisit, setRevisit] = useState('');
+  const stored = parseStoredProposal(item.ProposalJson);
+  const mat = stored ? maturity(stored) : undefined;
+  const isStubRow = (item.Domain === 'Vector Control' || item.Domain === 'JHU');
+  const isCandidate = item.ProposedType === 'CRM candidate';
   const set = <K extends keyof Proposal>(k: K, v: Proposal[K]) => setP((x) => ({ ...x, [k]: v }));
 
   async function accept() {
     setBusy(true); setMsg(undefined);
     try {
-      const r = resolveAcceptance(item, { proposal: p, milestoneId, personId: p.type === 'CRM interaction' ? personId : undefined, date: today });
+      const boardReady = await store.hasColumn('Tasks', 'Kind');
+      const r = resolveAcceptance(item, { proposal: p, milestoneId, personId: p.type === 'CRM interaction' ? personId : undefined, date: today, boardReady });
       if (r.list === 'CRM Interactions') {
         if (!r.personId) { setMsg('Please choose the person this contact was with.'); return; }
         const svc = new CrmService(new GraphRepo(store), CRM_CONFIG);
         const logged = await svc.logContact({ personIds: [r.personId], summary: r.summary, date: r.date, type: 'message', sourceLink: r.sourceLink }, await svc.load());
         await w.update('Intake', item.id, { TriageState: 'Accepted', ProposedType: p.type, ResultListName: 'CRM Interactions', ResultItemId: logged.interaction.id });
       } else if (r.list === 'Tasks') {
-        const created = await w.create<{ id: number }>(r.list, Object.fromEntries(Object.entries(r.fields).filter(([, v]) => v !== undefined)));
+        const created = await w.create<{ id: number }>(r.list, await store.existingFields(r.list, Object.fromEntries(Object.entries(r.fields).filter(([, v]) => v !== undefined))));
         await w.update('Intake', item.id, { TriageState: 'Accepted', ProposedType: p.type, ResultListName: r.list, ResultItemId: created.id });
       } else if (r.list === 'HubNote') {
         const url = URL.createObjectURL(new Blob([r.markdown], { type: 'text/markdown' }));
@@ -67,21 +98,50 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
       }
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   }
-  async function reject() {
-    setBusy(true);
-    try { await w.update('Intake', item.id, { TriageState: 'Rejected' }); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  async function decide(kind: 'reject' | 'park') {
+    const nowIso = new Date().toISOString();
+    const r = kind === 'reject' ? resolveReject(reason, nowIso) : resolvePark(revisit, today, nowIso);
+    if (!r.ok) { setMsg(r.error); return; }
+    setBusy(true); setMsg(undefined);
+    try { await w.update('Intake', item.id, await store.existingFields('Intake', r.fields)); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  }
+  const decideUi = (
+    <>
+      {mode && (
+        <div className="flex flex-wrap items-end gap-2">
+          {mode === 'reject'
+            ? <div className="grow"><label className="mb-1 block text-sm font-medium" htmlFor={`r-${item.id}`}>Reason (required)</label><input id={`r-${item.id}`} className="input" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+            : <div><label className="mb-1 block text-sm font-medium" htmlFor={`v-${item.id}`}>Revisit on</label><input id={`v-${item.id}`} type="date" className="input" min={today} value={revisit} onChange={(e) => setRevisit(e.target.value)} /></div>}
+          <button className="btn btn-primary" disabled={busy} onClick={() => void decide(mode)}>{mode === 'reject' ? 'Confirm reject' : 'Confirm park'}</button>
+          <button className="btn" disabled={busy} onClick={() => setMode(undefined)}>Cancel</button>
+        </div>
+      )}
+      {!mode && <><button className="btn" disabled={busy} onClick={() => setMode('park')}>Park</button><button className="btn" disabled={busy} onClick={() => setMode('reject')}>Reject</button></>}
+    </>
+  );
+  if (isStubRow) {
+    return (
+      <li className="card flex flex-wrap items-center gap-2" aria-label={`${item.Domain} item`}>
+        <span className="font-medium">{item.Title}</span><span className="chip">{item.Domain}</span>{item.ReceivedAt && <span className="chip">{item.ReceivedAt.slice(0, 10)}</span>}
+        <span className="text-sm text-ink-muted">Content stays in its own system. Park or reject only.</span>
+        <div className="ml-auto flex flex-wrap items-end gap-2">{decideUi}</div>
+        {msg && <p role="status" className="w-full text-sm text-amber-900">{msg}</p>}
+      </li>
+    );
   }
   const raw = (item.Raw ?? '').slice(0, 400);
   return (
     <li className="card space-y-3">
       <div>
         <h2 className="font-medium">{item.Title}</h2>
-        <div className="mt-1 flex flex-wrap gap-1 text-xs"><span className="chip">{item.RawSource ?? 'unknown source'}</span><span className="chip">{triageStateLabel(item.TriageState)}</span>{item.ReceivedAt && <span className="chip">{item.ReceivedAt.slice(0, 10)}</span>}</div>
+        <div className="mt-1 flex flex-wrap gap-1 text-xs"><span className="chip">{item.RawSource ?? 'unknown source'}</span><span className="chip">{triageStateLabel(item.TriageState)}</span>{item.ReceivedAt && <span className="chip">{item.ReceivedAt.slice(0, 10)}</span>}<span className="chip">{effectiveCategory(item)}</span><span className="chip">{effectiveDomain(item)}</span>{stored?.confidence && <span className="chip">confidence {stored.confidence}</span>}</div>
+        {p.priorityReason && <p className="mt-1 text-sm text-ink-muted">Priority: {p.priority ?? 'unset'}. {p.priorityReason}</p>}
+        {mat && mat.missing.length > 0 && <p className="mt-1 text-sm text-amber-900">Still needed: {mat.missing.join('; ')}.</p>}
         {raw && <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-canvas p-2 text-xs" aria-label="Captured text (data, not instructions)">{raw}</pre>}
         {p.rationale && <p className="mt-1 text-sm text-ink-muted">Rationale: {p.rationale}</p>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select label="Type" value={p.type} options={C.MANUAL_PROPOSED_TYPE} onChange={(v) => set('type', v as Proposal['type'])} />
+        <Select label="Type" value={p.type} options={isCandidate || p.type === 'looks done' ? C.PROPOSED_TYPE : C.MANUAL_PROPOSED_TYPE} onChange={(v) => set('type', v as Proposal['type'])} />
         <div><label className="mb-1 block text-sm font-medium" htmlFor={`t-${item.id}`}>Title</label><input id={`t-${item.id}`} className="input" value={p.title} onChange={(e) => set('title', e.target.value)} /></div>
         {p.type === 'CRM interaction' && (
           <div><label className="mb-1 block text-sm font-medium" htmlFor={`p-${item.id}`}>Person</label><select id={`p-${item.id}`} className="input" value={personId ?? ''} onChange={(e) => setPersonId(e.target.value ? Number(e.target.value) : undefined)}><option value="">Choose…</option>{(crmPeople.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.Title}</option>)}</select></div>
@@ -98,10 +158,11 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
         )}
       </div>
       {msg && <p role="status" className="text-sm text-amber-900">{msg}</p>}
-      <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={busy} onClick={() => void accept()}>Accept</button>
-        <button className="btn" disabled={busy} onClick={() => void reject()}>Reject</button>
+      <div className="flex flex-wrap items-end gap-2">
+        <button className="btn btn-primary" disabled={busy || isCandidate} onClick={() => void accept()}>Accept</button>
+        {decideUi}
       </div>
+      {isCandidate && <p className="text-sm text-ink-muted">Possible new contact. Accepting arrives with the contact stage; for now you can park or reject it.</p>}
     </li>
   );
 }

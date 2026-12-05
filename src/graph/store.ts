@@ -14,7 +14,7 @@ export class OpsStore {
   private siteIdP?: Promise<string>;
   private listIds?: Promise<Map<string, string>>;
 
-  constructor(public client: GraphClient, private site: SiteConfig) {}
+  constructor(public client: GraphClient, public readonly site: SiteConfig) {}
 
   siteId(): Promise<string> {
     this.siteIdP ??= this.client
@@ -52,6 +52,17 @@ export class OpsStore {
       this.columns.set(list, p);
     }
     return (await p).has(column);
+  }
+
+  /**
+   * The fields that this list can hold today. A column added by provisioning may not exist yet on a site that has not applied it, and a write that names a
+   * missing column fails, so callers that write newer columns pass their fields through here. `Title` always exists. Never adds or changes a value.
+   */
+  async existingFields(list: string, fields: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const out: Record<string, unknown> = {};
+    // A lookup is written as <Column>LookupId but the column is named <Column>.
+    for (const [k, v] of Object.entries(fields)) if (k === 'Title' || (await this.hasColumn(list, k.replace(/LookupId$/, '')))) out[k] = v;
+    return out;
   }
 
   async listId(name: string): Promise<string> {
