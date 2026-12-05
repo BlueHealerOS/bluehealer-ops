@@ -1,0 +1,18 @@
+[
+  {
+    "_comment": "Invented people for D35 tests. Kept apart from people.json so expected-today.json and the fixture-mode counts do not change.",
+    "id": 101, "name": "Rowan Teammate", "firstName": "Rowan", "lastName": "Teammate", "organizationId": 4,
+    "relationshipType": "BlueHealer team", "tags": ["BlueHealer team"], "owner": "Santiago", "importance": 4, "stage": "Active", "sensitivity": "Normal",
+    "email": "rowan.teammate@example.com", "emailStatus": "Verified", "newsletterStatus": "subscribed"
+  },
+  {
+    "id": 102, "name": "Sky Shared-Inbox", "firstName": "Sky", "lastName": "Shared-Inbox", "organizationId": 3,
+    "relationshipType": "vendor", "owner": "Jay", "stage": "Mapped", "sensitivity": "Normal",
+    "email": "info@example.com", "emailStatus": "Role address"
+  },
+  {
+    "id": 103, "name": "Teal Shared-Inbox", "firstName": "Teal", "lastName": "Shared-Inbox", "organizationId": 3,
+    "relationshipType": "vendor", "owner": "Jay", "stage": "Mapped", "sensitivity": "Normal",
+    "email": "info@example.com", "emailStatus": "Role address"
+  }
+]

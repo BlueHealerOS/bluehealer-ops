@@ -1,5 +1,6 @@
 // Profile completeness for important contacts (D34). Pure. It never touches ranking and sends nothing.
 import { diffDays } from '../../domain/time.ts';
+import { isTeam } from './team.ts';
 import type { CrmPerson } from './types.ts';
 
 export const CORE_FIELD_KEYS = ['email', 'jobTitle', 'preferredChannel', 'source', 'shortBio', 'location', 'lastVerified'] as const;
@@ -30,7 +31,7 @@ export function parseCompletenessConfig(raw: unknown): CompletenessConfig {
 }
 
 export interface Completeness {
-  /** The person is tracked: Importance at or above the minimum. */
+  /** The person is tracked: Importance at or above the minimum, and not a team member. */
   tracked: boolean;
   filled: number;
   total: number;
@@ -45,7 +46,7 @@ export interface Completeness {
 const filledValue = (v: unknown) => typeof v === 'string' && v.trim() !== '';
 
 export function completeness(p: CrmPerson, today: string, cfg: CompletenessConfig, defaultImportance = 3): Completeness {
-  const tracked = (p.importance ?? defaultImportance) >= cfg.minImportance;
+  const tracked = !isTeam(p) && (p.importance ?? defaultImportance) >= cfg.minImportance; // team members are never tracked (D35)
   const missing = cfg.coreFields.filter((f) => !filledValue(p[f]));
   const days = filledValue(p.lastVerified) ? diffDays(today, p.lastVerified!) : undefined;
   return {

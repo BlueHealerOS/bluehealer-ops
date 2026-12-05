@@ -38,7 +38,15 @@
     ],
     "mutualConnectionsNote": "Devon Example: invented advisor who made the introduction",
     "birthday": "01-01",
-    "personalContext": "Invented interest: sailing."
+    "personalContext": "Invented interest: sailing.",
+    "lastContactDate": "2026-11-09",
+    "lastContactType": "Two-way call or meeting",
+    "emailStatus": "Verified",
+    "country": "United States",
+    "hubPath": "registers/People/example-avery-fixture.md",
+    "currentCity": "Boston",
+    "currentState": "Massachusetts",
+    "currentCountry": "United States"
   },
   {
     "id": 2,
@@ -60,7 +68,10 @@
     "newsletterStatus": "not subscribed",
     "mutualConnectionIds": [
       1
-    ]
+    ],
+    "lastContactDate": "2026-10-20",
+    "lastContactType": "Our outreach",
+    "emailStatus": "Unverified"
   },
   {
     "id": 3,
@@ -101,7 +112,9 @@
     "mutualConnectionIds": [
       1
     ],
-    "mutualConnectionsNote": "Avery Fixture: invented investor contact"
+    "mutualConnectionsNote": "Avery Fixture: invented investor contact",
+    "lastContactDate": "2026-11-15",
+    "lastContactType": "Their message, reply needed"
   },
   {
     "id": 5,
@@ -115,7 +128,9 @@
     "email": "emery.fixture@example.com",
     "lastTouchAt": "2026-10-15",
     "lastTwoWayAt": "2026-10-10",
-    "lastDirection": "two-way"
+    "lastDirection": "two-way",
+    "lastContactDate": "2026-11-12",
+    "lastContactType": "Their message, no reply needed"
   },
   {
     "id": 6,
@@ -129,7 +144,8 @@
     "email": "finley.demo@example.com",
     "lastTouchAt": "2026-11-20",
     "lastTwoWayAt": "2026-09-01",
-    "lastDirection": "two-way"
+    "lastDirection": "two-way",
+    "lastContactType": "Unknown"
   },
   {
     "id": 7,
@@ -326,6 +342,11 @@
     "firstName": "Tatum",
     "lastName": "Vega Fixture",
     "preferredLanguage": "Spanish",
-    "timeZone": "America/Bogota"
+    "timeZone": "America/Bogota",
+    "country": "Spain",
+    "currentCity": "Bogota",
+    "currentCountry": "Colombia",
+    "nextAction": "Send the invented follow-up note",
+    "nextActionDate": "2026-12-10"
   }
 ]

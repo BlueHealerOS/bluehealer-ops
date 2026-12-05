@@ -11,6 +11,7 @@ export const ColumnSchema = z.object({
   max: z.number().optional(), // text: maximum length. number: maximum value
   min: z.number().optional(), // number: minimum value
   required: z.boolean().optional(),
+  fillIn: z.boolean().optional(), // choice and multichoice: values that are not in the list are accepted (allowTextEntry)
   multiple: z.boolean().optional(), // lookup: allow several values
   decimalPlaces: z.enum(['automatic', 'none', 'one', 'two', 'three', 'four', 'five']).optional(), // number: how decimals are shown
 });

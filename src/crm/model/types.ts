@@ -34,6 +34,9 @@ export interface CrmPerson {
   shortBio?: string; notes?: string; mutualConnectionIds?: number[]; mutualConnectionsNote?: string; birthday?: string; source?: string; location?: string;
   timeZone?: string; preferredLanguage?: string; lastVerified?: string; assistant?: string; specialty?: string[]; newsletterStatus?: NewsletterStatus;
   mailingAddress?: string; personalContext?: string;
+  /** D35 import columns. LastContactDate and LastContactType are typed values from the hub, not derived from Interactions. */
+  lastContactDate?: string; lastContactType?: string; tags?: string[]; nextAction?: string; nextActionDate?: string; emailStatus?: string;
+  country?: string; hubPath?: string; currentCity?: string; currentState?: string; currentCountry?: string;
 }
 export interface CrmOrg { id: number; name: string; orgType?: string; domain?: string; relationshipToBH?: string; hubPath?: string; parentOrganizationId?: number }
 export interface CrmInteraction {

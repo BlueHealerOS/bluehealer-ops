@@ -18,17 +18,20 @@ describe('CRM list schemas (context section 4)', () => {
     expect(CRM_LISTS.map((l) => l.name)).toEqual(['CRM Organizations', 'CRM People', 'CRM Interactions', 'CRM Merge Log']);
     for (const l of CRM_LISTS) expect(LISTS.some((x) => x.name === l.name)).toBe(false);
   });
-  it('People has the D34 person card: 41 user columns plus 5 system fields, 4 required', () => {
+  it('People has 52 user columns (D34 and D35) plus 5 system fields, 4 required', () => {
     const cols = crmListDef(CRM_PEOPLE).columns;
     const names = cols.map((c) => c.name);
-    expect(names).toHaveLength(46);
-    expect(new Set(names).size).toBe(46);
+    expect(names).toHaveLength(57);
+    expect(new Set(names).size).toBe(57);
+    expect(names.length - 5).toBe(52);
+    // D35: the 11 import columns, in template order, directly before the system fields
+    expect(names.slice(-16, -5)).toEqual(['LastContactDate', 'LastContactType', 'Tags', 'NextAction', 'NextActionDate', 'EmailStatus', 'Country', 'HubPath', 'CurrentCity', 'CurrentState', 'CurrentCountry']);
     expect(names.slice(0, 9)).toEqual(['Organization', 'RelationshipType', 'Owner', 'Email', 'Importance', 'Comfort', 'AgreedCheckIn', 'Stage', 'Sensitivity']);
     expect(names.slice(-5)).toEqual(['LastTwoWayAt', 'LastTouchAt', 'LastDirection', 'SourceId', 'EmailKeys']); // EmailKeys: intake loop S2, app-written hashes
     expect(cols.filter((c) => c.required).map((c) => c.name)).toEqual(['Organization', 'RelationshipType', 'Owner', 'Stage']); // FirstName and LastName are never required columns
     const count = (t: string) => cols.filter((c) => c.type === t).length;
     expect({ text: count('text'), note: count('note'), choice: count('choice'), multichoice: count('multichoice'), lookup: count('lookup'), url: count('url'), number: count('number'), date: count('date') })
-      .toEqual({ text: 19, note: 9, choice: 9, multichoice: 1, lookup: 2, url: 0, number: 2, date: 4 });
+      .toEqual({ text: 25, note: 9, choice: 11, multichoice: 2, lookup: 2, url: 0, number: 2, date: 6 });
   });
   it('every text and note column has a maximum except Email, SourceId and Notes', () => {
     const open = crmListDef(CRM_PEOPLE).columns.filter((c) => (c.type === 'text' || c.type === 'note') && c.max === undefined).map((c) => c.name);
@@ -86,6 +89,40 @@ describe('provisioning the CRM lists', () => {
     expect(people.columns.find((c) => c.name === 'FirstName')!.required).toBeFalsy();
     expect(fake.state.lists.find((l) => l.displayName === CRM_ORGANIZATIONS)!.columns.some((c) => c.name === 'ParentOrganization')).toBe(true);
     expect((await planProvision(client, sid, CRM_LISTS)).changes).toBe(0);
+  });
+  it('D35: a People list with the 46 earlier columns needs exactly the 11 import columns and one new relationship choice, then plans nothing', async () => {
+    const { client, store, fake } = makeEnv();
+    const sid = await store.siteId();
+    const D35 = ['LastContactDate', 'LastContactType', 'Tags', 'NextAction', 'NextActionDate', 'EmailStatus', 'Country', 'HubPath', 'CurrentCity', 'CurrentState', 'CurrentCountry'];
+    const before = CRM_LISTS.map((l) => (l.name !== CRM_PEOPLE ? l : { ...l, columns: l.columns.filter((c) => !D35.includes(c.name)).map((c) => (c.name === 'RelationshipType' ? { ...c, choices: c.choices!.filter((v) => v !== 'BlueHealer team') } : c)) }));
+    expect(before.find((l) => l.name === CRM_PEOPLE)!.columns).toHaveLength(46);
+    await applyProvision(client, await planProvision(client, sid, before));
+    const plan = await planProvision(client, sid, CRM_LISTS);
+    const people = plan.lists.find((p) => p.list.name === CRM_PEOPLE)!;
+    expect(people.missingColumns.map((c) => c.name)).toEqual(D35);
+    expect(people.missingChoices.map((m) => [m.column.name, m.values])).toEqual([['RelationshipType', ['BlueHealer team']]]);
+    expect(plan.lists.filter((p) => p.list.name !== CRM_PEOPLE).every((p) => !p.missingColumns.length && !p.missingChoices.length)).toBe(true);
+    expect(plan.changes).toBe(12);
+    await applyProvision(client, plan);
+    const tags = fake.state.lists.find((l) => l.displayName === CRM_PEOPLE)!.columns.find((c) => c.name === 'Tags')!;
+    expect((tags.choice as { allowTextEntry: boolean }).allowTextEntry).toBe(true);
+    expect((await planProvision(client, sid, CRM_LISTS)).changes).toBe(0);
+  });
+  it('Tags is a fill-in multichoice and no other column is', () => {
+    expect(col(CRM_PEOPLE, 'Tags')).toMatchObject({ type: 'multichoice', choices: ['BlueHealer team'], fillIn: true });
+    expect(toGraphColumn(col(CRM_PEOPLE, 'Tags'), new Map())).toMatchObject({ choice: { allowTextEntry: true, displayAs: 'checkBoxes' } });
+    expect(toGraphColumn(col(CRM_PEOPLE, 'Specialty'), new Map())).toMatchObject({ choice: { allowTextEntry: false } });
+    expect(CRM_LISTS.flatMap((l) => l.columns).filter((c) => c.fillIn).map((c) => c.name)).toEqual(['Tags']);
+  });
+  it('Microsoft limits (A7, D35): 52 user columns use about 1.5 KB of the 7,700 byte row, with every type far under its per-type maximum', () => {
+    const cols = crmListDef(CRM_PEOPLE).columns;
+    const bytes: Record<string, number> = { text: 30, note: 22, choice: 30, multichoice: 22, number: 14, date: 14, lookup: 10 };
+    const maxCols: Record<string, number> = { text: 255, note: 350, choice: 255, multichoice: 350, number: 550, date: 550, lookup: 750 };
+    const total = cols.reduce((n, c) => n + bytes[c.type]!, 30); // 30 for Title
+    expect(total).toBeLessThan(7700);
+    expect(total).toBe(1484);
+    for (const t of Object.keys(maxCols)) expect(cols.filter((c) => c.type === t).length).toBeLessThan(maxCols[t]!);
+    expect(cols.filter((c) => c.type === 'lookup')).toHaveLength(2); // the 12-join view threshold is untouched
   });
   it('creates four lists with required, multi-lookup and number bounds, then plans nothing', async () => {
     const { client, store, fake } = makeEnv();

@@ -51,7 +51,7 @@ Every field names its user. "Required" means required at creation.
 | HubPath | text | no | link to the hub note; import identity |
 
 ### CRM People (10 user fields, 4 required; plus system fields)
-The person card was widened by D34 to 41 user columns, a computed Title, NewsletterStatus (the app records it and never sends a newsletter), Profile gaps and Verify lists, and a parent organization. The full field specification, limits and acceptance list are in [PEOPLE-FIELDS.md](PEOPLE-FIELDS.md); the table below is the original MVP subset.
+The person card was widened by D34 to 41 user columns, a computed Title, NewsletterStatus (the app records it and never sends a newsletter), Profile gaps and Verify lists, and a parent organization. D35 added 11 import columns (52 user columns), the team tag and the role-address rule. The full field specification, limits and acceptance list are in [PEOPLE-FIELDS.md](PEOPLE-FIELDS.md); the table below is the original MVP subset.
 User fields:
 | Column | Type | Required | Used by |
 | Title (name) | text | yes | everywhere |
