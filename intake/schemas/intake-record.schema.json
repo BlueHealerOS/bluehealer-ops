@@ -18,7 +18,7 @@
     "shared_text": {"type": "string"},
     "note": {"type": "string"},
     "attachments": {"type": "array", "items": {"type": "object", "required": ["name", "content_type"], "properties": {"name": {"type": "string"}, "content_type": {"type": "string"}}}},
-    "domain": {"enum": ["bluehealer", "vector-control", "jhu", "personal", "unknown"]},
+    "domain": {"enum": ["bluehealer", "vector-control", "jhu", "personal", "ea", "unknown"]},
     "domain_source": {"enum": ["tag", "inferred"]},
     "category": {"enum": ["competitor", "market", "clinical-evidence", "regulatory", "reimbursement", "funding-application", "contact-relationship", "hiring", "tool-skill", "idea", "other"]},
     "summary": {"type": "string"},

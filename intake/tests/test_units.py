@@ -87,3 +87,12 @@ def test_sinks():
             s.propose(act)
     with pytest.raises(NotImplementedError):
         TrelloSink(True).propose(act)
+
+
+def test_parse_ea_tags_and_repeated_tag():
+    m = {"message_id": "3", "received_at": "x", "from": "founder-a@example.test", "subject": "[INTAKE][OPSCALING][OPSCALING ] Tool idea", "body": "NOTE: x\n"}
+    assert parse(m)["tag"] == "OPSCALING" and parse(m)["title"] == "Tool idea"
+    a = parse({**m, "message_id": "4", "subject": "[Application] Funding call"})
+    assert a["tag"] == "APPLICATION" and a["title"] == "Funding call"
+    cfg = cfgmod.load(Path(__file__).resolve().parents[1] / "config" / "domains.yaml")
+    assert cfg["subject_tags"]["OPSCALING"] == "ea" and cfg["subject_tags"]["APPLICATION"] is None

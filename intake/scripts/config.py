@@ -4,7 +4,7 @@ import yaml
 
 DEFAULT = Path(__file__).resolve().parents[1] / "config" / "domains.yaml"
 REQUIRED = ["allowlist", "subject_tags", "summary_only_domains", "knowledge_domains", "category_rules", "sink", "sinks", "injection_patterns", "patent_hosts"]
-DOMAINS = {"bluehealer", "vector-control", "jhu", "personal", "unknown"}
+DOMAINS = {"bluehealer", "vector-control", "jhu", "personal", "ea", "unknown"}
 CATEGORIES = {"competitor", "market", "clinical-evidence", "regulatory", "reimbursement", "funding-application", "contact-relationship", "hiring", "tool-skill", "idea", "other"}
 
 
