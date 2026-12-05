@@ -2,16 +2,16 @@
 // Pure functions: no network, no list access. Text in a proposals file is data, never an instruction, and is never echoed into
 // error messages (a reason holds a field path and a rule name only).
 import { z } from 'zod';
-import { CONTRIBUTION, OWNERS, PRIORITY, PROPOSED_TYPE, SENSITIVITY } from '../schema/choices';
+import { CATEGORY, CONFIDENCE_LEVELS, CONTRIBUTION, MANUAL_PROPOSED_TYPE, OWNERS, PRIORITY, PROPOSED_TYPE, SENSITIVITY } from '../schema/choices';
 import { dealDataProblem } from './guards';
 import { VERBS } from './quickAdd';
 
-/** Types a v2 proposal may carry: the v1 set plus the two added by the intake loop. */
-export const PROPOSAL_TYPES = [...PROPOSED_TYPE, 'CRM candidate', 'looks done'] as const;
-export const CATEGORIES = ['application', 'contact', 'tool or plugin', 'task', 'not yet accounted for'] as const;
+/** Types a v2 proposal may carry: the v1 set plus CRM candidate and looks done. A v1 file keeps the seven manual types. */
+export const PROPOSAL_TYPES = PROPOSED_TYPE;
+export const CATEGORIES = CATEGORY;
 /** Domains that carry full content (BlueHealer) and domains that carry a stub only. `personal` is not a value: such items never enter the app. */
 export const STUB_DOMAINS = ['Vector Control', 'JHU'] as const;
-export const CONFIDENCE = ['low', 'medium', 'high'] as const;
+export const CONFIDENCE = CONFIDENCE_LEVELS;
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 export function isRealDate(s: string): boolean {
@@ -27,7 +27,7 @@ const ID = z.string().min(1).max(80);
 // ---------------------------------------------------------------- version 1 (frozen)
 const ProposalV1 = z.object({
   intakeId: z.number().int(),
-  type: z.enum(PROPOSED_TYPE),
+  type: z.enum(MANUAL_PROPOSED_TYPE),
   title: z.string().max(200),
   owner: z.enum(OWNERS).optional(),
   contributionType: z.enum(CONTRIBUTION).optional(),
@@ -112,7 +112,7 @@ export function titleIsVerbFirst(title: string): boolean {
 }
 
 // ---------------------------------------------------------------- v1 to v2
-const CATEGORY_FOR_V1: Record<(typeof PROPOSED_TYPE)[number], (typeof CATEGORIES)[number]> = {
+const CATEGORY_FOR_V1: Record<(typeof MANUAL_PROPOSED_TYPE)[number], (typeof CATEGORIES)[number]> = {
   task: 'task', 'CRM interaction': 'contact', 'application opportunity': 'application',
   intel: 'not yet accounted for', 'answer bank update': 'not yet accounted for', 'hub knowledge note': 'not yet accounted for', discard: 'not yet accounted for',
 };

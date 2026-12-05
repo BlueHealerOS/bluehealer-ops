@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { CONTRIBUTION, OWNERS, PROPOSED_TYPE } from '../schema/choices';
+import { CONTRIBUTION, MANUAL_PROPOSED_TYPE, OWNERS } from '../schema/choices';
 import type { IntakeItem } from './types';
 import { canLeaveInbox } from './tasks';
 import type { Task } from './types';
 
 export const ProposalSchema = z.object({
-  type: z.enum(PROPOSED_TYPE),
+  type: z.enum(MANUAL_PROPOSED_TYPE),
   title: z.string().max(200),
   owner: z.enum(OWNERS).optional(),
   contributionType: z.enum(CONTRIBUTION).optional(),
@@ -21,7 +21,7 @@ export function proposalFor(i: IntakeItem): Proposal {
   if (i.ProposalJson) {
     try { return ProposalSchema.parse(JSON.parse(i.ProposalJson)); } catch { /* fall through to manual */ }
   }
-  return { type: (PROPOSED_TYPE as readonly string[]).includes(i.ProposedType ?? '') ? (i.ProposedType as Proposal['type']) : 'task', title: i.Title, rationale: i.Rationale };
+  return { type: (MANUAL_PROPOSED_TYPE as readonly string[]).includes(i.ProposedType ?? '') ? (i.ProposedType as Proposal['type']) : 'task', title: i.Title, rationale: i.Rationale };
 }
 
 export interface Accepted { proposal: Proposal; milestoneId?: number; keyResultId?: number; personId?: number; date: string }

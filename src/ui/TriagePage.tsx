@@ -7,6 +7,7 @@ import { CRM_CONFIG } from '../crm/ui/CrmContext';
 import type { IntakeItem, MilestoneFull } from '../domain/types';
 import { proposalFor, resolveAcceptance, type Proposal } from '../domain/triage';
 import { etToday } from '../domain/time';
+import { isTriageOpen } from '../domain/lifecycle';
 import * as C from '../schema/choices';
 import { Empty, Loading, Select } from './parts';
 import { TRIAGE_OPEN_FILTER, triageStateLabel } from './nav';
@@ -15,7 +16,8 @@ import { TRIAGE_OPEN_FILTER, triageStateLabel } from './nav';
 export function TriagePage() {
   const q = useItems<IntakeItem>('Intake', TRIAGE_OPEN_FILTER);
   const ms = useItems<MilestoneFull>('Milestones');
-  const items = [...(q.data ?? [])].sort((a, b) => (b.ReceivedAt ?? '').localeCompare(a.ReceivedAt ?? ''));
+  const today = etToday(useNow());
+  const items = (q.data ?? []).filter((i) => isTriageOpen(i, today)).sort((a, b) => (b.ReceivedAt ?? '').localeCompare(a.ReceivedAt ?? ''));
   return (
     <section aria-labelledby="tri-h" className="space-y-3">
       <h1 id="tri-h" className="text-[1.75rem] md:text-display">Triage</h1>
@@ -79,7 +81,7 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
         {p.rationale && <p className="mt-1 text-sm text-ink-muted">Rationale: {p.rationale}</p>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select label="Type" value={p.type} options={C.PROPOSED_TYPE} onChange={(v) => set('type', v as Proposal['type'])} />
+        <Select label="Type" value={p.type} options={C.MANUAL_PROPOSED_TYPE} onChange={(v) => set('type', v as Proposal['type'])} />
         <div><label className="mb-1 block text-sm font-medium" htmlFor={`t-${item.id}`}>Title</label><input id={`t-${item.id}`} className="input" value={p.title} onChange={(e) => set('title', e.target.value)} /></div>
         {p.type === 'CRM interaction' && (
           <div><label className="mb-1 block text-sm font-medium" htmlFor={`p-${item.id}`}>Person</label><select id={`p-${item.id}`} className="input" value={personId ?? ''} onChange={(e) => setPersonId(e.target.value ? Number(e.target.value) : undefined)}><option value="">Choose…</option>{(crmPeople.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.Title}</option>)}</select></div>

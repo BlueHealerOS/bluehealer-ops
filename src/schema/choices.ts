@@ -19,7 +19,7 @@ export const TRACKS = [
 ] as const;
 // v2 board columns are Backlog, This week, In progress, Waiting and Done. Inbox and Next are kept so existing records stay valid until the migration has run.
 export const TASK_STATUS = ['Proposed', 'Inbox', 'Next', 'Backlog', 'This week', 'In progress', 'Waiting', 'Done', 'Dropped'] as const;
-export const TASK_KIND = ['Task', 'Decision'] as const;
+export const TASK_KIND = ['Task', 'Decision', 'Outreach'] as const;
 /** Only a founder closes a card, so `ClosedBy` holds a founder name, not a person column. */
 export const CLOSED_BY = ['Santiago', 'Jay'] as const;
 export const REQUEST_TYPE = ['Problem', 'Change', 'Idea'] as const;
@@ -45,9 +45,18 @@ export const OBJECTIVE_STATUS = ['draft', 'active', 'done', 'dropped'] as const;
 export const CONFIDENCE = ['on track', 'at risk', 'off track'] as const;
 export const FREQUENCY = ['weekly', 'monthly', 'quarterly'] as const;
 export const KPI_SOURCE = ['manual', 'computed'] as const;
-export const INTAKE_SOURCE = ['share sheet', 'email forward', 'meeting', 'quick add', 'Trello import', 'routine', 'app request'] as const;
-export const TRIAGE_STATE = ['New', 'Proposed', 'Accepted', 'Rejected', 'Converted'] as const;
-export const PROPOSED_TYPE = ['task', 'CRM interaction', 'intel', 'application opportunity', 'answer bank update', 'hub knowledge note', 'discard'] as const;
+export const INTAKE_SOURCE = ['share sheet', 'email forward', 'meeting', 'quick add', 'Trello import', 'routine', 'app request', 'routine find'] as const;
+// Intake lifecycle (docs/intake-loop/STAGE0-REPORT.md section 3). New and Proposed keep their meaning; Triaged, Registered and Matured are set by software
+// from the data; Accepted and Converted read as Pushed; Parked carries a RevisitDate; Rejected carries a ReasonNote. Values are only ever appended.
+export const TRIAGE_STATE = ['New', 'Proposed', 'Accepted', 'Rejected', 'Converted', 'Triaged', 'Registered', 'Matured', 'Parked'] as const;
+/** The seven types a founder may choose by hand in Triage (and the only types of a version 1 proposals file). */
+export const MANUAL_PROPOSED_TYPE = ['task', 'CRM interaction', 'intel', 'application opportunity', 'answer bank update', 'hub knowledge note', 'discard'] as const;
+/** Adds the two types that only a routine proposal can carry: a possible new contact, and a task that looks done. */
+export const PROPOSED_TYPE = [...MANUAL_PROPOSED_TYPE, 'CRM candidate', 'looks done'] as const;
+export const CATEGORY = ['application', 'contact', 'tool or plugin', 'task', 'not yet accounted for'] as const;
+/** `personal` is deliberately not a value: personal items never enter the app. Vector Control and JHU items are stubs only. */
+export const INTAKE_DOMAIN = ['BlueHealer', 'Vector Control', 'JHU'] as const;
+export const CONFIDENCE_LEVELS = ['low', 'medium', 'high'] as const;
 export const MEETING_KIND = ['Monday check-in', 'Wednesday vendor review', 'Friday checkout', 'ad hoc'] as const;
 export const LABEL_FACET = ['Track', 'Context', 'Effort', 'Relationship type', 'Tag', 'Workstream'] as const;
 export const SETTING_SCOPE = ['global', 'Santiago', 'Jay'] as const;

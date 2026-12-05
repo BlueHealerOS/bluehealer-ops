@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNow, useSettings, useTasks, type TaskItem } from './data';
 import { doneThisWeek, hygiene, proposeToday, proposed, thisWeek, waitingOnOthers } from '../domain/tasks';
 import { etToday } from '../domain/time';
+import { isTriageOpen } from '../domain/lifecycle';
 import type { IntakeItem } from '../domain/types';
 import { Icon } from './icons';
 import { CRM_SECTIONS, ENGINEERING_SECTIONS, TRIAGE_OPEN_FILTER, sidebarWorkspace } from './nav';
@@ -17,7 +18,7 @@ export function useNavCounts() {
   const tasks = useTasks().data ?? [];
   // Own cache key: the Triage page reads Intake fresh and must not inherit this count's cache.
   const { store } = useOps();
-  const intake = useQuery({ queryKey: ['nav', 'triage-count'], staleTime: 15_000, queryFn: () => store.items<IntakeItem>('Intake', { filter: TRIAGE_OPEN_FILTER }) }).data ?? [];
+  const intake = useQuery({ queryKey: ['nav', 'triage-count'], staleTime: 15_000, queryFn: () => store.items<IntakeItem>('Intake', { filter: TRIAGE_OPEN_FILTER }) }).data?.filter((i) => isTriageOpen(i, today)) ?? [];
   const mine = tasks.filter((t) => t.Owner === founder || t.Owner === 'Both');
   const h = hygiene(tasks, today, (t) => (t as TaskItem)._created?.slice(0, 10));
   const attention = h.unlinkedStrategic.length + h.staleInbox.length + h.undatedNext.length;
