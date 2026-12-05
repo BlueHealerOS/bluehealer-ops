@@ -7,5 +7,5 @@
 - [ ] No em-dashes
 
 ## EA impact
-<!-- Keep one line. The daily EA sync reads it (ea/decisions/0001 in ssanchezr99/santiago-hq). -->
+<!-- Keep one line. The daily EA sync reads it (see the owner's private EA registry). -->
 EA impact: none | new component | retired component | rule change | decision
