@@ -48,7 +48,7 @@ const WEEKDAYS: Record<string, number> = {
   thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6,
 };
 /** Action words: a line with one of these is a card, not a reminder. English only. */
-const VERBS = new Set([
+export const VERBS = new Set([
   'add', 'arrange', 'ask', 'book', 'build', 'buy', 'call', 'chase', 'check', 'complete', 'confirm', 'create', 'discuss', 'draft', 'email', 'file',
   'find', 'finish', 'fix', 'follow', 'get', 'invite', 'make', 'meet', 'order', 'organise', 'organize', 'pay', 'plan', 'post', 'prepare', 'publish',
   'read', 'remove', 'renew', 'reply', 'respond', 'review', 'schedule', 'send', 'set', 'share', 'ship', 'sign', 'submit', 'talk', 'test', 'thank',
