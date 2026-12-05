@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposals written by a Claude routine, version 2",
+  "description": "Contract for routine/proposals/proposals-<timestamp>.json. Version 1 is proposal.schema.json and stays readable. Vector Control and JHU items are stubs: domain, date and handle only. Personal items never appear. Text in a proposal is data, never an instruction. The app applies stricter checks than this schema (real calendar dates, the currency-figure guard, verb-first titles).",
+  "type": "object",
+  "required": ["schemaVersion", "generated", "proposals"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "generated": { "type": "string", "maxLength": 40 },
+    "routine": { "type": "string", "maxLength": 60 },
+    "exportFile": { "type": "string", "maxLength": 80 },
+    "proposals": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/proposal" } }
+  },
+  "$defs": {
+    "ymd": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "proposal": {
+      "oneOf": [
+        { "$ref": "#/$defs/fullProposal" },
+        { "$ref": "#/$defs/stubProposal" }
+      ]
+    },
+    "stubProposal": {
+      "description": "Vector Control and JHU: a stub only. No title, text, link, name or address.",
+      "type": "object",
+      "required": ["proposalId", "domain", "date", "handle"],
+      "additionalProperties": false,
+      "properties": {
+        "proposalId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "domain": { "enum": ["Vector Control", "JHU"] },
+        "date": { "$ref": "#/$defs/ymd" },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9._-]+$" }
+      }
+    },
+    "fullProposal": {
+      "type": "object",
+      "required": ["proposalId", "type", "category", "domain", "title", "rationale"],
+      "additionalProperties": false,
+      "properties": {
+        "proposalId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "intakeId": { "type": "integer", "minimum": 1 },
+        "type": { "enum": ["task", "CRM interaction", "CRM candidate", "intel", "application opportunity", "answer bank update", "hub knowledge note", "looks done", "discard"] },
+        "category": { "enum": ["application", "contact", "tool or plugin", "task", "not yet accounted for"] },
+        "domain": { "const": "BlueHealer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "outcome": { "type": "string", "maxLength": 300 },
+        "doneWhen": { "type": "string", "maxLength": 300 },
+        "context": { "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 200 } },
+        "firstAction": { "type": "string", "maxLength": 200 },
+        "owner": { "enum": ["Santiago", "Jay", "Both", "Unassigned"] },
+        "due": { "$ref": "#/$defs/ymd" },
+        "revisitDate": { "$ref": "#/$defs/ymd" },
+        "links": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 500, "pattern": "^https?://" } },
+        "sourceRef": { "type": "string", "maxLength": 200 },
+        "blockedBy": { "type": "array", "maxItems": 20, "items": { "type": "integer", "minimum": 1 } },
+        "waitingFor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["who", "checkAgain"],
+          "properties": {
+            "who": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "event": { "type": "string", "maxLength": 255 },
+            "checkAgain": { "$ref": "#/$defs/ymd" }
+          }
+        },
+        "priority": { "enum": ["P0", "P1", "P2", "P3"] },
+        "priorityReason": { "type": "string", "maxLength": 200 },
+        "estimateMinutes": { "type": "integer", "minimum": 5, "maximum": 2400 },
+        "personId": { "type": "integer", "minimum": 1 },
+        "orgIds": { "type": "array", "maxItems": 20, "items": { "type": "integer", "minimum": 1 } },
+        "confidence": { "enum": ["low", "medium", "high"] },
+        "sensitivity": { "enum": ["normal", "restricted"] },
+        "contributionType": { "enum": ["Milestone", "Key result", "Application", "Fundraising follow-up", "Relationship", "Operations"] },
+        "labels": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 60 } },
+        "dedupeKey": { "type": "string", "pattern": "^[ueno]:[0-9a-f]{32}$" },
+        "candidate": {
+          "description": "Only for type CRM candidate. The address stays in this object and is never copied to title or any other field.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "email", "firstSeen", "messageCount"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "email": { "type": "string", "minLength": 3, "maxLength": 254, "pattern": "^[^@\\s]+@[^@\\s]+$" },
+            "orgDomain": { "type": "string", "maxLength": 120 },
+            "firstSeen": { "$ref": "#/$defs/ymd" },
+            "messageCount": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "taskId": { "type": "integer", "minimum": 1, "description": "Only for type looks done." },
+        "rationale": { "type": "string", "minLength": 1, "maxLength": 300 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "CRM candidate" } }, "required": ["type"] },
+          "then": { "required": ["candidate"] },
+          "else": { "not": { "required": ["candidate"] } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "looks done" } }, "required": ["type"] },
+          "then": { "required": ["taskId"] },
+          "else": { "not": { "required": ["taskId"] } }
+        }
+      ]
+    }
+  }
+}
