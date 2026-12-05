@@ -72,6 +72,8 @@ export interface Milestone {
 export interface Person {
   id: number;
   Title: string;
+  /** Salted hashes of the person's addresses, written by the app only (intake loop S5). Space separated. Never an address. */
+  EmailKeys?: string;
   NextFollowUp?: string;
   LastContact?: string;
   CadenceDays?: number;

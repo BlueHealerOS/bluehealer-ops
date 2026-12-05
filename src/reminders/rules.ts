@@ -113,14 +113,46 @@ export function buildDigest(input: RuleInput, today: string, founder: Founder, n
   };
 }
 
-/** Reference routine export (what the F4 flow writes). Titles, ids and owners only; restricted excluded. */
-export function buildRoutineExport(input: RuleInput & { intake?: { id: number; Title: string; Raw?: string; Sensitivity?: string; ReminderOptIn?: boolean; TriageState?: string }[] }) {
+/** A dedupe key as the app writes it: prefix, colon, 32 hex characters. Anything else is dropped, so an address pasted into a key column never reaches a file. */
+export const KEY_PATTERN = /^[ueno]:[0-9a-f]{32}$/;
+const EMAIL_KEY = /^e:[0-9a-f]{32}$/;
+/** The salt the app keeps in the Settings row dedupeSalt: hexadecimal only. */
+const SALT = /^[0-9a-f]{32,128}$/;
+export const parseKeyList = (s: string | undefined) => [...new Set((s ?? '').split(/[\s,;]+/).filter((k) => EMAIL_KEY.test(k)))].sort();
+
+export type SuppressedState = 'Rejected' | 'Parked' | 'Pushed';
+export interface ExportIntake extends Shareable { id: number; Title: string; Raw?: string; TriageState?: string; Category?: string; Domain?: string; DedupeKey?: string; RevisitDate?: string }
+const OPEN_FOR_ROUTINE = new Set(['New', 'Triaged', 'Registered']);
+const SUPPRESSING: Record<string, SuppressedState> = { Rejected: 'Rejected', Parked: 'Parked', Accepted: 'Pushed', Converted: 'Pushed' };
+
+/**
+ * Reference routine export (what the F4 flow writes), version 2. Titles, ids and owners only; restricted excluded.
+ * New in v2 (intake loop S4): the salt, `emailKeys` per person, `suppressed` (keys of rejected, parked and pushed finds: no title, no address, no reason),
+ * and open intake rows with their category and domain so a routine can mature them. Rows of another domain (Vector Control, JHU) are never exported.
+ * The keys are computed by the app, never by the flow; this function only filters and copies them.
+ */
+export function buildRoutineExport(input: RuleInput & { intake?: ExportIntake[]; salt?: string; today?: string }) {
   const slim = <T extends { id: number; Title: string; Owner?: string } & Shareable>(xs: T[] | undefined) =>
     (xs ?? []).filter(isShareable).map((x) => ({ id: x.id, title: x.Title, owner: x.Owner ?? 'Unassigned' }));
+  const salt = input.salt && SALT.test(input.salt) ? input.salt : null;
+  const intake = (input.intake ?? []).filter(isShareable);
+  const suppressed = new Map<string, { key: string; state: SuppressedState; revisitDate?: string }>();
+  for (const i of intake) {
+    const state = SUPPRESSING[i.TriageState ?? ''];
+    if (!state || !i.DedupeKey || !KEY_PATTERN.test(i.DedupeKey)) continue;
+    // A parked item stops suppressing on its revisit date, when it returns to Triage.
+    if (state === 'Parked' && i.RevisitDate && input.today && i.RevisitDate.slice(0, 10) <= input.today) continue;
+    if (!suppressed.has(i.DedupeKey)) suppressed.set(i.DedupeKey, { key: i.DedupeKey, state, ...(state === 'Parked' && i.RevisitDate ? { revisitDate: i.RevisitDate.slice(0, 10) } : {}) });
+  }
   return {
+    schemaVersion: 2 as const,
+    salt,
     tasks: input.tasks.filter((t) => !['Done', 'Dropped'].includes(t.Status) && isShareable(t)).map((t) => ({ id: t.id, title: t.Title, owner: t.Owner ?? 'Unassigned', status: t.Status, due: t.DueDate })),
     milestones: slim(input.milestones),
-    people: slim(input.people),
-    intake: (input.intake ?? []).filter((i) => i.TriageState === 'New' && isShareable(i)).map((i) => ({ id: i.id, title: i.Title, raw: i.Raw })),
+    people: (input.people ?? []).filter(isShareable).map((p) => ({ id: p.id, title: p.Title, owner: p.Owner ?? 'Unassigned', emailKeys: salt ? parseKeyList(p.EmailKeys) : [] })),
+    intake: intake
+      .filter((i) => OPEN_FOR_ROUTINE.has(i.TriageState ?? '') && (!i.Domain || i.Domain === 'BlueHealer'))
+      .map((i) => ({ id: i.id, title: i.Title, raw: i.Raw, state: i.TriageState!, category: i.Category ?? 'not yet accounted for', domain: 'BlueHealer' as const })),
+    suppressed: [...suppressed.values()].sort((a, b) => a.key.localeCompare(b.key)),
   };
 }

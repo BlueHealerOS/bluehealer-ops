@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "export.v2.schema.json",
+  "title": "Routine export, version 2",
+  "description": "What the F4 flow writes to routine/export-<date>.json. Ids, titles and owners only, plus salted keys. No address, no reason text, no restricted record, nothing of another domain. Reference implementation: buildRoutineExport in src/reminders/rules.ts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "generated", "salt", "tasks", "milestones", "people", "intake", "suppressed"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "generated": { "type": "string", "maxLength": 40 },
+    "salt": { "type": ["string", "null"], "pattern": "^[0-9a-f]{32,128}$" },
+    "tasks": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "title", "owner", "status"], "properties": { "id": { "type": "integer" }, "title": { "type": "string" }, "owner": { "type": "string" }, "status": { "type": "string" }, "due": { "type": ["string", "null"] } } } },
+    "milestones": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "title", "owner"], "properties": { "id": { "type": "integer" }, "title": { "type": "string" }, "owner": { "type": "string" } } } },
+    "people": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "title", "owner", "emailKeys"], "properties": { "id": { "type": "integer" }, "title": { "type": "string" }, "owner": { "type": "string" }, "emailKeys": { "type": "array", "items": { "type": "string", "pattern": "^e:[0-9a-f]{32}$" } } } } },
+    "intake": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "title", "state", "category", "domain"], "properties": { "id": { "type": "integer" }, "title": { "type": "string" }, "raw": { "type": "string" }, "state": { "enum": ["New", "Triaged", "Registered"] }, "category": { "enum": ["application", "contact", "tool or plugin", "task", "not yet accounted for"] }, "domain": { "const": "BlueHealer" } } } },
+    "suppressed": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["key", "state"], "properties": { "key": { "type": "string", "pattern": "^[ueno]:[0-9a-f]{32}$" }, "state": { "enum": ["Rejected", "Parked", "Pushed"] }, "revisitDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" } } } }
+  }
+}
