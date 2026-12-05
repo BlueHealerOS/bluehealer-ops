@@ -1,12 +1,24 @@
 import { CRM_SECTIONS } from '../../ui/nav';
 import { useHashRoute } from '../../ui/router';
+import { useEffect } from 'react';
+import { takePersonDraft } from '../../ui/outreach';
 import { CrmProvider } from './CrmContext';
+import { useCrm } from './crmCtx';
 import { ExportView } from './ExportView';
 import { NeedsAttention } from './NeedsAttention';
 import { OrgPage, OrganizationsView } from './OrganizationsView';
 import { PeopleView } from './PeopleView';
 import { ProfilePage } from './ProfilePage';
 import { TodayView } from './TodayView';
+
+/** Opens the prefilled person form when a closed outreach task asked for one. Nothing is saved until the founder presses Save. */
+function DraftOpener() {
+  const { openSheet } = useCrm();
+  const { segments } = useHashRoute();
+  const where = segments.join('/');
+  useEffect(() => { const draft = takePersonDraft(); if (draft) openSheet({ kind: 'person', draft }); }, [where]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
 
 /** The CRM tab. Routes live under #/crm/. */
 export function CrmWorkspace() {
@@ -20,6 +32,7 @@ export function CrmWorkspace() {
         {CRM_SECTIONS.map(([k, label]) => <a key={k} href={`#/crm/${k}`} aria-current={current === k ? 'page' : undefined} className={`btn whitespace-nowrap ${current === k ? 'btn-primary' : ''}`}>{label}</a>)}
       </nav>
       <CrmProvider>
+        <DraftOpener />
         {view === 'people' ? <PeopleView />
           : view === 'organizations' ? <OrganizationsView />
           : view === 'attention' ? <NeedsAttention />

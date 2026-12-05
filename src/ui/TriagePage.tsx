@@ -94,6 +94,7 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
         const a = document.createElement('a'); a.href = url; a.download = `${p.title.replace(/[^A-Za-z0-9 ]/g, '').trim() || 'note'}.md`; a.click(); URL.revokeObjectURL(url);
         await w.update('Intake', item.id, r.fields);
       } else {
+        if (r.list === 'Intake' && Object.keys(r.fields).length === 0) { setMsg(r.note); return; }
         await w.update('Intake', item.id, r.fields);
         if (r.list === 'Intake') setMsg(r.note);
       }
@@ -165,10 +166,12 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
       </div>
       {msg && <p role="status" className="text-sm text-amber-900">{msg}</p>}
       <div className="flex flex-wrap items-end gap-2">
-        <button className="btn btn-primary" disabled={busy || isCandidate} onClick={() => void accept()}>Accept</button>
+        <button className="btn btn-primary" disabled={busy} onClick={() => void accept()}>{isCandidate ? 'Accept as outreach task' : 'Accept'}</button>
         {decideUi}
       </div>
-      {isCandidate && <p className="text-sm text-ink-muted">Possible new contact. Accepting arrives with the contact stage; for now you can park or reject it.</p>}
+      {isCandidate && p.candidate && (
+        <p className="text-sm text-ink-muted">Possible new contact: {p.candidate.name}{p.candidate.orgDomain ? `, ${p.candidate.orgDomain}` : ''}{p.candidate.messageCount ? `, ${p.candidate.messageCount} message${p.candidate.messageCount === 1 ? '' : 's'}` : ''}. Accepting creates an outreach task; the person is added to CRM only when you close that task and save the form. Nothing is sent.</p>
+      )}
     </li>
   );
 }

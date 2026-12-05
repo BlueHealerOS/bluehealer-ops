@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATEGORY, CONFIDENCE_LEVELS, CONTRIBUTION, INTAKE_DOMAIN, OWNERS, PRIORITY, PROPOSED_TYPE, SENSITIVITY } from '../schema/choices';
 import { parseStoredProposal } from './proposal';
+import { outreachDescription, outreachTitle } from './outreach';
 import type { IntakeItem } from './types';
 import { canLeaveInbox } from './tasks';
 import type { Task } from './types';
@@ -31,6 +32,8 @@ export const ProposalSchema = z.object({
   personId: z.number().int().optional(),
   waitingFor: z.object({ who: z.string(), event: z.string().optional(), checkAgain: z.string() }).optional(),
   revisitDate: z.string().optional(),
+  // A contact candidate: held in the form only. The address is never copied to a task.
+  candidate: z.object({ name: z.string(), email: z.string().optional(), orgDomain: z.string().optional(), firstSeen: z.string().optional(), messageCount: z.number().optional() }).optional(),
 });
 export type Proposal = z.infer<typeof ProposalSchema>;
 
@@ -58,6 +61,14 @@ export function resolveAcceptance(i: IntakeItem, a: Accepted): TriageResult {
   const p = a.proposal;
   const base = { Sensitivity: i.Sensitivity ?? 'normal' };
   switch (p.type) {
+    case 'CRM candidate': {
+      // A find in the contact category becomes an outreach task. The person is created later, when a founder closes the task and saves the form.
+      if (!p.candidate) return { list: 'Intake', fields: {}, note: 'This candidate has no name to reach out to.' };
+      return { list: 'Tasks', fields: {
+        ...base, Title: outreachTitle(p.candidate.name), Status: a.boardReady ? 'Backlog' : 'Inbox', Kind: 'Outreach', Source: 'intake', Owner: p.owner ?? 'Unassigned',
+        Description: outreachDescription(p.candidate), Domain: 'BlueHealer', Confidence: p.confidence, IntakeId: a.intakeId ?? i.id, PriorityReason: p.priorityReason, Priority: p.priority,
+      } };
+    }
     case 'task': {
       const draft: Task = { id: 0, Title: p.title, Status: 'Inbox', ContributionType: p.contributionType, MilestoneLookupId: a.milestoneId, KeyResultLookupId: a.keyResultId, PersonLookupId: a.personId };
       const ready = !!p.contributionType && canLeaveInbox(draft).ok;
@@ -67,7 +78,7 @@ export function resolveAcceptance(i: IntakeItem, a: Accepted): TriageResult {
         : p.links?.length ? p.links.join('\n') : undefined;
       const ids = (xs?: number[]) => (xs?.length ? `;${xs.join(';')};` : undefined);
       return { list: 'Tasks', fields: {
-        ...base, Title: p.title, Status: a.boardReady && v2 ? 'Backlog' : ready ? 'Next' : 'Inbox', Source: 'intake', Owner: p.owner ?? 'Unassigned',
+        ...base, Title: p.title, Status: a.boardReady && v2 ? 'Backlog' : ready ? 'Next' : 'Inbox', ...(p.category === 'contact' ? { Kind: 'Outreach' } : {}), Source: 'intake', Owner: p.owner ?? 'Unassigned',
         ContributionType: p.contributionType, MilestoneLookupId: a.milestoneId, KeyResultLookupId: a.keyResultId, PersonLookupId: a.personId ?? p.personId,
         DueDate: p.due, Labels: (p.labels ?? []).join('; ') || undefined, Description: description,
         ...(v2 ? {

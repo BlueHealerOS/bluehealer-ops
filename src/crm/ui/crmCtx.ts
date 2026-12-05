@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import type { CrmOrg, CrmPerson, Owner, RankingConfig, Stage } from '../model/types.ts';
 import type { WithEtag } from '../graph/mappers.ts';
 import type { MergeChoices } from '../model/merge.ts';
+import type { PersonDraft } from '../../domain/outreach.ts';
 import type { CrmData, CrmService, LogResult, NewInteraction, NewPerson } from '../service.ts';
 
 type Person = WithEtag<CrmPerson>;
@@ -11,7 +12,7 @@ type Person = WithEtag<CrmPerson>;
 export type SheetState =
   | { kind: 'log'; personId?: number }
   | { kind: 'snooze'; person: Person }
-  | { kind: 'person'; person?: Person; organizationId?: number }
+  | { kind: 'person'; person?: Person; organizationId?: number; draft?: PersonDraft }
   | { kind: 'org' }
   | { kind: 'orgParent'; orgId: number }
   | { kind: 'orgDelete'; orgId: number }

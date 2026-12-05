@@ -1,3 +1,4 @@
+import type { PersonDraft } from '../../domain/outreach.ts';
 import { useMemo, useState } from 'react';
 import { navigate } from '../../ui/router';
 import { findPersonDuplicates, type PersonDuplicate } from '../model/dedupe.ts';
@@ -37,17 +38,17 @@ const Group = ({ title, children }: { title: string; children: React.ReactNode }
 );
 
 /** Add person (four required fields, the rest under More) and Edit person (every field). */
-export function PersonSheet({ person, organizationId, onClose }: { person?: Person; organizationId?: number; onClose: () => void }) {
+export function PersonSheet({ person, organizationId, draft, onClose }: { person?: Person; organizationId?: number; draft?: PersonDraft; onClose: () => void }) {
   const { data, founder, actions, notify, reload, cfg, today } = useCrm();
   const edit = !!person;
   const hasParts = !!(person?.firstName || person?.lastName);
   const [name, setName] = useState(person?.name ?? '');
-  const [first, setFirst] = useState(person?.firstName ?? '');
-  const [last, setLast] = useState(person?.lastName ?? '');
+  const [first, setFirst] = useState(person?.firstName ?? draft?.firstName ?? '');
+  const [last, setLast] = useState(person?.lastName ?? draft?.lastName ?? '');
   const [org, setOrg] = useState(String(person?.organizationId ?? organizationId ?? ''));
   const [rel, setRel] = useState(person?.relationshipType ?? '');
   const [owner, setOwner] = useState<Owner>(person?.owner ?? founder);
-  const [email, setEmail] = useState(person?.email ?? '');
+  const [email, setEmail] = useState(person?.email ?? draft?.email ?? '');
   const [importance, setImportance] = useState(String(person?.importance ?? cfg.defaultImportance));
   const [comfort, setComfort] = useState(person?.comfort ? String(person.comfort) : '');
   const [stage, setStage] = useState<Stage>(person?.stage ?? 'Active');
@@ -111,6 +112,8 @@ export function PersonSheet({ person, organizationId, onClose }: { person?: Pers
       const r = await actions.addPerson(input, { allowDuplicate });
       if (!r.person) { setDups(r.duplicates); return; }
       notify(end(`${r.person.name} added`));
+      // The outreach is done, so the contact is logged against the new person. A failure here never undoes the save.
+      if (draft) { try { await actions.logContact({ personIds: [r.person.id], summary: draft.taskTitle.slice(0, 200), type: 'message', direction: 'outbound', date: today }); } catch { notify('The person was added. Please log the contact by hand.'); } }
       onClose();
       navigate(`/crm/person/${r.person.id}`);
     } catch (err) { setError(messageOf(err)); setConflict(err instanceof ConflictError); } finally { setBusy(false); }
