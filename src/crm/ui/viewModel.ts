@@ -6,13 +6,13 @@ import { isTeam } from '../model/team.ts';
 import { descendantIds } from '../model/orgTree.ts';
 import type { CrmInteraction, CrmOrg, CrmPerson, Owner, RankingConfig } from '../model/types.ts';
 
-export interface PeopleFilters { search: string; organizationId?: number; relationshipType?: string; owner?: Owner; stage?: string; importance?: number; newsletterStatus?: string }
+export interface PeopleFilters { search: string; organizationId?: number; relationshipType?: string; owner?: Owner; stage?: string; importance?: number; newsletterStatus?: string; tag?: string; emailStatus?: string; currentCity?: string; currentCountry?: string }
 export const emptyFilters = (): PeopleFilters => ({ search: '' });
 
 export const orgNameOf = (orgs: CrmOrg[], id: number | undefined): string => orgs.find((o) => o.id === id)?.name ?? '';
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
-/** Search covers name, the name used in greetings, organization, and every email address. Filters combine with AND. Sorted by name. A blank newsletter status counts as not subscribed. */
+/** Search covers name, the name used in greetings, organization, every email address, tags, country and current city. Filters combine with AND. Sorted by name. A blank newsletter status counts as not subscribed. */
 export function filterPeople(people: CrmPerson[], orgs: CrmOrg[], f: PeopleFilters): CrmPerson[] {
   const q = f.search.trim().toLowerCase();
   return people
@@ -22,8 +22,19 @@ export function filterPeople(people: CrmPerson[], orgs: CrmOrg[], f: PeopleFilte
       && (!f.stage || p.stage === f.stage)
       && (f.importance === undefined || (p.importance ?? 3) === f.importance)
       && (!f.newsletterStatus || (p.newsletterStatus ?? 'not subscribed') === f.newsletterStatus)
-      && (!q || `${p.name} ${p.goesBy ?? ''} ${p.firstName ?? ''} ${p.lastName ?? ''} ${orgNameOf(orgs, p.organizationId)} ${p.email ?? ''} ${p.otherEmails ?? ''}`.toLowerCase().includes(q)))
+      && (!f.tag || (p.tags ?? []).some((t) => t.toLowerCase() === f.tag!.toLowerCase()))
+      && (!f.emailStatus || p.emailStatus === f.emailStatus)
+      && (!f.currentCity || (p.currentCity ?? '').toLowerCase() === f.currentCity.toLowerCase())
+      && (!f.currentCountry || (p.currentCountry ?? '').toLowerCase() === f.currentCountry.toLowerCase())
+      && (!q || `${p.name} ${p.goesBy ?? ''} ${p.firstName ?? ''} ${p.lastName ?? ''} ${orgNameOf(orgs, p.organizationId)} ${p.email ?? ''} ${p.otherEmails ?? ''} ${(p.tags ?? []).join(' ')} ${p.country ?? ''} ${p.currentCity ?? ''}`.toLowerCase().includes(q)))
     .sort(byName);
+}
+
+/** The distinct non-blank values people hold for one field, for a filter list: case-insensitive, first spelling kept, sorted. */
+export function distinctValues(people: CrmPerson[], pick: (p: CrmPerson) => string | string[] | undefined): string[] {
+  const seen = new Map<string, string>();
+  for (const p of people) { const v = pick(p); for (const s of Array.isArray(v) ? v : [v]) { const t = s?.trim(); if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t); } }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
 /** Parses the legacy redirect query (for example "relationship=investor") into filters. Unknown keys are ignored. */
@@ -32,6 +43,7 @@ export function filtersFromQuery(query: string): PeopleFilters {
   const f = emptyFilters();
   if (q.get('relationship')) f.relationshipType = q.get('relationship')!;
   if (q.get('newsletter')) f.newsletterStatus = q.get('newsletter')!;
+  if (q.get('tag')) f.tag = q.get('tag')!;
   return f;
 }
 

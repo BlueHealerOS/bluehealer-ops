@@ -37,10 +37,15 @@ const PEOPLE_COLUMNS: PeopleColumn[] = [
   { header: 'mutual_connections_note', value: (p) => lines(p.mutualConnectionsNote) }, { header: 'source', value: (p) => p.source }, { header: 'location', value: (p) => p.location },
   { header: 'time_zone', value: (p) => p.timeZone }, { header: 'preferred_language', value: (p) => p.preferredLanguage }, { header: 'last_verified', value: (p) => p.lastVerified },
   { header: 'specialty', value: (p) => (p.specialty ?? []).join('; ') }, { header: 'newsletter_status', value: (p) => p.newsletterStatus ?? 'not subscribed' },
+  { header: 'last_contact_date', value: (p) => p.lastContactDate }, { header: 'last_contact_type', value: (p) => p.lastContactType }, { header: 'tags', value: (p) => (p.tags ?? []).join('; ') },
+  { header: 'next_action', value: (p) => p.nextAction }, { header: 'next_action_date', value: (p) => p.nextActionDate }, { header: 'email_status', value: (p) => p.emailStatus },
+  { header: 'country', value: (p) => p.country }, { header: 'hub_path', value: (p) => p.hubPath },
   { header: 'other_emails', personal: true, value: (p) => lines(p.otherEmails) }, { header: 'personal_phone', personal: true, value: (p) => p.personalPhone },
   { header: 'whatsapp', personal: true, value: (p) => p.whatsApp }, { header: 'assistant', personal: true, value: (p) => p.assistant },
   { header: 'birthday', personal: true, value: (p) => p.birthday }, { header: 'mailing_address', personal: true, value: (p) => p.mailingAddress },
   { header: 'personal_context', personal: true, value: (p) => p.personalContext },
+  // Where a person is now is personal data (D35): behind includePersonal.
+  { header: 'current_city', personal: true, value: (p) => p.currentCity }, { header: 'current_state', personal: true, value: (p) => p.currentState }, { header: 'current_country', personal: true, value: (p) => p.currentCountry },
 ];
 /** Columns left out of the weekly People CSV unless "Include personal fields" is ticked. */
 export const PERSONAL_PEOPLE_COLUMNS = PEOPLE_COLUMNS.filter((c) => c.personal).map((c) => c.header);

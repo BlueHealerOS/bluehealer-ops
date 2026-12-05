@@ -6,6 +6,7 @@ import { downloadText } from './download';
 import { useCrm } from './crmCtx';
 import { greeting } from '../model/names.ts';
 import { noteLines } from '../model/merge.ts';
+import { isTeam } from '../model/team.ts';
 import { fmtDate } from './parts';
 import { interactionsOf, orgNameOf, safeHttpUrl } from './viewModel';
 
@@ -40,6 +41,8 @@ export function ProfilePage({ id }: { id: number }) {
         <div>
           <h1 id="person-h" className="text-[1.75rem] md:text-display">{p.name}</h1>
           <p className="text-sm text-ink-muted"><a className="underline" href={`#/crm/org/${p.organizationId}`}>{orgNameOf(data.orgs, p.organizationId)}</a>, {p.relationshipType}</p>
+          {isTeam(p) && <p className="mt-1"><span className="chip">BlueHealer team: left out of Today and reminders</span></p>}
+          {!!p.tags?.length && <ul className="mt-1 flex flex-wrap gap-1" aria-label="Tags">{p.tags.map((t) => <li key={t} className="chip">{t}</li>)}</ul>}
           {p.sensitivity === 'Restricted' && <p className="mt-1"><span className="chip chip-danger">Restricted: left out of Today and indicators</span></p>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -64,18 +67,19 @@ export function ProfilePage({ id }: { id: number }) {
       </Group>
       <Group id="work-h" title="Work" empty={false}>
         <div className="flex justify-between gap-3 py-1 text-sm"><dt className="text-ink-muted">Organization</dt><dd className="text-right font-medium"><a className="underline" href={`#/crm/org/${p.organizationId}`}>{orgNameOf(data.orgs, p.organizationId)}</a></dd></div>
-        {item('Job title', p.jobTitle)}{lineItem('Also affiliated', p.alsoAffiliated)}
+        {item('Job title', p.jobTitle)}{lineItem('Also affiliated', p.alsoAffiliated)}{item('Hub note path', p.hubPath)}
       </Group>
-      <Group id="contact-h" title="Contact" empty={![p.email, p.otherEmails, p.workPhone, p.personalPhone, p.whatsApp, p.preferredChannel, p.linkedIn, p.profileLinks].some(Boolean)}>
-        {item('Email', p.email)}{lineItem('Other emails', p.otherEmails)}{item('Work phone', p.workPhone)}{item('Personal phone', p.personalPhone)}{item('WhatsApp', p.whatsApp)}
+      <Group id="contact-h" title="Contact" empty={![p.email, p.emailStatus, p.otherEmails, p.workPhone, p.personalPhone, p.whatsApp, p.preferredChannel, p.linkedIn, p.profileLinks].some(Boolean)}>
+        {item('Email', p.email)}{item('Email status', p.emailStatus)}{lineItem('Other emails', p.otherEmails)}{item('Work phone', p.workPhone)}{item('Personal phone', p.personalPhone)}{item('WhatsApp', p.whatsApp)}
         {item('Preferred channel', p.preferredChannel)}
         {p.linkedIn && <div className="flex justify-between gap-3 py-1 text-sm"><dt className="text-ink-muted">LinkedIn</dt><dd className="text-right font-medium">{linkOrText(p.linkedIn)}</dd></div>}
         {p.profileLinks && <div className="flex justify-between gap-3 py-1 text-sm"><dt className="text-ink-muted">Profile links</dt><dd className="space-y-0.5 text-right font-medium">{noteLines(p.profileLinks).map((l) => <div key={l}>{linkOrText(l)}</div>)}</dd></div>}
       </Group>
-      <Group id="context-h" title="Context" empty={![p.shortBio, p.notes, p.mutualConnectionIds?.length, p.mutualConnectionsNote, p.birthday, p.source, p.location, p.timeZone, p.preferredLanguage, p.lastVerified, p.assistant, p.specialty?.length, p.mailingAddress, p.personalContext].some(Boolean)}>
+      <Group id="context-h" title="Context" empty={![p.shortBio, p.notes, p.mutualConnectionIds?.length, p.mutualConnectionsNote, p.birthday, p.source, p.location, p.country, p.currentCity, p.currentState, p.currentCountry, p.timeZone, p.preferredLanguage, p.lastVerified, p.assistant, p.specialty?.length, p.mailingAddress, p.personalContext].some(Boolean)}>
         {item('Short bio', p.shortBio)}{item('Notes', p.notes)}
         {!!p.mutualConnectionIds?.length && <div className="flex justify-between gap-3 py-1 text-sm"><dt className="text-ink-muted">Mutual connections</dt><dd className="text-right font-medium">{p.mutualConnectionIds.map((id, i) => <span key={id}>{i > 0 && ', '}{data.people.some((x) => x.id === id) ? <a className="underline" href={`#/crm/person/${id}`}>{nameOf(id)}</a> : 'Unknown'}</span>)}</dd></div>}
-        {lineItem('Mutual connections note', p.mutualConnectionsNote)}{item('Birthday', p.birthday)}{item('Source', p.source)}{item('Location', p.location)}{item('Time zone', p.timeZone)}
+        {lineItem('Mutual connections note', p.mutualConnectionsNote)}{item('Birthday', p.birthday)}{item('Source', p.source)}{item('Location', p.location)}{item('Country', p.country)}
+        {item('Current city', p.currentCity)}{item('Current state', p.currentState)}{item('Current country', p.currentCountry)}{item('Time zone', p.timeZone)}
         {item('Preferred language', p.preferredLanguage)}{item('Last verified', p.lastVerified)}{item('Assistant', p.assistant)}{item('Specialty', p.specialty?.join(', '))}
         <div className="flex justify-between gap-3 py-1 text-sm"><dt className="text-ink-muted">Newsletter status</dt><dd className="text-right font-medium">{p.newsletterStatus ?? 'not subscribed'}{p.newsletterStatus === 'unsubscribed' ? ' (do not add to any mailing)' : ''}</dd></div>
         {item('Mailing address', p.mailingAddress)}{item('Personal context', p.personalContext)}
@@ -84,7 +88,7 @@ export function ProfilePage({ id }: { id: number }) {
         <h2 id="details-h" className="mb-1 text-base font-semibold">Relationship</h2>
         <dl className="divide-y divide-hairline">
           {row('Relationship type', p.relationshipType)}{row('Owner', p.owner)}{row('Stage', p.stage)}{row('Importance', p.importance ?? cfg.defaultImportance)}{row('Comfort', p.comfort)}
-          {row('Agreed check-in', p.agreedCheckIn)}{row('Last two-way contact', fmtDate(p.lastTwoWayAt))}{row('Last touch', fmtDate(p.lastTouchAt))}{row('Sensitivity', p.sensitivity)}
+          {row('Agreed check-in', p.agreedCheckIn)}{row('Imported last contact', p.lastContactDate ? `${fmtDate(p.lastContactDate)}${p.lastContactType ? `, ${p.lastContactType}` : ''}` : p.lastContactType)}{row('Next action', p.nextAction ? `${p.nextAction}${p.nextActionDate ? ` (${fmtDate(p.nextActionDate)})` : ''}` : p.nextActionDate ? fmtDate(p.nextActionDate) : undefined)}{row('Last two-way contact', fmtDate(p.lastTwoWayAt))}{row('Last touch', fmtDate(p.lastTouchAt))}{row('Sensitivity', p.sensitivity)}
         </dl>
       </section>
       <section aria-labelledby="hist-h" className="space-y-2">
