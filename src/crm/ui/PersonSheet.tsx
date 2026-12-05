@@ -3,7 +3,7 @@ import { navigate } from '../../ui/router';
 import { findPersonDuplicates, type PersonDuplicate } from '../model/dedupe.ts';
 import { displayName, splitName } from '../model/names.ts';
 import type { NewsletterStatus, Owner, Sensitivity, Stage } from '../model/types.ts';
-import { CRM_PEOPLE, crmListDef, LANGUAGES, NEWSLETTER_STATUSES, OWNERS, PREFERRED_CHANNELS, RELATIONSHIP_TYPES, SPECIALTIES, STAGES, TIME_ZONES } from '../schema.ts';
+import { CRM_PEOPLE, crmListDef, EMAIL_STATUSES, LANGUAGES, LAST_CONTACT_TYPES, TAGS, TAG_MAX, NEWSLETTER_STATUSES, OWNERS, PREFERRED_CHANNELS, RELATIONSHIP_TYPES, SPECIALTIES, STAGES, TIME_ZONES } from '../schema.ts';
 import { ConflictError } from '../graph/repo.ts';
 import type { NewPerson } from '../service.ts';
 import { type SheetState, useCrm } from './crmCtx';
@@ -18,6 +18,9 @@ const LINE = {
   goesBy: ['GoesBy', 'Goes by', 'The name used in greetings.'], degrees: ['Degrees', 'Degrees', 'For example MD, PhD'], almaMater: ['AlmaMater', 'Alma mater'],
   jobTitle: ['JobTitle', 'Job title'], workPhone: ['WorkPhone', 'Work phone'], personalPhone: ['PersonalPhone', 'Personal phone'], whatsApp: ['WhatsApp', 'WhatsApp'],
   linkedIn: ['LinkedIn', 'LinkedIn link', 'A web address.'], location: ['Location', 'Location'], birthday: ['Birthday', 'Birthday', 'MM-DD or YYYY-MM-DD. Never used to rank anyone.'],
+  country: ['Country', 'Country', 'Where the person is based.'], hubPath: ['HubPath', 'Hub note path', 'For traceability only.'],
+  currentCity: ['CurrentCity', 'Current city', 'Where the person is now, for travel planning.'], currentState: ['CurrentState', 'Current state'], currentCountry: ['CurrentCountry', 'Current country'],
+  nextAction: ['NextAction', 'Next action', 'No amounts or terms.'],
   assistant: ['Assistant', 'Assistant', 'Name and email.'], personalContext: ['PersonalContext', 'Personal context', 'Interests only. No family, health or financial detail.'],
 } as const;
 const AREA = {
@@ -61,6 +64,12 @@ export function PersonSheet({ person, organizationId, onClose }: { person?: Pers
   const [verified, setVerified] = useState(person?.lastVerified ?? '');
   const [specialty, setSpecialty] = useState<string[]>(person?.specialty ?? []);
   const [mutual, setMutual] = useState<number[]>(person?.mutualConnectionIds ?? []);
+  const [tags, setTags] = useState<string[]>(person?.tags ?? []);
+  const [newTag, setNewTag] = useState('');
+  const [emailStatus, setEmailStatus] = useState(person?.emailStatus ?? '');
+  const [lastContact, setLastContact] = useState(person?.lastContactDate ?? '');
+  const [lastType, setLastType] = useState(person?.lastContactType ?? '');
+  const [nextDate, setNextDate] = useState(person?.nextActionDate ?? '');
   const [status, setStatus] = useState<NewsletterStatus>(person?.newsletterStatus ?? 'not subscribed');
   const [again, setAgain] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,12 +92,14 @@ export function PersonSheet({ person, organizationId, onClose }: { person?: Pers
   function card(): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     const put = (k: string, now: string, before: string | undefined) => { const n = now.trim(); if (edit) { if (n !== (before ?? '')) out[k] = n || null; } else if (n) out[k] = n; };
+    const same = (a: unknown[], b: unknown[] | undefined) => JSON.stringify(a) === JSON.stringify(b ?? []);
     for (const k of LINE_KEYS) put(k, lines[k], person?.[k]);
     for (const k of AREA_KEYS) put(k, areas[k], person?.[k]);
     put('firstName', first, person?.firstName); put('lastName', last, person?.lastName);
     put('preferredChannel', channel, person?.preferredChannel); put('timeZone', zone, person?.timeZone);
     put('preferredLanguage', language, person?.preferredLanguage); put('lastVerified', verified, person?.lastVerified);
-    const same = (a: unknown[], b: unknown[] | undefined) => JSON.stringify(a) === JSON.stringify(b ?? []);
+    put('emailStatus', email.trim() ? emailStatus : '', person?.emailStatus); put('lastContactDate', lastContact, person?.lastContactDate); put('lastContactType', lastType, person?.lastContactType); put('nextActionDate', nextDate, person?.nextActionDate);
+    if (edit ? !same(tags, person?.tags) : tags.length) out.tags = tags.length ? tags : edit ? null : undefined;
     if (edit ? !same(specialty, person?.specialty) : specialty.length) out.specialty = specialty.length ? specialty : edit ? null : undefined;
     if (edit ? !same(mutual, person?.mutualConnectionIds) : mutual.length) out.mutualConnectionIds = mutual.length ? mutual : edit ? null : undefined;
     if (edit ? status !== (person?.newsletterStatus ?? 'not subscribed') : true) out.newsletterStatus = status;
@@ -166,9 +177,12 @@ export function PersonSheet({ person, organizationId, onClose }: { person?: Pers
             <Group title="Work">
               {line('jobTitle')}
               {area('alsoAffiliated')}
+              {line('hubPath')}
             </Group>
             <Group title="Contact">
               <TextField label="Email" type="email" value={email} onChange={setEmail} autoComplete="off" hint="The main address." />
+              <Pick label="Email status" value={emailStatus} blank="Not set" options={EMAIL_STATUSES} onChange={setEmailStatus} />
+              <p className="-mt-2 text-xs text-ink-muted">A role address is a shared mailbox such as info@. It is never used to find duplicates. Ignored when there is no email.</p>
               {area('otherEmails')}
               <div className="grid grid-cols-2 gap-3">{line('workPhone')}{line('personalPhone')}{line('whatsApp')}
                 <Pick label="Preferred channel" value={channel} blank="Not set" options={PREFERRED_CHANNELS} onChange={setChannel} /></div>
@@ -183,7 +197,7 @@ export function PersonSheet({ person, organizationId, onClose }: { person?: Pers
                 {mutual.length > 0 && <ul className="mt-2 flex flex-wrap gap-1" aria-label="Mutual connections">{mutual.map((id) => <li key={id} className="chip">{personName(id)}<button type="button" className="ml-1 underline" aria-label={`Remove ${personName(id)}`} onClick={() => setMutual((x) => x.filter((y) => y !== id))}>Remove</button></li>)}</ul>}
               </div>
               {area('mutualConnectionsNote')}
-              <div className="grid grid-cols-2 gap-3">{line('birthday')}{line('location')}
+              <div className="grid grid-cols-2 gap-3">{line('birthday')}{line('location')}{line('country')}
                 <Pick label="Time zone" value={zone} blank="Not set" options={TIME_ZONES} onChange={setZone} />
                 <Pick label="Preferred language" value={language} blank="Not set" options={LANGUAGES} onChange={setLanguage} /></div>
               {area('source', 2)}
@@ -201,6 +215,19 @@ export function PersonSheet({ person, organizationId, onClose }: { person?: Pers
               {area('mailingAddress', 2)}
               {line('personalContext')}
             </Group>
+            <Group title="Tags">
+              <ul className="grid grid-cols-2 gap-1" aria-label="Known tags">{TAGS.map((t) => <li key={t}><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tags.includes(t)} onChange={(e) => setTags((x) => (e.target.checked ? [...x, t] : x.filter((y) => y !== t)))} />{t}</label></li>)}</ul>
+              {tags.filter((t) => !(TAGS as readonly string[]).includes(t)).length > 0 && <ul className="flex flex-wrap gap-1" aria-label="Other tags">{tags.filter((t) => !(TAGS as readonly string[]).includes(t)).map((t) => <li key={t} className="chip">{t}<button type="button" className="ml-1 underline" aria-label={`Remove tag ${t}`} onClick={() => setTags((x) => x.filter((y) => y !== t))}>Remove</button></li>)}</ul>}
+              <div className="flex items-end gap-2">
+                <div className="flex-1"><TextField label="Add a tag" value={newTag} maxLength={TAG_MAX} autoComplete="off" onChange={setNewTag} hint="Any short label. No semicolons." /></div>
+                <button type="button" className="btn mb-5" onClick={() => { const t = newTag.trim(); if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) setTags((x) => [...x, t]); setNewTag(''); }}>Add tag</button>
+              </div>
+              <p className="text-xs text-ink-muted">People tagged BlueHealer team are left out of Today, Needs attention and mailings.</p>
+            </Group>
+            <Group title="Current location">
+              <p className="text-xs text-ink-muted">Where the person is now. This is personal data: it is left out of the weekly export unless you include personal fields.</p>
+              <div className="grid grid-cols-2 gap-3">{line('currentCity')}{line('currentState')}{line('currentCountry')}</div>
+            </Group>
             <Group title="Relationship">
               <div className="grid grid-cols-2 gap-3">
                 <Pick label="Owner" value={owner} options={OWNERS} onChange={(v) => setOwner(v as Owner)} />
@@ -209,6 +236,10 @@ export function PersonSheet({ person, organizationId, onClose }: { person?: Pers
                 <Pick label="Comfort (1 to 5)" value={comfort} blank="Not set" options={['1', '2', '3', '4', '5']} onChange={setComfort} />
                 <Pick label="Sensitivity" value={sensitivity} options={['Normal', 'Restricted']} onChange={(v) => setSensitivity(v as Sensitivity)} />
                 <TextField label="Agreed check-in date" type="date" value={agreed} onChange={setAgreed} hint="Keeps the person off the list until this date." />
+                <TextField label="Imported last contact" type="date" value={lastContact} max={today} onChange={setLastContact} hint="A typed date from the hub. It does not change the ranking." />
+                <Pick label="Imported last contact type" value={lastType} blank="Not set" options={LAST_CONTACT_TYPES} onChange={setLastType} />
+                {line('nextAction')}
+                <TextField label="Next action date" type="date" value={nextDate} onChange={setNextDate} />
               </div>
             </Group>
           </div>

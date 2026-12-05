@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseCsv } from '../../src/crm/model/csv.ts';
 import { csvCell, deletionPreview, interactionsCsv, organizationsCsv, PEOPLE_HEADERS, PERSONAL_PEOPLE_COLUMNS, peopleCsv, personExport, toCsv } from '../../src/crm/export.ts';
 import { ConflictError, CrmValidationError } from '../../src/crm/graph/repo.ts';
 import { defaultChoices, mergedPatch, parseSnapshot, repoint } from '../../src/crm/model/merge.ts';
@@ -155,15 +156,16 @@ describe('exports', () => {
   it('the weekly people csv omits personal columns unless the tick is set, and exports the newsletter status', () => {
     const plain = peopleCsv(data);
     for (const h of PERSONAL_PEOPLE_COLUMNS) expect(plain.split('\r\n')[0]!.split(',')).not.toContain(h);
-    expect(PERSONAL_PEOPLE_COLUMNS).toEqual(['other_emails', 'personal_phone', 'whatsapp', 'assistant', 'birthday', 'mailing_address', 'personal_context']);
+    expect(PERSONAL_PEOPLE_COLUMNS).toEqual(['other_emails', 'personal_phone', 'whatsapp', 'assistant', 'birthday', 'mailing_address', 'personal_context', 'current_city', 'current_state', 'current_country']);
     expect(plain).not.toContain('avery.fixture.alt@example.net');
     expect(plain).not.toContain('sailing');
     const withPersonal = peopleCsv(data, { includePersonal: true });
     const head = withPersonal.split('\r\n')[0]!.split(',');
     for (const h of PERSONAL_PEOPLE_COLUMNS) expect(head).toContain(h);
     expect(withPersonal).toContain('avery.fixture.alt@example.net');
-    // newsletter_status is the last column of the plain file, so each row ends with its value
-    const ends = plain.trim().split('\r\n').slice(1).map((r) => r.split(',').pop());
+    // newsletter_status is a column of the plain file (D35 columns follow it); read it by header position, as rows with commas are quoted
+    const at = PEOPLE_HEADERS.indexOf('newsletter_status');
+    const ends = parseCsv(plain).slice(1).map((r) => r[at]);
     expect(ends.filter((v) => v === 'unsubscribed')).toHaveLength(1);
     expect(ends.filter((v) => v === 'subscribed')).toHaveLength(1);
     expect(ends.every((v) => ['not subscribed', 'subscribed', 'unsubscribed'].includes(v!))).toBe(true);
