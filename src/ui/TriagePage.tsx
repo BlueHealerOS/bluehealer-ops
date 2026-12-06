@@ -4,18 +4,41 @@ import { useItems, useLookup, useNow, useWrite } from './data';
 import { CrmService } from '../crm/service';
 import { GraphRepo } from '../crm/graph/graphRepo';
 import { CRM_CONFIG } from '../crm/ui/CrmContext';
-import type { IntakeItem, MilestoneFull } from '../domain/types';
+import type { IntakeItem, MilestoneFull, Task } from '../domain/types';
 import { proposalFor, resolveAcceptance, resolvePark, resolveReject, type Proposal } from '../domain/triage';
 import { maturity } from '../domain/maturity';
 import { parseStoredProposal } from '../domain/proposal';
 import { describeReport, runIngest } from '../ingest/run';
 import { captureKey } from '../ingest/keys';
-import { useQueryClient } from '@tanstack/react-query';
-import { etToday } from '../domain/time';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { funnel, funnelLine } from '../domain/funnel';
+import { etToday, mondayOf } from '../domain/time';
 import { effectiveCategory, effectiveDomain, isTriageOpen } from '../domain/lifecycle';
 import * as C from '../schema/choices';
 import { Empty, Loading, Select } from './parts';
 import { TRIAGE_OPEN_FILTER, triageStateLabel } from './nav';
+
+/** This week's counts (docs/intake-loop/STAGE0-REPORT.md section 7). Counts only: no title or text of any row is shown. An error leaves the strip out. */
+function FunnelStrip() {
+  const { store } = useOps();
+  const now = useNow();
+  const q = useQuery({
+    queryKey: ['funnel', 'rows'], staleTime: 30_000,
+    queryFn: async () => ({
+      intake: await store.items<IntakeItem>('Intake'),
+      // Closed counts tasks that carry an intake link and a completion time. Without the IntakeId column the count stays zero.
+      tasks: await store.items<Task>('Tasks', { filter: "fields/Status eq 'Done'" }),
+    }),
+  });
+  if (!q.data) return null;
+  const f = funnel(q.data.intake, q.data.tasks, mondayOf(etToday(now)), now);
+  return (
+    <div className="card text-sm" aria-label="This week's intake counts">
+      <p>{funnelLine(f)}</p>
+      <p className="mt-1 text-xs text-ink-muted">Counts use each item's current state and the time it last changed, so an item that moved on again this week is counted only at its latest step.</p>
+    </div>
+  );
+}
 
 /** Triage: nothing becomes active until a founder acts. Intake text is data and is shown as plain text only. */
 export function TriagePage() {
@@ -42,6 +65,7 @@ export function TriagePage() {
     <section aria-labelledby="tri-h" className="space-y-3">
       <h1 id="tri-h" className="text-[1.75rem] md:text-display">Triage</h1>
       <p className="text-sm text-ink-muted">Accept, edit then accept, change the type, or reject. Nothing becomes active without your action.</p>
+      <FunnelStrip />
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn" disabled={checking} onClick={() => void check()}>{checking ? 'Checking…' : 'Check for proposals'}</button>
         {status && <p role="status" className="text-sm text-ink-muted">{status}</p>}
@@ -76,6 +100,8 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
   const isCandidate = item.ProposedType === 'CRM candidate';
   const set = <K extends keyof Proposal>(k: K, v: Proposal[K]) => setP((x) => ({ ...x, [k]: v }));
 
+  /** Every state change records when it happened, so the weekly counts have a date. Blank-safe: dropped if the column is not applied yet. */
+  const stamp = (fields: Record<string, unknown>) => store.existingFields('Intake', { ...fields, StateChangedAt: new Date().toISOString() });
   async function accept() {
     setBusy(true); setMsg(undefined);
     try {
@@ -85,17 +111,17 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
         if (!r.personId) { setMsg('Please choose the person this contact was with.'); return; }
         const svc = new CrmService(new GraphRepo(store), CRM_CONFIG);
         const logged = await svc.logContact({ personIds: [r.personId], summary: r.summary, date: r.date, type: 'message', sourceLink: r.sourceLink }, await svc.load());
-        await w.update('Intake', item.id, { TriageState: 'Accepted', ProposedType: p.type, ResultListName: 'CRM Interactions', ResultItemId: logged.interaction.id });
+        await w.update('Intake', item.id, await stamp({ TriageState: 'Accepted', ProposedType: p.type, ResultListName: 'CRM Interactions', ResultItemId: logged.interaction.id }));
       } else if (r.list === 'Tasks') {
         const created = await w.create<{ id: number }>(r.list, await store.existingFields(r.list, Object.fromEntries(Object.entries(r.fields).filter(([, v]) => v !== undefined))));
-        await w.update('Intake', item.id, { TriageState: 'Accepted', ProposedType: p.type, ResultListName: r.list, ResultItemId: created.id });
+        await w.update('Intake', item.id, await stamp({ TriageState: 'Accepted', ProposedType: p.type, ResultListName: r.list, ResultItemId: created.id }));
       } else if (r.list === 'HubNote') {
         const url = URL.createObjectURL(new Blob([r.markdown], { type: 'text/markdown' }));
         const a = document.createElement('a'); a.href = url; a.download = `${p.title.replace(/[^A-Za-z0-9 ]/g, '').trim() || 'note'}.md`; a.click(); URL.revokeObjectURL(url);
-        await w.update('Intake', item.id, r.fields);
+        await w.update('Intake', item.id, await stamp(r.fields));
       } else {
         if (r.list === 'Intake' && Object.keys(r.fields).length === 0) { setMsg(r.note); return; }
-        await w.update('Intake', item.id, r.fields);
+        await w.update('Intake', item.id, await stamp(r.fields));
         if (r.list === 'Intake') setMsg(r.note);
       }
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
