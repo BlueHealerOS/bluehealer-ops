@@ -3,6 +3,7 @@ import { useOps } from './ctx';
 import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
 import { TopBar } from './TopBar';
+import { QuickNotes } from './request/QuickNotes';
 import { TodayRail, TriageRail } from './shell/SideRails';
 import { sidebarWorkspace } from './nav';
 import { useHashRoute } from './router';
@@ -29,7 +30,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Sidebar />
         <main id="main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 pb-24 md:p-6 md:pb-24">{children}</main>
       </div>
-      {tasks && <><TriageRail /><TodayRail /></>}
+      {tasks && <><TriageRail /><TodayRail /><QuickNotes /></>}
       <TabBar />
     </div>
   );

@@ -24,7 +24,7 @@ export const HORIZON = ['Backlog', 'This week', 'Next week', 'Sometime'] as cons
 export const TASK_KIND = ['Task', 'Decision', 'Outreach'] as const;
 /** Only a founder closes a card, so `ClosedBy` holds a founder name, not a person column. */
 export const CLOSED_BY = ['Santiago', 'Jay'] as const;
-export const REQUEST_TYPE = ['Problem', 'Change', 'Idea'] as const;
+export const REQUEST_TYPE = ['Problem', 'Change', 'Idea', 'Note', 'Failure'] as const;
 export const PRIORITY = ['P0', 'P1', 'P2', 'P3'] as const;
 export const CONTRIBUTION = ['Milestone', 'Key result', 'Application', 'Fundraising follow-up', 'Relationship', 'Operations'] as const;
 export const CONTEXT = ['deep work', 'call', 'email', 'lab or bench', 'vendor', 'errand', 'review or approval'] as const;
