@@ -161,6 +161,41 @@ test.describe('board by status and by workstream', () => {
   });
 });
 
+test.describe('dragging from triage', () => {
+  const seedIntake = (b: Board, title: string) => b.env.fake.seed('Intake', { Title: title, Raw: `${title} details`, RawSource: 'quick add', TriageState: 'New', ReceivedAt: new Date().toISOString(), Sensitivity: 'normal' });
+  const made = (b: Board, title: string) => b.env.fake.state.lists.find((l) => l.displayName === 'Tasks')!.items.find((i) => i.fields.Title === title);
+
+  test('a triage item dropped on a column becomes a card there, and the Intake row records it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const b = await open(page);
+    seedIntake(b, 'Fictional idea from triage');
+    await page.reload();
+    await page.getByRole('button', { name: /^Open Intake triage/ }).click();
+    const rail = page.getByRole('complementary', { name: 'Intake triage' });
+    await expect(rail).toContainText('Fictional idea from triage');
+    await rail.locator('li[draggable="true"]').first().dragTo(column(page, 'Next week'));
+    await expect(cards(page, 'Next week').getByRole('article', { name: 'Fictional idea from triage' })).toBeVisible();
+    await expect.poll(() => made(b, 'Fictional idea from triage')?.fields.Horizon).toBe('Next week');
+    expect(made(b, 'Fictional idea from triage')!.fields).toMatchObject({ Status: 'Backlog', Source: 'intake' });
+    expect(made(b, 'Fictional idea from triage')!.fields.LastTouched).toBeTruthy();
+    const row = b.env.fake.state.lists.find((l) => l.displayName === 'Intake')!.items.find((i) => i.fields.Title === 'Fictional idea from triage')!;
+    await expect.poll(() => row.fields.TriageState).toBe('Accepted');
+    await expect(rail).not.toContainText('Fictional idea from triage');
+  });
+
+  test('a triage item dropped on Today\'s plan is pinned to today', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const b = await open(page);
+    seedIntake(b, 'Fictional call to plan');
+    await page.reload();
+    await page.getByRole('button', { name: /^Open Intake triage/ }).click();
+    await page.getByRole('button', { name: /^Open Today's plan/ }).click();
+    await page.getByRole('complementary', { name: 'Intake triage' }).locator('li[draggable="true"]').first().dragTo(page.getByRole('complementary', { name: "Today's plan" }));
+    await expect.poll(() => made(b, 'Fictional call to plan')?.fields.TodayDate).toBeTruthy();
+    expect(made(b, 'Fictional call to plan')!.fields).toMatchObject({ Horizon: 'This week', Status: 'This week' });
+  });
+});
+
 test.describe('quick notes', () => {
   test('a failure goes to Intake with a monitoring tag, shows a count, and Add fix to Backlog makes a card', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

@@ -1,13 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useOps } from '../ctx';
 import { useItems, useNow, useWorkstreams, type TaskItem, type Workstream } from '../data';
 import { useToast } from '../toast';
-import { archivedDone, boardColumns, boardGroups, CHIPS, groupColumns, isFiltered, NO_WORKSTREAM, statusForLabel, horizonOf, type BoardGroup, type StatusLabel, SORTS, STATUS_LABELS, viewFromQuery, viewToQuery, type BoardView as View, THIS_WEEK_TARGET, thisWeekLoad, type BoardColumn, type ChipKey } from '../../domain/board';
+import { archivedDone, boardColumns, boardGroups, CHIPS, statusForColumn, type HorizonColumn, groupColumns, isFiltered, NO_WORKSTREAM, statusForLabel, horizonOf, type BoardGroup, type StatusLabel, SORTS, STATUS_LABELS, viewFromQuery, viewToQuery, type BoardView as View, THIS_WEEK_TARGET, thisWeekLoad, type BoardColumn, type ChipKey } from '../../domain/board';
 import { etToday } from '../../domain/time';
 import type { Task } from '../../domain/types';
 import { Empty, Loading } from '../parts';
 import { navigate, useHashRoute } from '../router';
 import { Card } from './Card';
+import { INTAKE_DRAG, useIntakeToTask } from '../shell/intakeToTask';
+import { useTriageOpen } from '../shell/SideRails';
+import { SORT_STEP } from '../../domain/sortKey';
 import { useCommentCounts } from './Comments';
 import { useBoard } from './context';
 import { QuickAddLine } from './QuickAddForm';
@@ -93,6 +96,25 @@ export function BoardView({ tasks, group = 'horizon' }: { tasks: TaskItem[]; gro
   const labelOf = (key: string) => defs.find((d) => d.key === key)?.label ?? key;
   const columns = useMemo(() => boardGroups(tasks, { today, chips, search, sort: view.sort, owner: view.owner, workstream: view.workstream, status: view.status }, group, workstreams), [tasks, today, query, search, group, workstreams]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = thisWeekLoad(tasks, founder);
+  const triage = useTriageOpen();
+  const addFromTriage = useIntakeToTask();
+  const [dropOver, setDropOver] = useState<string>();
+
+  /** What a triage item becomes when it is dropped on a column of this grouping. Undefined: the column takes no drops (Done and Completed are closed by a founder; Waiting needs who). */
+  const dropFields = (col: string): Record<string, unknown> | undefined => {
+    const last = (columns[col] ?? []).reduce((m, c) => Math.max(m, c.SortKey ?? 0), 0) + SORT_STEP;
+    if (group === 'horizon') return col === 'Done' ? undefined : { Horizon: col, Status: statusForColumn(col as HorizonColumn), SortKey: last };
+    if (group === 'status') return col === 'Not started' || col === 'In progress' ? { Status: col === 'In progress' ? 'In progress' : 'Backlog', Horizon: 'Backlog', SortKey: last } : undefined;
+    return col === NO_WORKSTREAM ? { SortKey: last } : { WorkstreamId: Number(col), SortKey: last };
+  };
+  const dropOn = (col: string, id: number) => {
+    const item = triage.find((i) => i.id === id);
+    const over = dropFields(col);
+    if (!item || !over) return;
+    addFromTriage(item, over)
+      .then(() => toast.notify(`Added "${item.Title}" to ${labelOf(col)}.`))
+      .catch((e: Error) => toast.notify(e.message || 'Could not add the card.', { ms: 8000 }));
+  };
 
   const toggle = (k: ChipKey) => {
     const next = new Set(chips);
@@ -127,7 +149,11 @@ export function BoardView({ tasks, group = 'horizon' }: { tasks: TaskItem[]; gro
         {/* relative: text hidden for screen readers is absolutely positioned and would otherwise escape this scroller and widen the page on a phone */}
         <div className={`relative flex gap-3 overflow-x-auto pb-2 ${group === 'workstream' ? '' : 'md:grid md:grid-cols-5 md:overflow-visible'}`}>
           {defs.map(({ key: col, label }) => (
-            <section key={col} aria-label={label} className={`rounded-card bg-canvas p-2 ${group === 'workstream' ? 'w-72 shrink-0' : 'min-w-[17rem] md:min-w-0'}`}>
+            <section key={col} aria-label={label}
+              onDragOver={(e) => { if (e.dataTransfer.types.includes(INTAKE_DRAG) && dropFields(col)) { e.preventDefault(); setDropOver(col); } }}
+              onDragLeave={() => setDropOver((c) => (c === col ? undefined : c))}
+              onDrop={(e) => { const id = Number(e.dataTransfer.getData(INTAKE_DRAG)); setDropOver(undefined); if (id) { e.preventDefault(); dropOn(col, id); } }}
+              className={`rounded-card p-2 ${dropOver === col ? 'bg-primary-soft/30 ring-2 ring-primary' : 'bg-canvas'} ${group === 'workstream' ? 'w-72 shrink-0' : 'min-w-[17rem] md:min-w-0'}`}>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
                 <h2 className="!font-sans text-sm !font-semibold">{label} <span className="font-normal text-ink-muted">{(columns[col] ?? []).length}</span></h2>
                 {group === 'horizon' && col === 'This week' && <span className="text-xs text-ink-muted" title="A soft target, not a limit">{load} of {THIS_WEEK_TARGET} for you</span>}
