@@ -53,7 +53,7 @@ export const LISTS: ListDef[] = [
     note('Description'), date('TargetDate', true), date('BaselineDate'),
     ch('Status', C.MILESTONE_STATUS, { indexed: true, default: 'not started' }),
     ids('DependsOnIds'), ch('ApprovalGate', C.APPROVAL_GATE, { default: 'none' }), date('ApprovedDate'),
-    note('EvidenceLinks'), ids('ObjectiveIds'), num('WorkstreamId'), ...common(),
+    note('EvidenceLinks'), ids('ObjectiveIds'), num('WorkstreamId'), ...common(), date('StartDate'), // Gantt bar start; blank reads as four weeks before the target
   ] },
   { name: 'Objectives', description: 'OKR objectives.', columns: [
     t('Quarter', { indexed: true }), ch('Approver', C.OWNERS), ch('Status', C.OBJECTIVE_STATUS, { default: 'draft' }), ...common(),

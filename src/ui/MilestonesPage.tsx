@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { useOps } from './ctx';
 import { useAllTasksForProgress, useItems, useNow, useWrite } from './data';
 import type { MilestoneFull } from '../domain/types';
-import { progress, slipDays, withBaseline } from '../domain/milestones';
+import { milestonesInRange, MS_RANGES, MS_VIEWS, msBarStart, progress, rangeWindow, slipDays, withBaseline, type MsRange, type MsView } from '../domain/milestones';
 import { addDays, diffDays, etToday } from '../domain/time';
 import * as C from '../schema/choices';
 import { Empty, Loading, Select } from './parts';
+import { navigate, useHashRoute } from './router';
 
 const STATUS_COLOR: Record<string, string> = { 'not started': '#64748b', 'on track': '#15803d', 'at risk': '#b45309', late: '#b91c1c', done: '#1d4ed8' };
 
@@ -17,6 +18,12 @@ export function MilestonesPage() {
   const [editing, setEditing] = useState<MilestoneFull | 'new' | null>(null);
   const ms = [...(q.data ?? [])].sort((a, b) => (a.TargetDate ?? '9').localeCompare(b.TargetDate ?? '9'));
   const tracks = [...new Set(ms.map((m) => m.Track?.[0] ?? 'No track'))];
+  const { query } = useHashRoute();
+  const params = new URLSearchParams(query);
+  const view: MsView = MS_VIEWS.some((v) => v[0] === params.get('view')) ? (params.get('view') as MsView) : 'gantt';
+  const range: MsRange = MS_RANGES.some((r) => r[0] === params.get('range')) ? (params.get('range') as MsRange) : 'all';
+  const go = (next: { view?: MsView; range?: MsRange }) => navigate(`/tasks/milestones?view=${next.view ?? view}&range=${next.range ?? range}`);
+  const shown = milestonesInRange(ms, range, today);
 
   return (
     <section aria-labelledby="ms-h" className="space-y-4">
@@ -26,7 +33,20 @@ export function MilestonesPage() {
       </div>
       {q.isLoading && <Loading what="milestones" />}
       {!q.isLoading && ms.length === 0 && <Empty>No milestones yet. An administrator can seed the end-of-February drafts under Settings, in lists and imports.</Empty>}
-      {ms.length > 0 && <Timeline ms={ms} today={today} />}
+      {ms.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <nav aria-label="Milestone view" className="seg">
+            {MS_VIEWS.map(([k, label]) => <a key={k} href={`#/tasks/milestones?view=${k}&range=${range}`} aria-current={view === k ? 'page' : undefined}>{label}</a>)}
+          </nav>
+          <div role="group" aria-label="Range" className="flex flex-wrap gap-1.5">
+            {MS_RANGES.map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={range === k} className={`chip cursor-pointer !px-3 !py-1 !text-sm ${range === k ? 'chip-on' : ''}`} onClick={() => go({ range: k })}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {ms.length > 0 && shown.length === 0 && <Empty>No milestones in this range.</Empty>}
+      {shown.length > 0 && (view === 'gantt' ? <Gantt ms={shown} tasks={tasks} today={today} range={range} /> : <Timeline ms={shown} today={today} range={range} />)}
       {tracks.map((tr) => (
         <section key={tr} aria-label={tr}>
           <h2 className="mb-1 font-semibold">{tr}</h2>
@@ -61,11 +81,13 @@ export function MilestonesPage() {
   );
 }
 
-function Timeline({ ms, today }: { ms: MilestoneFull[]; today: string }) {
+function Timeline({ ms, today, range }: { ms: MilestoneFull[]; today: string; range: MsRange }) {
   const dated = ms.filter((m) => m.TargetDate);
   if (!dated.length) return null;
-  const start = addDays(today, -14);
-  const end = addDays(dated.reduce((a, m) => (m.TargetDate! > a ? m.TargetDate! : a), today), 30);
+  const w = rangeWindow(range, today);
+  const first = dated.reduce((a, m) => (m.TargetDate! < a ? m.TargetDate! : a), today);
+  const start = range === 'all' ? addDays(today, -14) : range === 'historical' ? addDays(first, -14) : w!.start;
+  const end = range === 'all' ? addDays(dated.reduce((a, m) => (m.TargetDate! > a ? m.TargetDate! : a), today), 30) : w!.end;
   const span = Math.max(30, diffDays(end, start));
   const x = (d: string) => 160 + (Math.max(0, Math.min(span, diffDays(d, start))) / span) * 620;
   const months: string[] = [];
@@ -92,6 +114,44 @@ function Timeline({ ms, today }: { ms: MilestoneFull[]; today: string }) {
   );
 }
 
+/** Bars from start to target, filled by task progress, coloured by status. Today is the dashed line. */
+function Gantt({ ms, tasks, today, range }: { ms: MilestoneFull[]; tasks: Parameters<typeof progress>[1]; today: string; range: MsRange }) {
+  const w = rangeWindow(range, today);
+  const bars = ms.map((m) => ({ m, from: msBarStart(m)!, to: m.TargetDate! }));
+  const lo = range === 'all' || range === 'historical' ? bars.reduce((a, b) => (b.from < a ? b.from : a), bars[0]!.from) : w!.start;
+  const hi = range === 'all' ? bars.reduce((a, b) => (b.to > a ? b.to : a), bars[0]!.to) : w!.end;
+  const start = addDays(lo, -3), end = addDays(hi, 3);
+  const span = Math.max(14, diffDays(end, start));
+  const X0 = 190, W = 600;
+  const x = (d: string) => X0 + (Math.max(0, Math.min(span, diffDays(d, start))) / span) * W;
+  const H = 40 + bars.length * 30;
+  const months: string[] = [];
+  for (let d = start.slice(0, 7) + '-01'; d <= end; d = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 1)).toISOString().slice(0, 10)) months.push(d);
+  return (
+    <div className="card overflow-x-auto">
+      <svg role="img" aria-label={`Gantt chart of ${bars.length} milestones from start to target date`} viewBox={`0 0 ${X0 + W + 10} ${H}`} className="min-w-[720px]">
+        {months.map((d) => <g key={d}><line x1={x(d)} x2={x(d)} y1={20} y2={H - 6} stroke="#cbd5e1" /><text x={x(d) + 3} y={14} fontSize="10" fill="#475569">{d.slice(0, 7)}</text></g>)}
+        {today >= start && today <= end && <line x1={x(today)} x2={x(today)} y1={20} y2={H - 6} stroke="#1d4ed8" strokeDasharray="4 3" />}
+        {bars.map(({ m, from, to }, i) => {
+          const y = 34 + i * 30;
+          const color = STATUS_COLOR[m.Status ?? 'not started'] ?? '#64748b';
+          const p = progress(m.id, tasks);
+          const x1 = x(from), x2 = Math.max(x(to), x1 + 6);
+          return (
+            <g key={m.id}>
+              <text x={4} y={y + 14} fontSize="11" fill="#0f172a">{m.Title.length > 28 ? m.Title.slice(0, 27) + '…' : m.Title}</text>
+              <rect x={x1} y={y} width={x2 - x1} height={18} rx={4} fill={color} opacity={0.25} />
+              <rect x={x1} y={y} width={(x2 - x1) * (p.pct / 100)} height={18} rx={4} fill={color} />
+              <rect x={x1} y={y} width={x2 - x1} height={18} rx={4} fill="none" stroke={color} />
+            </g>
+          );
+        })}
+      </svg>
+      <p className="mt-1 text-xs text-ink-muted">Bars run from the start date (four weeks before the target when none is set) to the target. The solid part is the share of linked tasks done. Dashed blue line: today.</p>
+    </div>
+  );
+}
+
 function MilestoneForm({ m, defaultOwner, onClose }: { m?: MilestoneFull; defaultOwner: string; onClose: () => void }) {
   const w = useWrite();
   const [d, setD] = useState<Partial<MilestoneFull>>(m ?? { Status: 'not started', Owner: defaultOwner as MilestoneFull['Owner'], ApprovalGate: 'none' });
@@ -101,6 +161,7 @@ function MilestoneForm({ m, defaultOwner, onClose }: { m?: MilestoneFull; defaul
     if (!d.Title?.trim()) { setErr('Please enter a title.'); return; }
     try {
       const fields: Record<string, unknown> = { Title: d.Title, Description: d.Description ?? null, Owner: d.Owner, Status: d.Status, TargetDate: d.TargetDate ?? null, ApprovalGate: d.ApprovalGate, ApprovedDate: d.ApprovedDate ?? null, EvidenceLinks: d.EvidenceLinks ?? null, Sensitivity: d.Sensitivity ?? 'normal' };
+      if (d.StartDate || m?.StartDate) fields.StartDate = d.StartDate ?? null; // only touched when used, so a list without the column keeps working
       Object.assign(fields, withBaseline(m, d.TargetDate));
       if (m) await w.update('Milestones', m.id, fields); else await w.create('Milestones', { Source: 'manual', ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null)) });
       onClose();
@@ -117,6 +178,7 @@ function MilestoneForm({ m, defaultOwner, onClose }: { m?: MilestoneFull; defaul
           <div className="grid grid-cols-2 gap-3">
             <Select label="Owner" value={d.Owner} options={C.OWNERS} onChange={(v) => set('Owner', v as MilestoneFull['Owner'])} />
             <Select label="Status (owner's call)" value={d.Status} options={C.MILESTONE_STATUS} onChange={(v) => set('Status', v as MilestoneFull['Status'])} />
+            <div><label className={lab} htmlFor="m-sd">Start date</label><input id="m-sd" type="date" className="input" value={d.StartDate ?? ''} onChange={(e) => set('StartDate', e.target.value)} /></div>
             <div><label className={lab} htmlFor="m-td">Target date</label><input id="m-td" type="date" className="input" value={d.TargetDate ?? ''} onChange={(e) => set('TargetDate', e.target.value)} /></div>
             <div><label className={lab}>Baseline date</label><p className="input bg-canvas">{m?.BaselineDate ?? d.TargetDate ?? 'Set on save'}</p></div>
             <Select label="Approval gate" value={d.ApprovalGate} options={C.APPROVAL_GATE} onChange={(v) => set('ApprovalGate', v)} />
