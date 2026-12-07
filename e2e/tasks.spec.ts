@@ -83,14 +83,13 @@ test.describe('tasks', () => {
     expect(page.url()).not.toContain('benchtop');
   });
 
-  test('the version history tab lists changes', async ({ page }) => {
+  test('the card shows its version history', async ({ page }) => {
     await setup(page);
     await page.goto('./#/tasks/list');
     await page.getByRole('button', { name: 'Prepare benchtop summary' }).click();
     await page.getByLabel('Title').fill('Prepare benchtop summary v2');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByRole('button', { name: 'Prepare benchtop summary v2' }).click();
-    await page.getByRole('tab', { name: 'History' }).click();
     await expect(page.getByRole('list', { name: 'Version history' }).getByRole('listitem')).toHaveCount(2);
   });
 });

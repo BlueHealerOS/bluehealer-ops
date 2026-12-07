@@ -348,6 +348,25 @@ test.describe('the card drawer', () => {
     expect(options).not.toContain('Done');
   });
 
+  test('the card opens centred, comments are saved at once, and the board shows the count', async ({ page }) => {
+    const b = await open(page);
+    await page.getByRole('button', { name: 'Book fictional vendor call', exact: true }).click();
+    const dlg = page.getByRole('dialog');
+    const box = (await dlg.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - 640)).toBeLessThan(40); // centred, not at the edge
+    expect(box.y).toBeGreaterThan(8);
+    await dlg.getByLabel('Write a comment').fill('Asked the vendor for a quote');
+    await dlg.getByRole('button', { name: 'Add comment' }).click();
+    await expect(dlg.getByRole('list', { name: 'Comment list' })).toContainText('Asked the vendor for a quote');
+    await expect(dlg.getByRole('list', { name: 'Comment list' })).toContainText('Santiago');
+    const rows = b.env.fake.state.lists.find((l) => l.displayName === 'Comments')!.items;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.fields).toMatchObject({ TaskId: b.ids.vendor, Body: 'Asked the vendor for a quote', Author: 'Santiago' });
+    await expect(dlg.getByRole('list', { name: 'Version history' })).toBeVisible(); // the activity feed sits beside the comments
+    await page.keyboard.press('Escape');
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Book fictional vendor call' }).getByRole('img', { name: '1 comment' })).toBeVisible();
+  });
+
   test('closing the drawer with Escape returns focus to the card that opened it', async ({ page }) => {
     await open(page);
     const opener = page.getByRole('button', { name: 'Book fictional vendor call', exact: true });

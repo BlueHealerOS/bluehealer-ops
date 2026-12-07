@@ -5,10 +5,10 @@ import { CRM_PEOPLE, CRM_ORGANIZATIONS } from '../src/crm/schema';
 import { CRM_PEOPLE_LIST, CRM_ORGANIZATIONS_LIST } from '../src/schema/lists';
 
 describe('schema', () => {
-  it('is valid with the CRM lists and has the 15 core lists', () => {
+  it('is valid with the CRM lists and has the 16 core lists', () => {
     expect(validateSchema(ALL_LISTS)).toEqual([]);
     expect(LISTS.map((l) => l.name).sort()).toEqual([
-      'AnswerBank', 'Applications', 'ImportStaging', 'Intake', 'KPIMeasurements', 'KPIs', 'KeyResults', 'Labels', 'Meetings',
+      'AnswerBank', 'Applications', 'Comments', 'ImportStaging', 'Intake', 'KPIMeasurements', 'KPIs', 'KeyResults', 'Labels', 'Meetings',
       'Milestones', 'Objectives', 'Programs', 'ReminderLog', 'Settings', 'Tasks',
     ]);
   });
