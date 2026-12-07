@@ -3,7 +3,8 @@ import { useOps } from './ctx';
 import { useNow, useSettings, useTaskActions, useTasks, useV2Ready, type TaskItem } from './data';
 import { applyFacets, DUE_WINDOWS, facetsFromQuery, facetsToQuery, type FacetKey, type FacetState } from '../domain/filters';
 import { doneThisWeek, hygiene, proposeToday, proposed, statusOptions, thisWeek, waitingOnOthers } from '../domain/tasks';
-import { addDays, etToday, weekdayOf } from '../domain/time';
+import { etToday } from '../domain/time';
+import { monthCells, monthStart, monthTitle, weekDays, weekTitle, type CalendarMode } from '../domain/calendar';
 import * as C from '../schema/choices';
 import { navigate, useHashRoute } from './router';
 import { Empty, Loading } from './parts';
@@ -181,24 +182,30 @@ function Board({ tasks }: { tasks: TaskItem[] }) {
 
 function Calendar({ tasks, today }: { tasks: TaskItem[]; today: string }) {
   const { openTask } = useOps();
+  const [mode, setMode] = useState<CalendarMode>('month');
   const [offset, setOffset] = useState(0);
-  const base = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 + offset, 1));
-  const y = base.getUTCFullYear(), m = base.getUTCMonth();
-  const first = `${y}-${String(m + 1).padStart(2, '0')}-01`;
-  const lead = (weekdayOf(first) + 6) % 7; // Monday-first
-  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-  const cells = Array.from({ length: lead + days }, (_, i) => (i < lead ? null : addDays(first, i - lead)));
+  const week = weekDays(today, offset);
+  const cells = mode === 'month' ? monthCells(today, offset) : week;
+  const title = mode === 'month' ? monthTitle(monthStart(today, offset)) : weekTitle(week);
+  const unit = mode === 'month' ? 'month' : 'week';
+  const switchMode = (m: CalendarMode) => { setMode(m); setOffset(0); };
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between">
-        <button className="btn" onClick={() => setOffset(offset - 1)}>Previous</button>
-        <h2 className="font-semibold">{base.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h2>
-        <button className="btn" onClick={() => setOffset(offset + 1)}>Next</button>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <button className="btn" aria-label={`Previous ${unit}`} onClick={() => setOffset(offset - 1)}>Previous</button>
+          <button className="btn" aria-label={`Next ${unit}`} onClick={() => setOffset(offset + 1)}>Next</button>
+          <button className="btn" disabled={offset === 0} onClick={() => setOffset(0)}>Today</button>
+        </div>
+        <h2 className="font-semibold">{title}</h2>
+        <nav aria-label="Calendar mode" className="seg">
+          {(['month', 'week'] as const).map((m) => <button key={m} type="button" aria-current={mode === m ? 'page' : undefined} onClick={() => switchMode(m)}>{m === 'month' ? 'Month' : 'Week'}</button>)}
+        </nav>
       </div>
       <div className="grid grid-cols-7 gap-1 text-xs" role="grid" aria-label="Calendar of due dates">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} role="columnheader" className="p-1 font-semibold">{d}</div>)}
         {cells.map((d, i) => (
-          <div key={i} role="gridcell" className={`min-h-16 rounded border p-1 ${d === today ? 'border-primary bg-primary-soft/25' : 'border-hairline bg-white'}`}>
+          <div key={i} role="gridcell" className={`${mode === 'week' ? 'min-h-64' : 'min-h-16'} rounded border p-1 ${d === today ? 'border-primary bg-primary-soft/25' : 'border-hairline bg-white'}`}>
             {d && <div className="text-ink-muted">{Number(d.slice(8))}</div>}
             {d && tasks.filter((t) => t.DueDate === d).map((t) => <button key={t.id} className="mt-0.5 block w-full truncate rounded bg-canvas px-1 text-left" onClick={() => openTask(t.id)}>{t.Title}</button>)}
           </div>
