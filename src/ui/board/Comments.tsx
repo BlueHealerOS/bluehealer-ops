@@ -29,7 +29,7 @@ export function Comments({ taskId }: { taskId: number }) {
     if (!body) return;
     setError(undefined);
     try {
-      await store.create<Comment>('Comments', { Title: preview(body), Body: body, TaskId: taskId, Author: founder });
+      await store.create<Comment>('Comments', { Title: preview(body), Body: body, TaskId: taskId, WrittenBy: founder });
       setText('');
       await Promise.all([qc.invalidateQueries({ queryKey: ['comments', taskId] }), qc.invalidateQueries({ queryKey: ['items', 'Comments'] })]);
     } catch (e) {
@@ -53,7 +53,7 @@ export function Comments({ taskId }: { taskId: number }) {
       <ul className="space-y-2" aria-label="Comment list">
         {rows.map((c) => (
           <li key={c.id} className="rounded-control bg-canvas p-2 text-sm">
-            <p className="text-xs text-ink-muted">{c.Author ?? 'Someone'} · {when(c._created)}</p>
+            <p className="text-xs text-ink-muted">{c.WrittenBy ?? 'Someone'} · {when(c._created)}</p>
             <p className="whitespace-pre-wrap break-words">{c.Body ?? c.Title}</p>
           </li>
         ))}

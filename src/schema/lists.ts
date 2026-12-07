@@ -118,7 +118,7 @@ export const LISTS: ListDef[] = [
     ...common(),
   ] },
   { name: 'Comments', description: 'Comments on a task card. One row per comment; Title is a short preview.', columns: [
-    num('TaskId', { indexed: true }), note('Body', 4000), ch('Author', C.CLOSED_BY), ...sensitivityOnly(),
+    num('TaskId', { indexed: true }), note('Body', 4000), ch('WrittenBy', C.CLOSED_BY), ...sensitivityOnly(),
   ] },
   { name: 'ImportStaging', description: 'Provenance for the one-time Trello import. Founders only. Restricted rows hold no original title.', columns: [
     t('ImportId', { indexed: true }), t('TrelloCardId', { indexed: true }), t('TrelloList'), t('TitleOriginal'), t('StatusSuggested'),

@@ -147,13 +147,13 @@ export interface Interaction {
   SourceLink?: string;
   Sensitivity?: string;
 }
-/** A comment on a task card. The time and author of record come from SharePoint (_created); Author is the founder who wrote it. */
+/** A comment on a task card. The time and author of record come from SharePoint (_created); WrittenBy is the founder who wrote it. */
 export interface Comment {
   id: number;
   Title: string;
   Body?: string;
   TaskId?: number;
-  Author?: V<typeof C.CLOSED_BY>;
+  WrittenBy?: V<typeof C.CLOSED_BY>;
 }
 
 export interface IntakeItem {
