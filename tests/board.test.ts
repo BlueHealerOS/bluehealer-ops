@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../src/domain/types';
-import { archivedDone, boardColumns, checklistProgress, chipsFromQuery, chipsToQuery, columnOf, needsAttention, parseChecklist, statusLabelOf, statusForColumn, thisWeekLoad, THIS_WEEK_TARGET, viewFromQuery, viewToQuery } from '../src/domain/board';
+import { archivedDone, boardColumns, checklistProgress, chipsFromQuery, chipsToQuery, columnOf, needsAttention, parseChecklist, boardGroups, groupColumns, statusLabelOf, statusForColumn, thisWeekLoad, THIS_WEEK_TARGET, viewFromQuery, viewToQuery } from '../src/domain/board';
 
 const today = '2026-12-01';
 const t = (id: number, o: Partial<Task>): Task => ({ id, Title: `Card ${id}`, Status: 'Backlog', ...o }) as Task;
@@ -135,5 +135,26 @@ describe('status label, sort and filter', () => {
     expect(viewToQuery(v)).toBe('chip=deciding&sort=due&owner=Jay&ws=3&status=Waiting');
     expect(viewFromQuery('sort=nonsense&owner=Eve').sort).toBe('manual');
     expect(viewFromQuery('sort=nonsense&owner=Eve').owner).toBeUndefined();
+  });
+});
+
+describe('grouping the board by status and workstream', () => {
+  const ws = [{ id: 1, name: 'Fundraising' }, { id: 2, name: 'Hardware' }];
+  const cards = [
+    t(1, { WorkstreamId: 1 }), t(2, { WorkstreamId: 2, Status: 'In progress' }), t(3, { Status: 'Waiting', WaitingOn: 'Example Vendor' }),
+    t(4, { WorkstreamId: 99 }), t(5, { Status: 'Done', CompletedAt: '2026-11-30T10:00:00Z', WorkstreamId: 1 }),
+  ];
+  const ids = (g: 'status' | 'workstream') => Object.fromEntries(Object.entries(boardGroups(cards, { today, chips: none }, g, ws)).map(([k, v]) => [k, v.map((x) => x.id)]));
+  it('has one column per status label, with recent Done cards under Completed', () => {
+    expect(groupColumns('status', ws).map((c) => c.label)).toEqual(['Not started', 'In progress', 'Waiting', 'Completed']);
+    expect(ids('status')).toEqual({ 'Not started': [1, 4], 'In progress': [2], Waiting: [3], Completed: [5] });
+  });
+  it('has one column per workstream plus No workstream, and leaves Done cards out', () => {
+    expect(groupColumns('workstream', ws).map((c) => c.label)).toEqual(['Fundraising', 'Hardware', 'No workstream']);
+    expect(ids('workstream')).toEqual({ '1': [1], '2': [2], none: [3, 4] }); // card 4 names an unknown workstream
+  });
+  it('applies the same filters in every grouping', () => {
+    const g = boardGroups(cards, { today, chips: none, status: 'Waiting' }, 'workstream', ws);
+    expect(Object.values(g).flat().map((x) => x.id)).toEqual([3]);
   });
 });

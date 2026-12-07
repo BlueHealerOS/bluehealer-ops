@@ -13,6 +13,8 @@ export interface BoardApi {
   queue: QueueSnapshot;
   /** Edit a card: the screen changes at once and SharePoint is written in the background. */
   patchCard: (task: TaskItem, patch: Partial<Task> & Record<string, unknown>) => void;
+  /** Changes a card's status or workstream (the patch) and places it among the cards of its new column in the Status and Workstreams views. */
+  regroupCard: (task: TaskItem, patch: Partial<Task> & Record<string, unknown>, index: number, columnCards: readonly TaskItem[]) => void;
   /** Drop a card into a column at a position. `columnCards` are the cards now in that column, in order. Dropping into Done closes the card. */
   moveCard: (task: TaskItem, to: BoardColumn, index: number, columnCards: readonly TaskItem[]) => MoveResult;
   /** A founder closes a card. Shows an Undo for ten seconds. */

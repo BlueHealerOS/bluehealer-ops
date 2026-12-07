@@ -56,13 +56,15 @@ export function TasksPage() {
   };
 
   if (view === 'archive') return <><TasksSubbar /><ArchiveView /></>;
-  const boardReady = view === 'board' && v2.data?.ready === true;
+  const isBoard = view === 'board' || view === 'status' || view === 'workstreams';
+  const boardReady = isBoard && v2.data?.ready === true;
+  const group = view === 'status' ? 'status' : view === 'workstreams' ? 'workstream' : 'horizon';
   return (
     <section aria-labelledby="tasks-h">
       <TasksSubbar />
       <h1 id="tasks-h" className="mb-4 text-[1.75rem] md:text-display">{queueLabel(view) ?? 'All open tasks'}</h1>
-      {['week', 'list', 'waiting', 'proposed', 'done'].includes(view) || (view === 'board' && !boardReady && !v2.isLoading) ? <FacetBar facets={facets} setFacet={setFacet} /> : null}
-      {view === 'board' && !boardReady && !v2.isLoading && (
+      {['week', 'list', 'waiting', 'proposed', 'done'].includes(view) || (isBoard && !boardReady && !v2.isLoading) ? <FacetBar facets={facets} setFacet={setFacet} /> : null}
+      {isBoard && !boardReady && !v2.isLoading && (
         <p role="status" className="card mb-3 text-sm">The new board needs a one-time update by an administrator. Please open <a className="underline" href="#/admin">Admin</a>, apply the lists, and then move the cards to the new board. The earlier board is shown until then.</p>
       )}
       {view === 'today' && (
@@ -71,11 +73,11 @@ export function TasksPage() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /> Show everyone</label>
         </div>
       )}
-      {(tasksQ.isLoading || (view === 'board' && v2.isLoading)) && <Loading what="tasks" />}
+      {(tasksQ.isLoading || (isBoard && v2.isLoading)) && <Loading what="tasks" />}
       {tasksQ.error && <p role="alert" className="rounded-md bg-danger-soft p-3 text-sm text-danger">Tasks could not be loaded. {(tasksQ.error as Error).message}</p>}
-      {!tasksQ.isLoading && !tasksQ.error && !(view === 'board' && v2.isLoading) && (
-        boardReady ? <BoardView tasks={all} /> :
-        view === 'board' ? <Board tasks={rows} /> :
+      {!tasksQ.isLoading && !tasksQ.error && !(isBoard && v2.isLoading) && (
+        boardReady ? <BoardView tasks={all} group={group} /> :
+        isBoard ? <Board tasks={rows} /> :
         view === 'calendar' ? <Calendar tasks={rows} today={today} /> :
         view === 'hygiene' ? <NeedsAttention tasks={all} today={today} /> :
         <TaskList tasks={rows} today={today} proposedView={view === 'proposed'} empty={view === 'today' ? 'Nothing is queued for today. Pull tasks into This week to plan.' : view === 'proposed' ? 'Nothing suggested right now. Tasks proposed by routines wait here for your review.' : view === 'waiting' ? 'Nothing is waiting on others. Set a task to Waiting to track it here.' : view === 'done' ? 'Nothing finished yet this week.' : 'No tasks here. Press n to add one.'} />

@@ -157,6 +157,34 @@ export function boardColumns<T extends Task>(tasks: readonly T[], o: BoardOption
   return out;
 }
 
+/** How the board is grouped: by column (Horizon), by status label, or by workstream. */
+export type BoardGroup = 'horizon' | 'status' | 'workstream';
+export interface GroupColumn { key: string; label: string }
+export const NO_WORKSTREAM = 'none';
+
+export function groupColumns(group: BoardGroup, workstreams: readonly { id: number; name: string }[]): GroupColumn[] {
+  if (group === 'status') return STATUS_LABELS.map((l) => ({ key: l, label: l }));
+  if (group === 'workstream') return [...workstreams.map((w) => ({ key: String(w.id), label: w.name })), { key: NO_WORKSTREAM, label: 'No workstream' }];
+  return BOARD_COLUMNS.map((c) => ({ key: c, label: columnTitle(c) }));
+}
+
+/** Cards for each column of the chosen grouping, with the same filters and sort. Workstreams leave out Done cards. */
+export function boardGroups<T extends Task>(tasks: readonly T[], o: BoardOptions, group: BoardGroup, workstreams: readonly { id: number; name: string }[]): Record<string, T[]> {
+  if (group === 'horizon') return boardColumns(tasks, o);
+  const known = new Set(workstreams.map((w) => w.id));
+  const out: Record<string, T[]> = Object.fromEntries(groupColumns(group, workstreams).map((c) => [c.key, [] as T[]]));
+  const suggested = o.chips.has('suggested');
+  for (const t of tasks) {
+    const col = columnOf(t, o.today, suggested);
+    if (!col || !passes(t, o)) continue;
+    if (group === 'status') out[col === 'Done' ? 'Completed' : statusLabelOf(t)]!.push(t);
+    else if (col !== 'Done') out[t.WorkstreamId !== undefined && known.has(t.WorkstreamId) ? String(t.WorkstreamId) : NO_WORKSTREAM]!.push(t);
+  }
+  const by = sortBy(o.sort ?? 'manual') ?? compareCards;
+  for (const [k, list] of Object.entries(out)) list.sort(k === 'Completed' ? (a, b) => (b.CompletedAt ?? '').localeCompare(a.CompletedAt ?? '') || a.id - b.id : by);
+  return out;
+}
+
 /** Done cards older than the window, newest first, for the archive view. */
 export function archivedDone<T extends Task>(done: readonly T[], today: string): T[] {
   const cutoff = addDays(today, -DONE_WINDOW_DAYS);

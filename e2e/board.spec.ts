@@ -125,6 +125,42 @@ test.describe('the board', () => {
   });
 });
 
+test.describe('board by status and by workstream', () => {
+  test('Status view: columns are the status labels, and Move to changes only the status', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const b = await setupBoard(page);
+    await page.goto('./#/tasks/status');
+    await expect(page.getByRole('heading', { name: 'In progress', level: 2 })).toBeVisible();
+    await expect(cards(page, 'In progress').getByRole('article', { name: 'Draft fictional protocol' })).toBeVisible();
+    await expect(cards(page, 'Waiting').getByRole('article', { name: 'Waiting on fictional vendor' })).toBeVisible();
+    await page.getByRole('button', { name: 'Move "Book fictional vendor call" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to In progress' }).click();
+    await expect(cards(page, 'In progress').getByRole('article', { name: 'Book fictional vendor call' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.vendor).fields.Status).toBe('In progress');
+    expect(item(b, b.ids.vendor).fields.Horizon).toBeUndefined(); // the column is untouched
+    await page.getByRole('button', { name: 'Move "Send fictional follow-up" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to Waiting' }).click();
+    await expect(page.getByText('Please say who or what this task is waiting on.').first()).toBeVisible(); // the Waiting rule still holds
+    expect(item(b, b.ids.followUp).fields.Status).toBe('Backlog');
+  });
+
+  test('Workstreams view: one column per workstream, and Move to sets the workstream', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const b = await setupBoard(page);
+    await page.goto('./#/tasks/workstreams');
+    await expect(page.getByRole('heading', { name: 'No workstream', level: 2 })).toBeVisible();
+    await expect(cards(page, 'Fundraising').getByRole('article', { name: 'Send fictional follow-up' })).toBeVisible();
+    await page.getByRole('button', { name: 'Move "Book fictional vendor call" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to Fundraising' }).click();
+    await expect(cards(page, 'Fundraising').getByRole('article', { name: 'Book fictional vendor call' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.vendor).fields.WorkstreamId).toBeTruthy();
+    await page.getByRole('button', { name: 'Move "Book fictional vendor call" to another column' }).click();
+    await page.getByRole('menuitem', { name: 'Move to No workstream' }).click();
+    await expect(cards(page, 'No workstream').getByRole('article', { name: 'Book fictional vendor call' })).toBeVisible();
+    await expect.poll(() => item(b, b.ids.vendor).fields.WorkstreamId ?? null).toBeNull();
+  });
+});
+
 test.describe('quick notes', () => {
   test('a failure goes to Intake with a monitoring tag, shows a count, and Add fix to Backlog makes a card', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

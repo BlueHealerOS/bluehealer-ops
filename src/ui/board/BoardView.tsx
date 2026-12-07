@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useOps } from '../ctx';
 import { useItems, useNow, useWorkstreams, type TaskItem, type Workstream } from '../data';
 import { useToast } from '../toast';
-import { archivedDone, BOARD_COLUMNS, boardColumns, CHIPS, columnTitle, isFiltered, SORTS, STATUS_LABELS, viewFromQuery, viewToQuery, type BoardView as View, THIS_WEEK_TARGET, thisWeekLoad, type BoardColumn, type ChipKey } from '../../domain/board';
+import { archivedDone, boardColumns, boardGroups, CHIPS, groupColumns, isFiltered, NO_WORKSTREAM, statusForLabel, horizonOf, type BoardGroup, type StatusLabel, SORTS, STATUS_LABELS, viewFromQuery, viewToQuery, type BoardView as View, THIS_WEEK_TARGET, thisWeekLoad, type BoardColumn, type ChipKey } from '../../domain/board';
 import { etToday } from '../../domain/time';
 import type { Task } from '../../domain/types';
 import { Empty, Loading } from '../parts';
@@ -74,7 +74,10 @@ function UnsavedBar() {
 
 const NO_WORKSTREAMS: Workstream[] = [];
 
-export function BoardView({ tasks }: { tasks: TaskItem[] }) {
+const GROUP_PATH: Record<BoardGroup, string> = { horizon: 'board', status: 'status', workstream: 'workstreams' };
+
+/** The board. `group` chooses its columns: the horizon columns, the status labels, or one column per workstream. */
+export function BoardView({ tasks, group = 'horizon' }: { tasks: TaskItem[]; group?: BoardGroup }) {
   const { founder, search, openTask } = useOps();
   const board = useBoard();
   const toast = useToast();
@@ -85,7 +88,10 @@ export function BoardView({ tasks }: { tasks: TaskItem[] }) {
   const workstreams = useWorkstreams().data ?? NO_WORKSTREAMS;
   const commentCounts = useCommentCounts(board.ready);
   const wsById = useMemo(() => new Map(workstreams.map((w) => [w.id, w])), [workstreams]);
-  const columns = useMemo(() => boardColumns(tasks, { today, chips, search, sort: view.sort, owner: view.owner, workstream: view.workstream, status: view.status }), [tasks, today, query, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  const defs = useMemo(() => groupColumns(group, workstreams), [group, workstreams]);
+  const order = useMemo(() => defs.map((d) => d.key), [defs]);
+  const labelOf = (key: string) => defs.find((d) => d.key === key)?.label ?? key;
+  const columns = useMemo(() => boardGroups(tasks, { today, chips, search, sort: view.sort, owner: view.owner, workstream: view.workstream, status: view.status }, group, workstreams), [tasks, today, query, search, group, workstreams]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = thisWeekLoad(tasks, founder);
 
   const toggle = (k: ChipKey) => {
@@ -95,11 +101,21 @@ export function BoardView({ tasks }: { tasks: TaskItem[] }) {
   };
   const setView = (v: View) => {
     const q = viewToQuery(v);
-    navigate(`/tasks/board${q ? `?${q}` : ''}`);
+    navigate(`/tasks/${GROUP_PATH[group]}${q ? `?${q}` : ''}`);
   };
-  const move = (task: TaskItem, to: BoardColumn, index: number, cards: readonly TaskItem[]) => {
-    const r = board.moveCard(task, to, index, cards);
-    if (!r.ok) { toast.notify(r.reason, { ms: 8000 }); openTask(task.id); }
+  const move = (task: TaskItem, to: string, index: number, cards: readonly TaskItem[]) => {
+    if (group === 'horizon') {
+      const r = board.moveCard(task, to as BoardColumn, index, cards);
+      if (!r.ok) { toast.notify(r.reason, { ms: 8000 }); openTask(task.id); }
+    } else if (group === 'status') {
+      if (to === 'Completed') { if (task.Status !== 'Done') board.closeCard(task); return; }
+      const label = to as Exclude<StatusLabel, 'Completed'>;
+      const next = statusForLabel(label, horizonOf(task));
+      if (next === 'Waiting' && !task.WaitingOn) { toast.notify('Please say who or what this task is waiting on.', { ms: 8000 }); openTask(task.id); return; }
+      board.regroupCard(task, { Status: next, ...(task.Status === 'Done' ? { ClosedBy: null, CompletedAt: null } : {}) } as Partial<Task>, index, cards);
+    } else {
+      board.regroupCard(task, { WorkstreamId: to === NO_WORKSTREAM ? null : Number(to) } as unknown as Partial<Task>, index, cards);
+    }
   };
 
   return (
@@ -107,24 +123,24 @@ export function BoardView({ tasks }: { tasks: TaskItem[] }) {
       <FilterChips tasks={tasks} today={today} active={chips} onToggle={toggle} />
       <SortFilter view={view} workstreams={workstreams} onChange={setView} />
       <UnsavedBar />
-      <BoardDnd columns={columns} onMove={move}>
+      <BoardDnd order={order} columns={columns} columnLabel={labelOf} onMove={move}>
         {/* relative: text hidden for screen readers is absolutely positioned and would otherwise escape this scroller and widen the page on a phone */}
-        <div className="relative flex gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-5 md:overflow-visible">
-          {BOARD_COLUMNS.map((col) => (
-            <section key={col} aria-label={columnTitle(col)} className="min-w-[17rem] rounded-card bg-canvas p-2 md:min-w-0">
+        <div className={`relative flex gap-3 overflow-x-auto pb-2 ${group === 'workstream' ? '' : 'md:grid md:grid-cols-5 md:overflow-visible'}`}>
+          {defs.map(({ key: col, label }) => (
+            <section key={col} aria-label={label} className={`rounded-card bg-canvas p-2 ${group === 'workstream' ? 'w-72 shrink-0' : 'min-w-[17rem] md:min-w-0'}`}>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
-                <h2 className="!font-sans text-sm !font-semibold">{columnTitle(col)} <span className="font-normal text-ink-muted">{columns[col].length}</span></h2>
-                {col === 'This week' && <span className="text-xs text-ink-muted" title="A soft target, not a limit">{load} of {THIS_WEEK_TARGET} for you</span>}
-                {col === 'Done' && <a href="#/tasks/archive" className="text-xs text-primary-strong underline">Archive</a>}
+                <h2 className="!font-sans text-sm !font-semibold">{label} <span className="font-normal text-ink-muted">{(columns[col] ?? []).length}</span></h2>
+                {group === 'horizon' && col === 'This week' && <span className="text-xs text-ink-muted" title="A soft target, not a limit">{load} of {THIS_WEEK_TARGET} for you</span>}
+                {(col === 'Done' || col === 'Completed') && <a href="#/tasks/archive" className="text-xs text-primary-strong underline">Archive</a>}
               </div>
-              <DragColumn name={col} label={`${columnTitle(col)} cards`} className="min-h-12 space-y-2">
+              <DragColumn name={col} label={`${label} cards`} className="min-h-12 space-y-2">
                 {(task, slot) => (
                   <Card task={task} today={today} workstream={task.WorkstreamId !== undefined ? wsById.get(task.WorkstreamId) : undefined} slot={slot}
-                    status={board.queue.items[task.id]} currentColumn={col} comments={commentCounts.get(task.id)} onOpen={() => openTask(task.id)} onDone={() => board.closeCard(task)}
-                    onMove={(to) => move(task, to, columns[to].length, columns[to])} onRetry={() => board.retry(task.id)} />
+                    status={board.queue.items[task.id]} currentColumn={col} targets={defs} comments={commentCounts.get(task.id)} onOpen={() => openTask(task.id)} onDone={() => board.closeCard(task)}
+                    onMove={(to) => move(task, to, (columns[to] ?? []).length, columns[to] ?? [])} onRetry={() => board.retry(task.id)} />
                 )}
               </DragColumn>
-              {col !== 'Done' && <QuickAddLine column={col} cards={columns[col]} />}
+              {group === 'horizon' && col !== 'Done' && <QuickAddLine column={col as BoardColumn} cards={columns[col] ?? []} />}
             </section>
           ))}
         </div>

@@ -118,18 +118,8 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
     });
   }, [founder, queue, store, qc, toast, offerOutreach, patchOnScreen, setCards]);
 
-  const moveCard: BoardApi['moveCard'] = useCallback((task, to, index, columnCards): MoveResult => {
-    if (to === 'Done') { closeCard(task); return { ok: true }; }
-    const nextStatus = task.Status === 'Done' ? statusForColumn(to) : statusForColumn(to, task.Status); // In progress and Waiting stay as they are
-    const statusChanged = (task.Status as string) !== nextStatus;
-    if (statusChanged) {
-      const v = validateTransition(task, nextStatus);
-      if (!v.ok) return { ok: false, reason: v.reason };
-    }
-    const patch: Fields = { Horizon: to };
-    if (statusChanged) patch.Status = nextStatus;
-    if (task.Status === 'Done') { patch.ClosedBy = null; patch.CompletedAt = null; } // reopening is a founder's drag
-    if (to !== 'This week' && task.ThisWeek) patch.ThisWeek = false; // the older flag must not keep it in This week
+  /** Writes a patch to a card and gives it its place among the cards of its new column (a numeric SortKey between its neighbours). */
+  const place = useCallback((task: TaskItem, patch: Fields, index: number, columnCards: readonly TaskItem[]) => {
     const others = columnCards.filter((c) => c.id !== task.id);
     const keyed = others.every((c) => c.SortKey !== undefined);
     if (keyed) {
@@ -150,8 +140,27 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
       for (const c of others) { const k = keys.get(c.id)!; patchOnScreen(c.id, { SortKey: k }); queue.enqueue(c.id, { SortKey: k }, { known: knownOf(c) }); }
     }
     patchCard(task, patch as Partial<Task>);
+  }, [patchCard, queue, patchOnScreen]);
+
+  const moveCard: BoardApi['moveCard'] = useCallback((task, to, index, columnCards): MoveResult => {
+    if (to === 'Done') { closeCard(task); return { ok: true }; }
+    const nextStatus = task.Status === 'Done' ? statusForColumn(to) : statusForColumn(to, task.Status); // In progress and Waiting stay as they are
+    const statusChanged = (task.Status as string) !== nextStatus;
+    if (statusChanged) {
+      const v = validateTransition(task, nextStatus);
+      if (!v.ok) return { ok: false, reason: v.reason };
+    }
+    const patch: Fields = { Horizon: to };
+    if (statusChanged) patch.Status = nextStatus;
+    if (task.Status === 'Done') { patch.ClosedBy = null; patch.CompletedAt = null; } // reopening is a founder's drag
+    if (to !== 'This week' && task.ThisWeek) patch.ThisWeek = false; // the older flag must not keep it in This week
+    place(task, patch, index, columnCards);
     return { ok: true };
-  }, [closeCard, patchCard, queue, patchOnScreen]);
+  }, [closeCard, place]);
+
+  const regroupCard: BoardApi['regroupCard'] = useCallback((task, patch, index, columnCards) => {
+    place(task, { ...patch } as Fields, index, columnCards);
+  }, [place]);
 
   const createCard: BoardApi['createCard'] = useCallback(async (fields, column, columnCards) => {
     const col: BoardColumn = column && column !== 'Done' ? column : 'Backlog';
@@ -172,9 +181,9 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
   }, [queue, patchOnScreen]);
 
   const api = useMemo<BoardApi>(() => ({
-    ready, queue: snap, patchCard, moveCard, closeCard, createCard,
+    ready, queue: snap, patchCard, moveCard, regroupCard, closeCard, createCard,
     retry: (id) => queue.retry(id), retryAll: () => queue.retryAll(), resolveConflict,
-  }), [ready, snap, patchCard, moveCard, closeCard, createCard, queue, resolveConflict]);
+  }), [ready, snap, patchCard, moveCard, regroupCard, closeCard, createCard, queue, resolveConflict]);
 
   return <BoardContext.Provider value={api}>{children}</BoardContext.Provider>;
 }

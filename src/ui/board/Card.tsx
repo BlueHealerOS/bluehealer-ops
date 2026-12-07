@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BOARD_COLUMNS, checklistProgress, columnTitle, statusLabelOf, type BoardColumn } from '../../domain/board';
+import { checklistProgress, statusLabelOf, type GroupColumn } from '../../domain/board';
 import { dueLabel } from '../../domain/quickAdd';
 import { addDays } from '../../domain/time';
 import type { ItemStatus } from '../../data/writeQueue';
@@ -24,16 +24,18 @@ export interface CardProps {
   workstream?: Workstream;
   slot: DragSlot;
   status?: ItemStatus;
-  currentColumn: BoardColumn;
+  currentColumn: string;
+  /** Where the Move menu can send the card: the columns of the current grouping. */
+  targets: readonly GroupColumn[];
   comments?: number;
   onOpen: () => void;
   onDone: () => void;
-  onMove: (to: BoardColumn) => void;
+  onMove: (to: string) => void;
   onRetry: () => void;
 }
 
 /** A card on the board. The face shows what a founder needs at a glance (docs/PLAN-v2.md section 3); the rest is in the drawer. */
-export function Card({ task: t, today, workstream, slot, status, currentColumn, comments, onOpen, onDone, onMove, onRetry }: CardProps) {
+export function Card({ task: t, today, workstream, slot, status, currentColumn, targets, comments, onOpen, onDone, onMove, onRetry }: CardProps) {
   const progress = checklistProgress(t.Checklist);
   const strip = workstream?.color && SAFE_COLOUR.test(workstream.color) ? workstream.color : undefined;
   return (
@@ -44,7 +46,7 @@ export function Card({ task: t, today, workstream, slot, status, currentColumn, 
         {t.Status !== 'Done' && (
           <button type="button" className="btn btn-quiet !min-h-7 !min-w-7 !p-1" aria-label={`Mark "${t.Title}" done`} title="Mark done" onClick={onDone}><Icon name="check" className="h-4 w-4" /></button>
         )}
-        <MoveMenu title={t.Title} current={currentColumn} onMove={onMove} />
+        <MoveMenu title={t.Title} current={currentColumn} targets={targets} onMove={onMove} />
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
         {t.Kind === 'Decision' && <span className="chip">Decision</span>}
@@ -67,11 +69,11 @@ export function Card({ task: t, today, workstream, slot, status, currentColumn, 
 }
 
 /** A menu of columns: the way to move a card without dragging. Keyboard: Enter or the arrow keys open it; arrows move; Escape closes. */
-function MoveMenu({ title, current, onMove }: { title: string; current: BoardColumn; onMove: (to: BoardColumn) => void }) {
+function MoveMenu({ title, current, targets: all, onMove }: { title: string; current: string; targets: readonly GroupColumn[]; onMove: (to: string) => void }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLUListElement>(null);
-  const targets = BOARD_COLUMNS.filter((c) => c !== current);
+  const targets = all.filter((c) => c.key !== current);
 
   useEffect(() => {
     if (!open) return;
@@ -98,9 +100,9 @@ function MoveMenu({ title, current, onMove }: { title: string; current: BoardCol
       {open && (
         <ul ref={menu} role="menu" aria-label={`Move "${title}" to`} onKeyDown={onKey} className="absolute right-0 z-30 mt-1 min-w-40 rounded-card border border-hairline bg-surface p-1 shadow-float">
           {targets.map((c) => (
-            <li key={c} role="none">
-              <button type="button" role="menuitem" className="w-full rounded-control px-3 py-2 text-left text-sm hover:bg-canvas focus-visible:bg-canvas" onClick={() => { close(true); onMove(c); }}>
-                {c === 'Done' ? 'Mark done' : `Move to ${columnTitle(c)}`}
+            <li key={c.key} role="none">
+              <button type="button" role="menuitem" className="w-full rounded-control px-3 py-2 text-left text-sm hover:bg-canvas focus-visible:bg-canvas" onClick={() => { close(true); onMove(c.key); }}>
+                {c.key === 'Done' || c.key === 'Completed' ? 'Mark done' : `Move to ${c.label}`}
               </button>
             </li>
           ))}
