@@ -5,7 +5,9 @@ import { proposeToday } from '../../domain/tasks';
 import { etToday } from '../../domain/time';
 import type { IntakeItem } from '../../domain/types';
 import { useOps } from '../ctx';
-import { useNow, useSettings, useTasks } from '../data';
+import { useNow, useSettings, useTasks, useWrite } from '../data';
+import { isFailure } from '../request/QuickNotes';
+import { SORT_STEP } from '../../domain/sortKey';
 import { Icon } from '../icons';
 import { TRIAGE_OPEN_FILTER } from '../nav';
 import { TOPBAR_H } from '../TopBar';
@@ -42,7 +44,7 @@ function Rail({ side, title, icon, count, children, footer }: { side: 'left' | '
             <button type="button" className="btn ml-auto !min-h-8 !px-2" aria-label={`Collapse ${title}`} aria-expanded onClick={() => setOpen(false)}>{side === 'left' ? '‹' : '›'}</button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-2">{children}</div>
-          {footer && <div className="border-t border-hairline p-2">{footer}</div>}
+          {footer && <div className={`border-t border-hairline p-2 ${side === 'right' ? 'pb-16' : ''}`}>{footer}</div>}
         </aside>
       )}
     </>
@@ -55,17 +57,48 @@ export function useTriageOpen() {
   return useQuery({ queryKey: ['nav', 'triage-count'], staleTime: 15_000, queryFn: () => store.items<IntakeItem>('Intake', { filter: TRIAGE_OPEN_FILTER }) }).data?.filter((i) => isTriageOpen(i, today)) ?? [];
 }
 
+/** Turns a triage item into a Backlog card at once. A founder presses it, so nothing is created without one. The Intake row records the card. */
+function useAddToBacklog() {
+  const { store, founder } = useOps();
+  const w = useWrite();
+  const tasks = useTasks().data ?? [];
+  return async (i: IntakeItem) => {
+    const now = new Date().toISOString();
+    const fields = await store.existingFields('Tasks', {
+      Title: i.Title.replace(/^(Note|Idea|Failure): /, ''), Description: i.Raw, Status: 'Backlog', Horizon: 'Backlog', Kind: 'Task', Source: 'intake', Owner: i.Owner && i.Owner !== 'Unassigned' ? i.Owner : founder,
+      Sensitivity: i.Sensitivity ?? 'normal', IntakeId: i.id, SortKey: tasks.reduce((m, t) => Math.max(m, t.SortKey ?? 0), 0) + SORT_STEP, // the end of the column LastTouched: now,
+    });
+    const created = await w.create<{ id: number }>('Tasks', fields);
+    await w.update('Intake', i.id, await store.existingFields('Intake', { TriageState: 'Accepted', ProposedType: 'task', ResultListName: 'Tasks', ResultItemId: created.id, StateChangedAt: now }));
+  };
+}
+
 export function TriageRail() {
   const items = useTriageOpen();
+  const add = useAddToBacklog();
+  const [busy, setBusy] = useState<number>();
+  const [error, setError] = useState<string>();
+  const failures = items.filter(isFailure).length;
   return (
     <Rail side="left" title="Intake triage" icon="triage" count={items.length}
       footer={<a className="btn w-full justify-center" href="#/tasks/triage">Open Triage</a>}>
+      {failures > 0 && <p className="mb-2 px-1 text-xs font-medium text-danger">{failures} {failures === 1 ? 'failure' : 'failures'} to monitor</p>}
+      {error && <p role="alert" className="mb-2 px-1 text-xs text-danger">{error}</p>}
       {items.length === 0
         ? <p className="px-2 py-3 text-sm text-ink-muted">Nothing waiting. New requests and notes appear here.</p>
         : <ul className="space-y-1.5">{items.slice(0, 30).map((i) => (
           <li key={i.id} className="rounded-control border border-hairline bg-canvas px-2.5 py-2 text-sm">
             <a href="#/tasks/triage" className="line-clamp-2 font-medium text-ink hover:underline">{i.Title}</a>
-            {i.Source && <p className="mt-0.5 text-xs text-ink-muted">{i.Source}</p>}
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+              {isFailure(i) && <span className="chip !border-danger !text-danger">Failure</span>}
+              {i.RequestType && !isFailure(i) && <span className="chip">{i.RequestType}</span>}
+              {i.Source && <span>{i.Source}</span>}
+              <button type="button" className="btn !min-h-7 !px-2 !py-0.5 ml-auto text-xs" disabled={busy === i.id}
+                aria-label={isFailure(i) ? `Add fix to Backlog: ${i.Title}` : `Add to Backlog: ${i.Title}`}
+                onClick={() => { setBusy(i.id); setError(undefined); add(i).catch((e: Error) => setError(e.message || 'Could not add the card.')).finally(() => setBusy(undefined)); }}>
+                {isFailure(i) ? 'Add fix to Backlog' : 'Add to Backlog'}
+              </button>
+            </div>
           </li>
         ))}</ul>}
     </Rail>

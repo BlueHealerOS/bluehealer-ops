@@ -125,6 +125,31 @@ test.describe('the board', () => {
   });
 });
 
+test.describe('quick notes', () => {
+  test('a failure goes to Intake with a monitoring tag, shows a count, and Add fix to Backlog makes a card', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const b = await open(page);
+    await page.getByRole('button', { name: /^Quick notes/ }).click();
+    const dlg = page.getByRole('dialog', { name: 'Quick notes' });
+    await dlg.getByRole('radio', { name: 'Failure' }).click();
+    await dlg.getByRole('textbox', { name: 'Quick note' }).fill('Weekly sync did not run');
+    await dlg.getByRole('button', { name: 'Send to Intake' }).click();
+    await expect(dlg.getByRole('status')).toContainText('marked for monitoring');
+    const rows = b.env.fake.state.lists.find((l) => l.displayName === 'Intake')!.items;
+    const row = rows.find((r) => r.fields.RequestType === 'Failure')!;
+    expect(row.fields).toMatchObject({ Labels: 'monitoring', RawSource: 'app request', TriageState: 'New', Raw: 'Weekly sync did not run' });
+    await expect(page.getByRole('button', { name: 'Quick notes, 1 failure to monitor' })).toBeVisible();
+    await page.getByRole('button', { name: /^Open Intake triage/ }).click();
+    const rail = page.getByRole('complementary', { name: 'Intake triage' });
+    await expect(rail).toContainText('1 failure to monitor');
+    await rail.getByRole('button', { name: /Add fix to Backlog/ }).click();
+    await expect(cards(page, 'Backlog').getByRole('article', { name: 'Weekly sync did not run' })).toBeVisible();
+    await expect.poll(() => row.fields.TriageState).toBe('Accepted');
+    const made = b.env.fake.state.lists.find((l) => l.displayName === 'Tasks')!.items.find((i) => i.fields.Title === 'Weekly sync did not run')!;
+    expect(made.fields).toMatchObject({ Status: 'Backlog', Horizon: 'Backlog', Source: 'intake' });
+  });
+});
+
 test.describe('closing a card', () => {
   test('Mark done closes it with the founder recorded, and Undo brings it back', async ({ page }) => {
     const b = await open(page);

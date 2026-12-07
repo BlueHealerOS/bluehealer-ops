@@ -163,6 +163,8 @@ export interface IntakeItem {
   Labels?: string;
   ExtId?: string;
   Source?: string;
+  /** Quick notes and app requests: Note, Idea, Failure, Problem or Change. */
+  RequestType?: string;
   ReminderOptIn?: boolean;
   // intake loop lifecycle; all blank on rows that existed before it
   Category?: V<typeof C.CATEGORY>;
