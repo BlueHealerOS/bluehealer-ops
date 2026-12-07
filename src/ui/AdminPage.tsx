@@ -46,7 +46,7 @@ export function AdminPage() {
           {plan.changes === 0 ? <p>Everything is up to date.</p> : (
             <ul className="list-disc pl-5">
               {plan.lists.filter((l) => l.create || l.missingColumns.length || l.missingChoices.length).map((l) => (
-                <li key={l.list.name}>{l.create ? `Create list ${l.list.name} with ${l.list.columns.length} columns` : `${l.list.name}: add ${l.missingColumns.length} column(s), ${l.missingChoices.length} choice update(s)`}</li>
+                <li key={l.list.name}>{l.create ? `Create list ${l.list.name} with ${l.list.columns.length} columns` : `${l.list.name}: add ${l.missingColumns.length} column(s), ${l.missingChoices.length} choice update(s)${l.missingChoices.length ? ` (${l.missingChoices.map((m) => `${m.column.name}: ${m.values.join(', ')}`).join('; ')})` : ''}`}</li>
               ))}
             </ul>
           )}
