@@ -8,6 +8,7 @@ import type { Task } from '../../domain/types';
 import { Empty, Loading } from '../parts';
 import { navigate, useHashRoute } from '../router';
 import { Card } from './Card';
+import { useCommentCounts } from './Comments';
 import { useBoard } from './context';
 import { QuickAddLine } from './QuickAddForm';
 import { BoardDnd, DragColumn } from './useBoardDnd';
@@ -82,6 +83,7 @@ export function BoardView({ tasks }: { tasks: TaskItem[] }) {
   const view = viewFromQuery(query);
   const chips = view.chips;
   const workstreams = useWorkstreams().data ?? NO_WORKSTREAMS;
+  const commentCounts = useCommentCounts(board.ready);
   const wsById = useMemo(() => new Map(workstreams.map((w) => [w.id, w])), [workstreams]);
   const columns = useMemo(() => boardColumns(tasks, { today, chips, search, sort: view.sort, owner: view.owner, workstream: view.workstream, status: view.status }), [tasks, today, query, search]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = thisWeekLoad(tasks, founder);
@@ -118,7 +120,7 @@ export function BoardView({ tasks }: { tasks: TaskItem[] }) {
               <DragColumn name={col} label={`${columnTitle(col)} cards`} className="min-h-12 space-y-2">
                 {(task, slot) => (
                   <Card task={task} today={today} workstream={task.WorkstreamId !== undefined ? wsById.get(task.WorkstreamId) : undefined} slot={slot}
-                    status={board.queue.items[task.id]} currentColumn={col} onOpen={() => openTask(task.id)} onDone={() => board.closeCard(task)}
+                    status={board.queue.items[task.id]} currentColumn={col} comments={commentCounts.get(task.id)} onOpen={() => openTask(task.id)} onDone={() => board.closeCard(task)}
                     onMove={(to) => move(task, to, columns[to].length, columns[to])} onRetry={() => board.retry(task.id)} />
                 )}
               </DragColumn>
