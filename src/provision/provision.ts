@@ -104,7 +104,12 @@ export async function applyProvision(client: GraphClient, plan: ProvisionPlan, l
       log(`Added column ${p.list.name}.${c.name}`);
     }
     for (const m of p.missingChoices) {
-      await client.request('PATCH', `${base(id)}/columns/${m.remoteId}`, { body: { choice: { allowTextEntry: m.column.fillIn === true, choices: m.all, displayAs: m.column.type === 'multichoice' ? 'checkBoxes' : 'dropDownMenu' } } });
+      try {
+        await client.request('PATCH', `${base(id)}/columns/${m.remoteId}`, { body: { choice: { allowTextEntry: m.column.fillIn === true, choices: m.all, displayAs: m.column.type === 'multichoice' ? 'checkBoxes' : 'dropDownMenu' } } });
+      } catch (e) {
+        if (e instanceof GraphError) throw new GraphError(e.status, e.code, `Could not add choices ${m.values.join(', ')} to ${p.list.name}.${m.column.name}: ${e.message}${e.code ? ` [${e.code}]` : ''}. Nothing was removed.`);
+        throw e;
+      }
       log(`Added choices ${m.values.join(', ')} to ${p.list.name}.${m.column.name}`);
     }
   }
