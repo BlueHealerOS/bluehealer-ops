@@ -386,7 +386,7 @@ test.describe('the card drawer', () => {
     await expect(dlg.getByRole('list', { name: 'Comment list' })).toContainText('Santiago');
     const rows = b.env.fake.state.lists.find((l) => l.displayName === 'Comments')!.items;
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.fields).toMatchObject({ TaskId: b.ids.vendor, Body: 'Asked the vendor for a quote', Author: 'Santiago' });
+    expect(rows[0]!.fields).toMatchObject({ TaskId: b.ids.vendor, Body: 'Asked the vendor for a quote', WrittenBy: 'Santiago' });
     await expect(dlg.getByRole('list', { name: 'Version history' })).toBeVisible(); // the activity feed sits beside the comments
     await page.keyboard.press('Escape');
     await expect(cards(page, 'Backlog').getByRole('article', { name: 'Book fictional vendor call' }).getByRole('img', { name: '1 comment' })).toBeVisible();

@@ -12,6 +12,10 @@ describe('schema', () => {
       'Milestones', 'Objectives', 'Programs', 'ReminderLog', 'Settings', 'Tasks',
     ]);
   });
+  it('uses no column name that SharePoint reserves for its own fields', () => {
+    const reserved = ['Author', 'Editor', 'Created', 'Modified', 'ID', 'Attachments', 'ContentType', 'Version', 'Id'];
+    for (const l of ALL_LISTS) for (const c of l.columns) expect(reserved.includes(c.name), `${l.name}.${c.name}`).toBe(false);
+  });
   it('carries Sensitivity on every list', () => {
     for (const l of LISTS) expect(l.columns.some((c) => c.name === 'Sensitivity'), l.name).toBe(true);
   });
