@@ -138,3 +138,29 @@ test.describe('accessibility', () => {
     });
   }
 });
+
+test.describe('calendar', () => {
+  test('Month and Week views, with Previous, Next and Today', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setup(page);
+    await page.goto('./#/tasks/calendar');
+    const grid = page.getByRole('grid', { name: 'Calendar of due dates' });
+    await expect(grid).toBeVisible();
+    const cells = grid.getByRole('gridcell');
+    expect(await cells.count()).toBeGreaterThanOrEqual(28);
+    const monthTitle = await page.getByRole('heading', { level: 2 }).filter({ hasText: /\d{4}$/ }).first().innerText();
+    await page.getByRole('navigation', { name: 'Calendar mode' }).getByRole('button', { name: 'Week' }).click();
+    await expect(cells).toHaveCount(7);
+    const weekTitle = await page.getByRole('heading', { level: 2 }).filter({ hasText: / to / }).first().innerText();
+    expect(weekTitle).not.toBe(monthTitle);
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(page.getByRole('button', { name: 'Today', exact: true })).toBeEnabled();
+    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: / to / }).first()).not.toHaveText(weekTitle);
+    await page.getByRole('button', { name: 'Today', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: / to / }).first()).toHaveText(weekTitle);
+    await page.getByRole('navigation', { name: 'Calendar mode' }).getByRole('button', { name: 'Month' }).click();
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await expect(page.getByRole('heading', { level: 2 }).filter({ hasText: /\d{4}$/ }).first()).not.toHaveText(monthTitle);
+  });
+});
+
