@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "graph/0.2",
+  "$id": "graph/0.3",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -86,7 +86,10 @@
             "enum": [
               "no_verification",
               "no_design_output",
-              "no_design_input"
+              "no_design_input",
+              "part_unmapped",
+              "constraint_unmapped",
+              "constraint_violated"
             ]
           }
         }
@@ -104,7 +107,9 @@
         "risk",
         "risk_control",
         "assumption",
-        "glossary"
+        "glossary",
+        "part",
+        "constraint"
       ]
     }
   }

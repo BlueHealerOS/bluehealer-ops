@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "trace/0.2",
+  "$id": "trace/0.3",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -25,7 +25,9 @@
         "risk",
         "risk_control",
         "assumption",
-        "glossary"
+        "glossary",
+        "part",
+        "constraint"
       ]
     },
     "title": {

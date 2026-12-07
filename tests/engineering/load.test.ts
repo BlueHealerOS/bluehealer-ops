@@ -118,3 +118,17 @@ describe('graph.json is optional for a bundle that lists a model', () => {
     expect(b.problems.join(' ')).toContain('graph.json is not valid JSON');
   });
 });
+
+describe('schema 0.3 register-layer types', () => {
+  it('accepts part and constraint items and the new gap reasons', async () => {
+    const base = fixtureFS();
+    const g = JSON.parse(base.files['graph.json']!);
+    g.schema = 'graph/0.3';
+    g.nodes.push({ id: 'DEMO-PT-1', type: 'part', title: 'Demo part', file: 'trace/DEMO-PT-1.md' }, { id: 'DEMO-C-1', type: 'constraint', title: 'Demo constraint', file: 'trace/DEMO-C-1.md' });
+    g.gaps.push({ id: 'DEMO-PT-1', reason: 'part_unmapped' }, { id: 'DEMO-C-1', reason: 'constraint_violated' });
+    const md = (id: string, type: string) => `---\nid: ${id}\ntype: ${type}\ntitle: Demo\nlinks: []\nstatus: draft\n---\nBody\n`;
+    const b = await loadBundle(memoryFS({ ...base.files, 'graph.json': JSON.stringify(g), 'trace/DEMO-PT-1.md': md('DEMO-PT-1', 'part'), 'trace/DEMO-C-1.md': md('DEMO-C-1', 'constraint') }));
+    expect(b.problems).toEqual([]);
+    expect(b.graph?.gaps.map((x) => x.reason)).toContain('constraint_violated');
+  });
+});
