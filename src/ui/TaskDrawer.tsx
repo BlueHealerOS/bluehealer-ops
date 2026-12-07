@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOps } from './ctx';
 import { useLookup, useTaskActions, useTasks, useWorkstreams, type TaskItem } from './data';
 import type { Task } from '../domain/types';
@@ -11,6 +11,7 @@ import * as C from '../schema/choices';
 import { DealDataError } from '../graph/store';
 import { Select } from './parts';
 import { useBoardOptional } from './board/context';
+import { Comments } from './board/Comments';
 
 const REQUIRED: Record<string, { key: keyof Task; list: 'Milestones' | 'KeyResults' | 'Applications' | 'CRM People'; label: string } | undefined> = {
   Milestone: { key: 'MilestoneLookupId', list: 'Milestones', label: 'Milestone' },
@@ -23,11 +24,11 @@ const REQUIRED: Record<string, { key: keyof Task; list: 'Milestones' | 'KeyResul
 export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () => void }) {
   const tasks = useTasks();
   const actions = useTaskActions();
+  const qc = useQueryClient();
   const board = useBoardOptional();
   const existing = id === 'new' ? undefined : tasks.data?.find((t) => t.id === id);
   const [draft, setDraft] = useState<Partial<Task>>(() => (existing ? { ...existing } : { Title: '', Status: board?.ready ? 'Backlog' : 'Inbox', Priority: 'P2' }));
   const [error, setError] = useState<string>();
-  const [tab, setTab] = useState<'edit' | 'history'>('edit');
   const [outcome, setOutcome] = useState('');
 
   useEffect(() => { if (existing && !draft.id) setDraft({ ...existing }); }, [existing, draft.id]);
@@ -73,6 +74,7 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
       }
       const clean = changed;
       await actions.save.mutateAsync({ id: id === 'new' ? null : id, before: existing, fields: clean as Partial<Task> });
+      void qc.invalidateQueries({ queryKey: ['versions'] }); // the activity feed shows the change next time the card opens
       onClose();
     } catch (e) {
       setError(e instanceof DealDataError || e instanceof Error ? e.message : 'Could not save.');
@@ -86,8 +88,8 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
 
   const lab = 'block text-sm font-medium text-ink mb-1';
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/40" role="presentation" onClick={onClose}>
-      <aside role="dialog" aria-modal="true" aria-label={id === 'new' ? 'New task' : 'Edit task'} className="h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-3 md:p-6" role="presentation" onClick={onClose}>
+      <aside role="dialog" aria-modal="true" aria-label={id === 'new' ? 'New task' : 'Edit task'} className="max-h-full w-full max-w-5xl overflow-y-auto rounded-card bg-white p-4 shadow-xl md:p-6" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{id === 'new' ? 'New task' : 'Task'}</h2>
           <button className="btn" onClick={onClose} aria-label="Close">Close</button>
@@ -108,14 +110,7 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
         {typeof id === 'number' && board?.queue.items[id]?.state === 'failed' && (
           <p className="mb-3 rounded-card bg-canvas p-3 text-sm">This card could not be saved. <button type="button" className="underline" onClick={() => board.retry(id)}>Retry</button></p>
         )}
-        {existing && (
-          <div role="tablist" className="mb-3 flex gap-2">
-            {(['edit', 'history'] as const).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} className={`btn ${tab === t ? 'btn-primary' : ''}`} onClick={() => setTab(t)}>{t === 'edit' ? 'Details' : 'History'}</button>
-            ))}
-          </div>
-        )}
-        {tab === 'history' && existing ? <History id={existing.id} /> : (
+        <div className={existing ? 'grid gap-6 md:grid-cols-[minmax(0,1fr)_21rem]' : ''}>
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
             <div><label className={lab} htmlFor="t-title">Title</label><input id="t-title" className="input" value={draft.Title ?? ''} onChange={(e) => set('Title', e.target.value)} autoFocus /></div>
             <div><label className={lab} htmlFor="t-desc">Description</label><textarea id="t-desc" className="input" rows={3} value={draft.Description ?? ''} onChange={(e) => set('Description', e.target.value)} /></div>
@@ -195,7 +190,14 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
               )}
             </div>
           </form>
+        {existing && (
+          <div className="min-w-0">
+            <Comments taskId={existing.id} />
+            <h3 className="mb-2 mt-5 text-sm font-semibold">Activity</h3>
+            <History id={existing.id} />
+          </div>
         )}
+        </div>
         <p className="mt-4 text-xs text-ink-muted">{existing?._modified ? `Last modified ${existing._modified.slice(0, 16).replace('T', ' ')} UTC` : ''}</p>
       </aside>
     </div>

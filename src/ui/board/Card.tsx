@@ -25,6 +25,7 @@ export interface CardProps {
   slot: DragSlot;
   status?: ItemStatus;
   currentColumn: BoardColumn;
+  comments?: number;
   onOpen: () => void;
   onDone: () => void;
   onMove: (to: BoardColumn) => void;
@@ -32,7 +33,7 @@ export interface CardProps {
 }
 
 /** A card on the board. The face shows what a founder needs at a glance (docs/PLAN-v2.md section 3); the rest is in the drawer. */
-export function Card({ task: t, today, workstream, slot, status, currentColumn, onOpen, onDone, onMove, onRetry }: CardProps) {
+export function Card({ task: t, today, workstream, slot, status, currentColumn, comments, onOpen, onDone, onMove, onRetry }: CardProps) {
   const progress = checklistProgress(t.Checklist);
   const strip = workstream?.color && SAFE_COLOUR.test(workstream.color) ? workstream.color : undefined;
   return (
@@ -50,6 +51,7 @@ export function Card({ task: t, today, workstream, slot, status, currentColumn, 
         {workstream && <span className="chip">{workstream.name}</span>}
         {t.DueDate && <span className="chip">{dueText(t.DueDate, today)}</span>}
         {progress && <span className="chip" role="img" aria-label={`Checklist ${progress.done} of ${progress.total}`}>{progress.done}/{progress.total}</span>}
+        {comments ? <span className="chip" role="img" aria-label={`${comments} ${comments === 1 ? 'comment' : 'comments'}`}>{comments} {comments === 1 ? 'comment' : 'comments'}</span> : null}
         {t.Status === 'Waiting' && <span className="chip">Waiting{t.WaitingOn ? ` on ${t.WaitingOn}` : ''}</span>}
         {t.Status === 'In progress' && <span className="chip">{statusLabelOf(t)}</span>}
         {t.Sensitivity === 'restricted' && <span className="chip" role="img" aria-label="Restricted"><Icon name="lock" className="h-3 w-3" /></span>}

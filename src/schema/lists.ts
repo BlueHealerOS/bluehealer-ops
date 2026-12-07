@@ -117,6 +117,9 @@ export const LISTS: ListDef[] = [
     ch('RequestType', C.REQUEST_TYPE), t('Route', { max: 255 }), t('AppVersion', { max: 40 }), t('Device', { max: 120 }),
     ...common(),
   ] },
+  { name: 'Comments', description: 'Comments on a task card. One row per comment; Title is a short preview.', columns: [
+    num('TaskId', { indexed: true }), note('Body', 4000), ch('Author', C.CLOSED_BY), ...sensitivityOnly(),
+  ] },
   { name: 'ImportStaging', description: 'Provenance for the one-time Trello import. Founders only. Restricted rows hold no original title.', columns: [
     t('ImportId', { indexed: true }), t('TrelloCardId', { indexed: true }), t('TrelloList'), t('TitleOriginal'), t('StatusSuggested'),
     t('OwnerSignals'), note('Flags'), t('MappingConfidence'), num('IntakeItemId'), ...sensitivityOnly(),

@@ -64,7 +64,7 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
   const hadUnsaved = useRef(false);
   useEffect(() => {
     if (snap.unsaved > 0) { hadUnsaved.current = true; return; }
-    if (hadUnsaved.current) { hadUnsaved.current = false; void qc.invalidateQueries({ queryKey: ['tasks'] }); }
+    if (hadUnsaved.current) { hadUnsaved.current = false; void qc.invalidateQueries({ queryKey: ['tasks'] }); void qc.invalidateQueries({ queryKey: ['versions'] }); }
   }, [snap.unsaved, qc]);
 
   // A conflict keeps the other founder's version on screen until a person chooses, so nothing is overwritten silently.
