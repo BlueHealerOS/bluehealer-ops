@@ -7,7 +7,7 @@ export const QUEUES = [
 ] as const;
 export type QueueKey = (typeof QUEUES)[number][0];
 
-export const LAYOUTS = [['board', 'Board', 'board'], ['today', 'Today', 'today'], ['list', 'List', 'list'], ['calendar', 'Calendar', 'calendar']] as const;
+export const LAYOUTS = [['board', 'Board', 'board'], ['today', 'Today', 'today'], ['list', 'Task List', 'list'], ['milestones', 'Milestones', 'milestones'], ['calendar', 'Calendar', 'calendar']] as const;
 
 /** Sections of the Tasks workspace beyond the queues. Routes live under #/tasks/. */
 export const SECTIONS = [
