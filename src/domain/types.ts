@@ -9,6 +9,8 @@ export interface Task {
   Description?: string;
   Status: V<typeof C.TASK_STATUS>;
   Priority?: V<typeof C.PRIORITY>;
+  /** Board column for an open card. Blank on older cards: read from Status. */
+  Horizon?: V<typeof C.HORIZON>;
   DueDate?: string;
   StartDate?: string;
   EstimateMinutes?: number;

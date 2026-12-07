@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BOARD_COLUMNS, checklistProgress, type BoardColumn } from '../../domain/board';
+import { BOARD_COLUMNS, checklistProgress, columnTitle, statusLabelOf, type BoardColumn } from '../../domain/board';
 import { dueLabel } from '../../domain/quickAdd';
 import { addDays } from '../../domain/time';
 import type { ItemStatus } from '../../data/writeQueue';
@@ -51,6 +51,7 @@ export function Card({ task: t, today, workstream, slot, status, currentColumn, 
         {t.DueDate && <span className="chip">{dueText(t.DueDate, today)}</span>}
         {progress && <span className="chip" role="img" aria-label={`Checklist ${progress.done} of ${progress.total}`}>{progress.done}/{progress.total}</span>}
         {t.Status === 'Waiting' && <span className="chip">Waiting{t.WaitingOn ? ` on ${t.WaitingOn}` : ''}</span>}
+        {t.Status === 'In progress' && <span className="chip">{statusLabelOf(t)}</span>}
         {t.Sensitivity === 'restricted' && <span className="chip" role="img" aria-label="Restricted"><Icon name="lock" className="h-3 w-3" /></span>}
         <span role="img" aria-label={`Owner: ${t.Owner ?? 'none'}`} className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-soft/40 px-1 text-[10px] font-semibold text-primary-strong">{initials(t.Owner)}</span>
       </div>
@@ -97,7 +98,7 @@ function MoveMenu({ title, current, onMove }: { title: string; current: BoardCol
           {targets.map((c) => (
             <li key={c} role="none">
               <button type="button" role="menuitem" className="w-full rounded-control px-3 py-2 text-left text-sm hover:bg-canvas focus-visible:bg-canvas" onClick={() => { close(true); onMove(c); }}>
-                {c === 'Done' ? 'Mark done' : `Move to ${c}`}
+                {c === 'Done' ? 'Mark done' : `Move to ${columnTitle(c)}`}
               </button>
             </li>
           ))}

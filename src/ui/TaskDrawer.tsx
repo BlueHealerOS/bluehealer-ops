@@ -4,7 +4,7 @@ import { useOps } from './ctx';
 import { useLookup, useTaskActions, useTasks, useWorkstreams, type TaskItem } from './data';
 import type { Task } from '../domain/types';
 import { statusOptions } from '../domain/tasks';
-import { columnOf, parseChecklist, type ChecklistItem } from '../domain/board';
+import { columnOf, horizonOf, parseChecklist, statusForColumn, type ChecklistItem } from '../domain/board';
 import { SORT_STEP } from '../domain/sortKey';
 import { etToday } from '../domain/time';
 import * as C from '../schema/choices';
@@ -58,12 +58,18 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
         changed[k] = norm === undefined ? null : norm;
       }
       for (const k of Object.keys(existing ?? {})) if (!(k in draft) && !k.startsWith('_') && k !== 'id') changed[k] = null;
-      if (board?.ready && typeof changed.Status === 'string' && changed.Status !== 'Done' && existing) {
-        // Changing the status here lands the card at the end of its new column.
+      if (board?.ready && existing && draft.Status !== 'Done' && existing.Status !== 'Done' && (typeof changed.Status === 'string' || typeof changed.Horizon === 'string')) {
+        // Changing the column here lands the card at the end of its new column. A card that is not In progress or Waiting follows its column.
         const today = etToday(new Date());
-        const there = (tasks.data ?? []).filter((t) => columnOf(t, today) === changed.Status && t.id !== existing.id);
+        const col = horizonOf({ ...existing, ...draft } as Task);
+        if (typeof changed.Horizon === 'string' && typeof changed.Status !== 'string') {
+          const s = statusForColumn(col, existing.Status);
+          if (s !== existing.Status) changed.Status = s;
+        }
+        if (typeof changed.Horizon === 'string' || changed.Status === 'This week') changed.Horizon = col;
+        const there = (tasks.data ?? []).filter((t) => columnOf(t, today) === col && t.id !== existing.id);
         changed.SortKey = there.reduce((m, c) => Math.max(m, c.SortKey ?? 0), 0) + SORT_STEP;
-        if (changed.Status !== 'This week' && existing.ThisWeek) changed.ThisWeek = false;
+        if (col !== 'This week' && existing.ThisWeek) changed.ThisWeek = false;
       }
       const clean = changed;
       await actions.save.mutateAsync({ id: id === 'new' ? null : id, before: existing, fields: clean as Partial<Task> });
@@ -115,6 +121,9 @@ export function TaskDrawer({ id, onClose }: { id: number | 'new'; onClose: () =>
             <div><label className={lab} htmlFor="t-desc">Description</label><textarea id="t-desc" className="input" rows={3} value={draft.Description ?? ''} onChange={(e) => set('Description', e.target.value)} /></div>
             <div className="grid grid-cols-2 gap-3">
               <Select label="Status" value={draft.Status} options={statusOptions(existing?.Status ?? draft.Status, board?.ready === true)} onChange={(v) => set('Status', v as Task['Status'])} />
+              {board?.ready && existing && existing.Status !== 'Done' && (
+                <Select label="Column" value={horizonOf(draft as Task)} options={C.HORIZON} onChange={(v) => set('Horizon', v as Task['Horizon'])} />
+              )}
               <Select label="Priority" value={draft.Priority} options={C.PRIORITY} onChange={(v) => set('Priority', v as Task['Priority'])} />
               <Select label="Owner" value={draft.Owner} options={C.OWNERS} onChange={(v) => set('Owner', v as Task['Owner'])} blank />
               <Select label="Contribution type" value={draft.ContributionType} options={C.CONTRIBUTION} onChange={(v) => set('ContributionType', v as Task['ContributionType'])} blank />
