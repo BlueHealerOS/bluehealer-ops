@@ -4,7 +4,7 @@ import { useNow, useWorkstreams, type TaskItem, type Workstream } from '../data'
 import { useToast } from '../toast';
 import { addWorkingDays, parseQuickAdd, type QuickAddContext, type QuickAddResult, type TokenKind } from '../../domain/quickAdd';
 import { etToday } from '../../domain/time';
-import type { BoardColumn } from '../../domain/board';
+import { columnTitle, type BoardColumn } from '../../domain/board';
 import { useBoard } from './context';
 
 const NO_WORKSTREAMS: Workstream[] = [];
@@ -48,11 +48,11 @@ export function QuickAddForm({ column = 'Backlog', cards, autoFocus, onDone, id 
     const fields: Record<string, unknown> = { Title: result.title, Owner: result.owner, Kind: result.kind };
     if (result.workstream) fields.WorkstreamId = result.workstream.id;
     if (result.due) fields.DueDate = result.due;
-    let target: BoardColumn = column;
-    if (result.wait) { fields.WaitingOn = result.wait.who; fields.CheckAgain = addWorkingDays(today, 5); target = 'Waiting'; }
+    const target: BoardColumn = column;
+    if (result.wait) { fields.WaitingOn = result.wait.who; fields.CheckAgain = addWorkingDays(today, 5); fields.Status = 'Waiting'; }
     try {
-      await board.createCard(fields, target, target === column ? cards : undefined);
-      toast.notify(`Added "${result.title}" to ${target}.`);
+      await board.createCard(fields, target, cards);
+      toast.notify(`Added "${result.title}" to ${columnTitle(target)}.`);
       setLine('');
       setIgnore(new Set());
     } catch (e) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../src/domain/types';
-import { archivedDone, boardColumns, checklistProgress, chipsFromQuery, chipsToQuery, columnOf, needsAttention, parseChecklist, thisWeekLoad, THIS_WEEK_TARGET } from '../src/domain/board';
+import { archivedDone, boardColumns, checklistProgress, chipsFromQuery, chipsToQuery, columnOf, needsAttention, parseChecklist, statusLabelOf, statusForColumn, thisWeekLoad, THIS_WEEK_TARGET, viewFromQuery, viewToQuery } from '../src/domain/board';
 
 const today = '2026-12-01';
 const t = (id: number, o: Partial<Task>): Task => ({ id, Title: `Card ${id}`, Status: 'Backlog', ...o }) as Task;
@@ -10,8 +10,10 @@ describe('columns', () => {
   it('puts each status in its column and keeps Proposed and Dropped off the board', () => {
     expect(columnOf({ Status: 'Backlog' }, today)).toBe('Backlog');
     expect(columnOf({ Status: 'This week' }, today)).toBe('This week');
-    expect(columnOf({ Status: 'In progress' }, today)).toBe('In progress');
-    expect(columnOf({ Status: 'Waiting' }, today)).toBe('Waiting');
+    expect(columnOf({ Status: 'In progress' }, today)).toBe('This week'); // older cards without a Horizon
+    expect(columnOf({ Status: 'Waiting' }, today)).toBe('This week');
+    expect(columnOf({ Status: 'In progress', Horizon: 'Sometime' }, today)).toBe('Sometime'); // status is a label, the column is Horizon
+    expect(columnOf({ Status: 'Backlog', Horizon: 'Next week' }, today)).toBe('Next week');
     expect(columnOf({ Status: 'Proposed' }, today)).toBeUndefined();
     expect(columnOf({ Status: 'Dropped' }, today)).toBeUndefined();
   });
@@ -20,9 +22,9 @@ describe('columns', () => {
     expect(columnOf({ Status: 'Next', ThisWeek: true }, today)).toBe('This week');
     expect(columnOf({ Status: 'Next' }, today)).toBe('Backlog');
   });
-  it('shows Done only for the last 14 days', () => {
-    expect(columnOf({ Status: 'Done', CompletedAt: '2026-11-17T10:00:00Z' }, today)).toBe('Done'); // 14 days ago
-    expect(columnOf({ Status: 'Done', CompletedAt: '2026-11-16T10:00:00Z' }, today)).toBeUndefined();
+  it('shows Done only for the last 7 days', () => {
+    expect(columnOf({ Status: 'Done', CompletedAt: '2026-11-24T10:00:00Z' }, today)).toBe('Done'); // 7 days ago
+    expect(columnOf({ Status: 'Done', CompletedAt: '2026-11-23T10:00:00Z' }, today)).toBeUndefined();
     expect(columnOf({ Status: 'Done' }, today)).toBeUndefined();
   });
   it('shows Proposed cards, in Backlog, only when the Suggested chip is on', () => {
@@ -99,5 +101,39 @@ describe('chips in the URL and checklist', () => {
     expect(checklistProgress(undefined)).toBeUndefined();
     expect(parseChecklist('not json')).toEqual([]);
     expect(parseChecklist('{"a":1}')).toEqual([]);
+  });
+});
+
+describe('status label, sort and filter', () => {
+  it('reads the status label from Status, and keeps In progress and Waiting when a card changes column', () => {
+    expect(statusLabelOf({ Status: 'Backlog' })).toBe('Not started');
+    expect(statusLabelOf({ Status: 'Done' })).toBe('Completed');
+    expect(statusForColumn('Next week', 'In progress')).toBe('In progress');
+    expect(statusForColumn('Next week', 'This week')).toBe('Backlog');
+    expect(statusForColumn('This week', 'Backlog')).toBe('This week');
+  });
+  const cards = [
+    t(1, { Title: 'Banana', Priority: 'P2', Owner: 'Jay', DueDate: '2026-12-05', WorkstreamId: 2 }),
+    t(2, { Title: 'Apple', Priority: 'P0', Owner: 'Santiago' }),
+    t(3, { Title: 'Cherry', Priority: 'P1', Owner: 'Santiago', DueDate: '2026-12-03', Status: 'Waiting', WaitingOn: 'Example Vendor', Horizon: 'Backlog' }),
+  ];
+  const ids = (o: object) => boardColumns(cards, { today, chips: none, ...o }).Backlog.map((x) => x.id);
+  it('sorts a column', () => {
+    expect(ids({ sort: 'priority' })).toEqual([2, 3, 1]);
+    expect(ids({ sort: 'due' })).toEqual([3, 1, 2]);
+    expect(ids({ sort: 'title' })).toEqual([2, 1, 3]);
+    expect(ids({ sort: 'owner' })).toEqual([1, 2, 3]);
+  });
+  it('filters by owner, workstream and status', () => {
+    expect(ids({ owner: 'Santiago' })).toEqual([2, 3]);
+    expect(ids({ workstream: 2 })).toEqual([1]);
+    expect(ids({ status: 'Waiting' })).toEqual([3]);
+  });
+  it('keeps sort and filters in the URL as values only', () => {
+    const v = viewFromQuery('chip=deciding&sort=due&owner=Jay&ws=3&status=Waiting&junk=1');
+    expect(v).toMatchObject({ sort: 'due', owner: 'Jay', workstream: 3, status: 'Waiting' });
+    expect(viewToQuery(v)).toBe('chip=deciding&sort=due&owner=Jay&ws=3&status=Waiting');
+    expect(viewFromQuery('sort=nonsense&owner=Eve').sort).toBe('manual');
+    expect(viewFromQuery('sort=nonsense&owner=Eve').owner).toBeUndefined();
   });
 });

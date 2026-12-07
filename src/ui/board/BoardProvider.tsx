@@ -11,7 +11,7 @@ import { WriteQueue, type KnownState } from '../../data/writeQueue';
 import type { Fields } from '../../data/merge';
 import { closeTask } from '../../domain/closeTask';
 import { keyAt, needsRebalance, rebalance, SORT_STEP } from '../../domain/sortKey';
-import { columnOf, statusForColumn, type BoardColumn } from '../../domain/board';
+import { columnOf, statusForColumn, type BoardColumn, type HorizonColumn } from '../../domain/board';
 import { validateTransition } from '../../domain/tasks';
 import { etToday } from '../../domain/time';
 import { BoardContext, type BoardApi, type MoveResult } from './context';
@@ -120,15 +120,16 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
 
   const moveCard: BoardApi['moveCard'] = useCallback((task, to, index, columnCards): MoveResult => {
     if (to === 'Done') { closeCard(task); return { ok: true }; }
-    const statusChanged = (task.Status as string) !== statusForColumn(to);
+    const nextStatus = task.Status === 'Done' ? statusForColumn(to) : statusForColumn(to, task.Status); // In progress and Waiting stay as they are
+    const statusChanged = (task.Status as string) !== nextStatus;
     if (statusChanged) {
-      const v = validateTransition(task, statusForColumn(to));
+      const v = validateTransition(task, nextStatus);
       if (!v.ok) return { ok: false, reason: v.reason };
     }
-    const patch: Fields = {};
-    if (statusChanged) patch.Status = statusForColumn(to);
+    const patch: Fields = { Horizon: to };
+    if (statusChanged) patch.Status = nextStatus;
     if (task.Status === 'Done') { patch.ClosedBy = null; patch.CompletedAt = null; } // reopening is a founder's drag
-    if (statusChanged && to !== 'This week' && task.ThisWeek) patch.ThisWeek = false; // the older flag must not keep it in This week
+    if (to !== 'This week' && task.ThisWeek) patch.ThisWeek = false; // the older flag must not keep it in This week
     const others = columnCards.filter((c) => c.id !== task.id);
     const keyed = others.every((c) => c.SortKey !== undefined);
     if (keyed) {
@@ -158,7 +159,7 @@ export function BoardProvider({ ready, children }: { ready: boolean; children: R
     const there = columnCards ?? (qc.getQueryData<TaskItem[]>(['tasks', today]) ?? []).filter((c) => columnOf(c, today) === col);
     const last = there.reduce((m, c) => Math.max(m, c.SortKey ?? 0), 0);
     const now = new Date().toISOString();
-    const body = { Source: 'manual', Owner: founder, Kind: 'Task', ...fields, Status: statusForColumn(col as Exclude<BoardColumn, 'Done'>), SortKey: last + SORT_STEP, LastTouched: now };
+    const body = { Source: 'manual', Owner: founder, Kind: 'Task', ...fields, Horizon: col as HorizonColumn, Status: fields.Status ?? statusForColumn(col as HorizonColumn), SortKey: last + SORT_STEP, LastTouched: now };
     const created = (await store.create<Task>('Tasks', body)) as TaskItem;
     setCards((cs) => [...cs, created]);
     return created;

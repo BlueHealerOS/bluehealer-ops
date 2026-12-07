@@ -19,6 +19,8 @@ export const TRACKS = [
 ] as const;
 // v2 board columns are Backlog, This week, In progress, Waiting and Done. Inbox and Next are kept so existing records stay valid until the migration has run.
 export const TASK_STATUS = ['Proposed', 'Inbox', 'Next', 'Backlog', 'This week', 'In progress', 'Waiting', 'Done', 'Dropped'] as const;
+/** Board columns. Status is a label on the card, not a column. */
+export const HORIZON = ['Backlog', 'This week', 'Next week', 'Sometime'] as const;
 export const TASK_KIND = ['Task', 'Decision', 'Outreach'] as const;
 /** Only a founder closes a card, so `ClosedBy` holds a founder name, not a person column. */
 export const CLOSED_BY = ['Santiago', 'Jay'] as const;

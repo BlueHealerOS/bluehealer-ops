@@ -84,7 +84,7 @@ export const LISTS: ListDef[] = [
   { name: 'Tasks', description: 'Tasks with contribution types and views.', columns: [
     note('Description'),
     // The default only applies to a list created from this schema; provisioning never changes the default of an existing column, so the app always sends Status on create.
-    ch('Status', C.TASK_STATUS, { indexed: true, default: 'Backlog' }), ch('Priority', C.PRIORITY, { default: 'P2' }),
+    ch('Status', C.TASK_STATUS, { indexed: true, default: 'Backlog' }), ch('Priority', C.PRIORITY, { default: 'P2' }), ch('Horizon', C.HORIZON, { indexed: true }),
     date('DueDate', true), date('StartDate'), num('EstimateMinutes'), t('Recurrence'),
     ch('ContributionType', C.CONTRIBUTION),
     look('Milestone', 'Milestones'), look('KeyResult', 'KeyResults'), look('Application', 'Applications'), look('Person', CRM_PEOPLE_LIST),
