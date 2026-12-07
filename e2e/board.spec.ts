@@ -51,6 +51,7 @@ test.describe('the board', () => {
     await expect(cards(page, 'Backlog').getByRole('article')).toHaveCount(0);
     await page.getByRole('group', { name: 'Sort and filter' }).getByRole('button', { name: 'Clear' }).click();
     await expect(page).not.toHaveURL(/status=/);
+    await expect(page.getByLabel('Filter by status')).toHaveValue(''); // the page has caught up before the next change
     await page.getByLabel('Filter by owner').selectOption('Jay');
     await expect(cards(page, 'This week').getByRole('article')).toHaveCount(1);
     await page.getByLabel('Sort cards by').selectOption('title');
