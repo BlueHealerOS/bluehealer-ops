@@ -101,6 +101,8 @@ export type Founder = 'Santiago' | 'Jay';
 export interface MilestoneFull extends Milestone {
   Description?: string;
   BaselineDate?: string;
+  /** Where the Gantt bar starts. Blank: four weeks before the target. */
+  StartDate?: string;
   ApprovalGate?: string;
   ApprovedDate?: string;
   EvidenceLinks?: string;
