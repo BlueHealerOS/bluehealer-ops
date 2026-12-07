@@ -1,6 +1,6 @@
 export type Vec3 = [number, number, number];
 export type ReviewStatus = 'open' | 'agent_replied' | 'proposed_resolved' | 'resolved' | 'wont_fix';
-export type TraceType = 'user_need' | 'design_input' | 'design_output' | 'verification' | 'validation' | 'risk' | 'risk_control' | 'assumption' | 'glossary';
+export type TraceType = 'user_need' | 'design_input' | 'design_output' | 'verification' | 'validation' | 'risk' | 'risk_control' | 'assumption' | 'glossary' | 'part' | 'constraint';
 
 export interface Manifest {
   schema: string; bundle_id: string; title: string; classification: 'public-fixture' | 'private'; created: string;
@@ -18,7 +18,7 @@ export interface Graph {
   schema: string; generated: string;
   nodes: { id: string; type: TraceType; title: string; file: string }[];
   edges: { from: string; to: string; type: 'traces_to' }[];
-  gaps: { id: string; reason: 'no_verification' | 'no_design_output' | 'no_design_input' }[];
+  gaps: { id: string; reason: 'no_verification' | 'no_design_output' | 'no_design_input' | 'part_unmapped' | 'constraint_unmapped' | 'constraint_violated' }[];
 }
 export interface Bundle {
   manifest: Manifest; graph: Graph | null; trace: TraceItem[]; reviews: ReviewItem[];
