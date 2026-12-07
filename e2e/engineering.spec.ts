@@ -124,7 +124,7 @@ test.describe('engineering workspace', () => {
       seen.add(info.name);
       if (info.tag !== 'BODY' && (info.width !== '3px' || info.color !== FOCUS_RGB || info.style === 'none')) bad.push(`${info.name}: ${info.width} ${info.color} ${info.style}`);
     }
-    for (const want of ['Engineering', 'Review', 'Trace graph', 'R-0001: Root fillet looks tight', 'Drop pin']) expect([...seen].some((s) => s.includes(want)), `focus reached ${want}`).toBe(true);
+    for (const want of ['workspaces', 'Review', 'Trace graph', 'R-0001: Root fillet looks tight', 'Drop pin']) expect([...seen].some((s) => s.includes(want)), `focus reached ${want}`).toBe(true);
     expect([...seen].some((s) => s.includes('Root fillet looks tight')), 'queue item reached').toBe(true);
     expect([...seen].some((s) => s.includes('Seen: R-0001')), 'queue checkbox reached').toBe(true);
     expect(bad).toEqual([]);

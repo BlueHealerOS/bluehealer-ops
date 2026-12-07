@@ -17,39 +17,52 @@ test.describe('desktop shell', () => {
     });
   }
 
-  test('Tasks has a bar with layouts, views and sections instead of a sidebar', async ({ page }) => {
+  test('Tasks has floating view tabs and side rails instead of a sidebar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await setup(page);
     await page.goto('./#/tasks/today');
     const layouts = page.getByRole('navigation', { name: 'Task layouts' });
-    for (const name of ['Board', 'Today', 'List', 'Calendar']) await expect(layouts.getByRole('link', { name })).toBeVisible();
+    for (const name of ['Board', 'Today', 'Task List', 'Milestones', 'Calendar']) await expect(layouts.getByRole('link', { name })).toBeVisible();
     await expect(layouts.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
-    const sections = page.getByRole('navigation', { name: 'Task sections' });
-    for (const name of ['Milestones', 'Triage', 'Meetings']) await expect(sections.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+    const box = (await layouts.boundingBox())!;
+    expect(box.y).toBeGreaterThan(900 - 120); // floats at the bottom
+    expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(120); // and near the centre
     await page.getByRole('button', { name: 'Views' }).click();
     await expect(page.getByRole('menuitem', { name: 'Overdue' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0); // no sidebar in Tasks
+    // side rails start collapsed, open on demand and remember their state
+    await expect(page.getByRole('complementary', { name: 'Intake triage' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Open Intake triage' }).click();
+    await expect(page.getByRole('complementary', { name: 'Intake triage' })).toBeVisible();
+    await page.getByRole('button', { name: "Open Today's plan" }).click();
+    await expect(page.getByRole('complementary', { name: "Today's plan" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('complementary', { name: 'Intake triage' })).toBeVisible();
+    await page.getByRole('button', { name: 'Collapse Intake triage' }).click();
+    await expect(page.getByRole('complementary', { name: 'Intake triage' })).toHaveCount(0);
   });
 
-  test('top bar has the workspace tabs and a More menu; the sidebar follows the workspace', async ({ page }) => {
+  test('top bar has one workspace menu; the sidebar follows the workspace; no Quick add button', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await setup(page);
     await page.goto('./#/tasks/today');
-    const tabs = page.getByRole('navigation', { name: 'Workspaces' });
-    for (const name of ['Tasks', 'Engineering', 'CRM']) await expect(tabs.getByRole('link', { name })).toBeVisible();
-    await expect(tabs.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
-    const more = tabs.getByRole('button', { name: 'More' });
-    await more.click();
-    for (const name of ['Milestones', 'Triage', 'Meetings', 'Settings']) await expect(page.getByRole('menuitem', { name })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Quick add' })).toHaveCount(0);
+    const menu = page.getByRole('banner').getByRole('button', { name: /workspaces/i });
+    await expect(menu).toContainText('Tasks');
+    await menu.click();
+    for (const name of ['Tasks', 'Engineering', 'CRM', 'Milestones', 'Triage', 'Meetings', 'Settings']) await expect(page.getByRole('menuitem', { name })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
-    await expect(more).toBeFocused();
-    await tabs.getByRole('link', { name: 'CRM' }).click();
+    await expect(menu).toBeFocused();
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'CRM' }).click();
     await expect(page).toHaveURL(/#\/crm\/today$/);
     const nav = page.getByRole('navigation', { name: 'Main' });
     for (const name of ['Today', 'People', 'Organizations', 'Needs attention']) await expect(nav.getByRole('link', { name })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Milestones' })).toHaveCount(0);
-    await tabs.getByRole('link', { name: 'Engineering' }).click();
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Engineering' }).click();
     await expect(page).toHaveURL(/#\/engineering\/review$/);
     for (const name of ['Review', 'Trace graph']) await expect(nav.getByRole('link', { name })).toBeVisible();
   });
@@ -120,10 +133,10 @@ test.describe('desktop shell', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await setup(page);
     await page.goto('./#/tasks/today');
-    const links = page.locator('nav[aria-label="Task layouts"] a, nav[aria-label="Task sections"] a');
+    const links = page.locator('nav[aria-label="Task layouts"] a');
     await expect(links.first()).toBeVisible();
     const total = await links.count();
-    expect(total).toBeGreaterThanOrEqual(7);
+    expect(total).toBeGreaterThanOrEqual(5);
     const seen = new Set<string>();
     for (let i = 0; i < total; i++) {
       await links.nth(i).focus();
