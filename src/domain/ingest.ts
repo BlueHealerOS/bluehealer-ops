@@ -1,6 +1,6 @@
 // Turns one parsed proposals file into the writes that ingest may make (docs/intake-loop/STAGE0-REPORT.md section 5). Pure: no network.
 // Rules: create Intake rows and fill blank fields only, never overwrite a value; move a row's state forward only, never out of a founder's
-// decision; drop anything already proposed, parked, rejected or accepted; keep Vector Control and JHU items as stubs with no content.
+// decision; drop anything already proposed, parked, rejected or accepted; keep JHU items as stubs with no content.
 import type { ParsedProposals, FullProposal, StubProposal } from './proposal';
 import { isStub } from './proposal';
 import { maturity } from './maturity';
@@ -35,7 +35,7 @@ const DECIDED = new Set(['Accepted', 'Converted', 'Rejected', 'Parked']);
 /** Ingest may move a row only along this order. */
 const ORDER = ['New', 'Triaged', 'Registered', 'Proposed'];
 
-export const STUB_TITLE: Record<StubProposal['domain'], string> = { 'Vector Control': 'Vector Control item', JHU: 'JHU item' };
+export const STUB_TITLE: Record<StubProposal['domain'], string> = { JHU: 'JHU item' };
 
 export function planIngest(file: ParsedProposals, fileName: string, existing: IngestExisting, nowIso: string): IngestPlan {
   const plan: IngestPlan = { creates: [], updates: [], taskUpdates: [], counts: emptyCounts() };

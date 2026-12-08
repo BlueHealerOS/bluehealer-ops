@@ -28,7 +28,7 @@ describe('blank values on rows that existed before the intake loop', () => {
     expect(effectiveCategory({ Category: 'contact' })).toBe('contact');
   });
   it('has no personal domain: such items never enter the app', () => {
-    expect(INTAKE_DOMAIN).toEqual(['BlueHealer', 'Vector Control', 'JHU']);
+    expect(INTAKE_DOMAIN).toEqual(['BlueHealer', 'JHU']);
   });
 });
 

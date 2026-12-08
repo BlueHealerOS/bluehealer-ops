@@ -98,7 +98,7 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
   const [revisit, setRevisit] = useState('');
   const stored = parseStoredProposal(item.ProposalJson);
   const mat = stored ? maturity(stored) : undefined;
-  const isStubRow = (item.Domain === 'Vector Control' || item.Domain === 'JHU');
+  const isStubRow = (item.Domain === 'JHU');
   const isCandidate = item.ProposedType === 'CRM candidate';
   const set = <K extends keyof Proposal>(k: K, v: Proposal[K]) => setP((x) => ({ ...x, [k]: v }));
 

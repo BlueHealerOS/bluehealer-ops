@@ -67,9 +67,8 @@ describe('funnel', () => {
     const f = funnel([
       row({ TriageState: 'New', ReceivedAt: '2026-12-01T15:00:00Z' }),
       row({ TriageState: 'Proposed', ReceivedAt: '2026-12-01T15:00:00Z', Domain: 'JHU' }),
-      row({ TriageState: 'Proposed', ReceivedAt: '2026-12-02T15:00:00Z', Domain: 'Vector Control' }),
     ], [], WEEK, NOW);
-    expect(f.inByDomain).toEqual({ BlueHealer: 1, JHU: 1, 'Vector Control': 1 });
+    expect(f.inByDomain).toEqual({ BlueHealer: 1, JHU: 1 });
   });
 
   it('treats a blank state as New and an unreadable date as missing', () => {
