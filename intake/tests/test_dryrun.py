@@ -62,7 +62,7 @@ def test_dryrun_routes_validates_and_is_idempotent(tmp_path):
     assert r2["summary"]["processed"] == 0 and r2["summary"]["skipped_seen"] == 14 and r2["records"] == []
     assert len(list((tmp_path / "records").glob("*.jsonl"))) == 1
     lines = [l for f in (tmp_path / "ledger").glob("*.jsonl") for l in f.read_text().splitlines()]
-    assert len(lines) == 15  # no duplicate ledger entries
+    assert len(lines) == 14  # no duplicate ledger entries
 
 
 def test_report_matches_golden(tmp_path):
