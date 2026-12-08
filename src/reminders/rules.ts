@@ -128,7 +128,7 @@ const SUPPRESSING: Record<string, SuppressedState> = { Rejected: 'Rejected', Par
 /**
  * Reference routine export (what the F4 flow writes), version 2. Titles, ids and owners only; restricted excluded.
  * New in v2 (intake loop S4): the salt, `emailKeys` per person, `suppressed` (keys of rejected, parked and pushed finds: no title, no address, no reason),
- * and open intake rows with their category and domain so a routine can mature them. Rows of another domain (Vector Control, JHU) are never exported.
+ * and open intake rows with their category and domain so a routine can mature them. Rows of another domain (Other track, JHU) are never exported.
  * The keys are computed by the app, never by the flow; this function only filters and copies them.
  */
 export function buildRoutineExport(input: RuleInput & { intake?: ExportIntake[]; salt?: string; today?: string }) {
