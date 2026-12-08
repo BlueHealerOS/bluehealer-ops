@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Session } from './session';
 import type { Bundle, TraceItem } from './types';
 import { useHashRoute } from '../ui/router';
-import { TYPE_LABEL } from './TraceGraph';
-import { GAP_TEXT, childrenOf, evidenceOf, gapMap, isActiveReview, rootsOf } from './status';
+import { GAP_TEXT, TYPE_LABEL, childrenOf, evidenceOf, gapMap, isActiveReview, rootsOf } from './status';
 import { createReview } from './reviewStore';
 
 const DOT = { gap: 'bg-danger', attention: 'bg-signal', ok: 'bg-primary-strong' } as const;
