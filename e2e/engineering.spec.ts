@@ -167,3 +167,32 @@ test.describe('engineering workspace', () => {
     await expect(page.getByRole('button', { name: /^R-0001 / })).toBeVisible();
   });
 });
+
+test.describe('engineering shell, home and trace', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('Home counts the bundle, Trace opens an item, the menu collapses, Today is on this page', async ({ page }) => {
+    await setup(page);
+    await localSource(page);
+    await page.goto('./#/engineering/home');
+    await installFolder(page);
+    await page.getByRole('button', { name: 'Open bundle folder' }).click();
+    await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+    await expect(page.getByText('trace items,')).toBeVisible();
+    await page.getByRole('link', { name: 'Trace', exact: true }).click();
+    await expect(page).toHaveURL(/#\/engineering\/trace$/);
+    await page.locator('ul a[href*="item="]').first().click();
+    await expect(page.getByRole('button', { name: 'Comment on this item' })).toBeVisible();
+    // the menu collapses to icons and remembers it
+    await page.getByRole('button', { name: 'Collapse the menu' }).click();
+    await expect(page.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
+    await expect(page.locator('.sb-collapsed .sb-label').first()).toBeHidden();
+    // Today's plan is available outside the Tasks workspace
+    await expect(page.getByRole('button', { name: /Open Today's plan/ })).toBeVisible();
+    // the choice is remembered in this browser (a reload in CI drops the mocked session, so check the store)
+    await expect(page.getByRole('button', { name: 'Expand the menu' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('ops.sidebar'))).toBe('1');
+    // leave the page so no request is pending when the browser context closes (CI teardown timeout)
+    await page.goto('about:blank');
+  });
+});

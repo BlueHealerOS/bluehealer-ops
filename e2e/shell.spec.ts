@@ -63,8 +63,8 @@ test.describe('desktop shell', () => {
     await expect(nav.getByRole('link', { name: 'Milestones' })).toHaveCount(0);
     await menu.click();
     await page.getByRole('menuitem', { name: 'Engineering' }).click();
-    await expect(page).toHaveURL(/#\/engineering\/review$/);
-    for (const name of ['Review', 'Trace graph']) await expect(nav.getByRole('link', { name })).toBeVisible();
+    await expect(page).toHaveURL(/#\/engineering\/home$/);
+    for (const name of ['Home', 'Trace', 'Review', 'Trace graph']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   });
 
   test('every earlier route redirects to its place in the workspaces', async ({ page }) => {

@@ -30,6 +30,8 @@ h1, h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.
 /* Sidebar and tab bar links */
 .nav-link { @apply flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium text-ink hover:bg-primary-soft/20; min-height: 40px; }
 .nav-link[aria-current="page"] { @apply bg-primary-soft/35 text-primary-strong; }
+.sb-collapsed .sb-label, .sb-collapsed .sb-hide { display: none; }
+.sb-collapsed .nav-link { justify-content: center; padding-left: 0; padding-right: 0; }
 .nav-count { @apply ml-auto min-w-6 rounded-pill px-1.5 text-center text-xs text-ink-muted; font-variant-numeric: tabular-nums; }
 .nav-dot { @apply ml-1 inline-block h-2 w-2 rounded-full bg-signal; }
 }

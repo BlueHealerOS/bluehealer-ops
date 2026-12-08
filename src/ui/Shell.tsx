@@ -30,7 +30,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <Sidebar />
         <main id="main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl flex-1 p-4 pb-24 md:p-6 md:pb-24">{children}</main>
       </div>
-      {tasks && <><TriageRail /><TodayRail /><QuickNotes /></>}
+      {tasks && <><TriageRail /><QuickNotes /></>}
+      <TodayRail />
       <TabBar />
     </div>
   );

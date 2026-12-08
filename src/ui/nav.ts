@@ -19,7 +19,7 @@ export const SECTIONS = [
 export type Workspace = 'tasks' | 'engineering' | 'crm';
 export const WORKSPACES: readonly (readonly [Workspace, string, string])[] = [
   ['tasks', 'Tasks', '#/tasks/today'],
-  ['engineering', 'Engineering', '#/engineering/review'],
+  ['engineering', 'Engineering', '#/engineering/home'],
   ['crm', 'CRM', '#/crm/today'],
 ];
 /** The More menu: sections that are not workspaces of their own. */
@@ -29,7 +29,7 @@ export const MORE_ITEMS = [
   ['#/tasks/meetings', 'Meetings'],
   ['#/settings', 'Settings'],
 ] as const;
-export const ENGINEERING_SECTIONS = [['review', 'Review', 'view'], ['graph', 'Trace graph', 'board']] as const;
+export const ENGINEERING_SECTIONS = [['home', 'Home', 'today'], ['trace', 'Trace', 'list'], ['review', 'Review', 'view'], ['graph', 'Trace graph', 'board']] as const;
 /** CRM sections (sidebar on desktop, a row of links on a phone). */
 export const CRM_SECTIONS = [['today', 'Today', 'today'], ['people', 'People', 'people'], ['organizations', 'Organizations', 'building'], ['attention', 'Needs attention', 'attention'], ['export', 'Export', 'list']] as const;
 

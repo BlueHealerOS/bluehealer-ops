@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useOps } from './ctx';
 import { useQuery } from '@tanstack/react-query';
 import { useNow, useSettings, useTasks, type TaskItem } from './data';
@@ -40,10 +41,10 @@ function CrmSections() {
   const tab = segments[1] === 'person' ? 'people' : segments[1] === 'org' ? 'organizations' : segments[1] ?? 'today';
   return (
     <div>
-      <h2 className={SH}>CRM</h2>
+      <h2 className={`${SH} sb-hide`}>CRM</h2>
       <ul className="space-y-0.5">
         {CRM_SECTIONS.map(([k, label, icon]) => (
-          <li key={k}><a className="nav-link" href={`#/crm/${k}`} aria-current={segments[0] === 'crm' && tab === k ? 'page' : undefined}><Icon name={icon} />{label}</a></li>
+          <li key={k}><a className="nav-link" aria-label={label} href={`#/crm/${k}`} aria-current={segments[0] === 'crm' && tab === k ? 'page' : undefined}><Icon name={icon} /><span className="sb-label">{label}</span></a></li>
         ))}
       </ul>
     </div>
@@ -56,14 +57,14 @@ function EngineeringSections() {
   const eng = useEngineering();
   return (
     <div>
-      <h2 className={SH}>Engineering</h2>
+      <h2 className={`${SH} sb-hide`}>Engineering</h2>
       <ul className="space-y-0.5">
         {ENGINEERING_SECTIONS.map(([k, label, icon]) => (
-          <li key={k}><a className="nav-link" href={`#/engineering/${k}`} aria-current={segments[0] === 'engineering' && section === k ? 'page' : undefined}><Icon name={icon} />{label}</a></li>
+          <li key={k}><a className="nav-link" aria-label={label} href={`#/engineering/${k}`} aria-current={segments[0] === 'engineering' && section === k ? 'page' : undefined}><Icon name={icon} /><span className="sb-label">{label}</span></a></li>
         ))}
       </ul>
       {eng.bundle && (
-        <p className="mt-3 px-3 text-xs text-ink-muted">
+        <p className="sb-hide mt-3 px-3 text-xs text-ink-muted">
           Bundle: <span className="font-medium text-ink">{eng.bundle.manifest.bundle_id}</span>
           {eng.bundle.reviews.length > 0 && <><br />{eng.bundle.reviews.filter((r) => r.status !== 'resolved' && r.status !== 'wont_fix').length} active review items</>}
         </p>
@@ -72,20 +73,28 @@ function EngineeringSections() {
   );
 }
 
+/** Remembered per browser only. */
+function useCollapsed() {
+  const [c, setC] = useState(() => { try { return localStorage.getItem('ops.sidebar') === '1'; } catch { return false; } });
+  return [c, (v: boolean) => { setC(v); try { localStorage.setItem('ops.sidebar', v ? '1' : '0'); } catch { /* private mode */ } }] as const;
+}
+
 export function Sidebar() {
+  const [collapsed, setCollapsed] = useCollapsed();
   const { segments } = useHashRoute();
   const ws = sidebarWorkspace(segments);
   const page = segments[0] ?? 'tasks';
   // Tasks has its own bar inside the page (TasksSubbar); the sidebar remains for the CRM and Engineering workspaces.
   if (ws === 'tasks') return null;
   return (
-    <aside style={{ top: TOPBAR_H, height: `calc(100vh - ${TOPBAR_H}px)` }} className="sticky hidden w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-hairline bg-surface p-3 md:flex">
+    <aside style={{ top: TOPBAR_H, height: `calc(100vh - ${TOPBAR_H}px)` }} className={`sticky hidden shrink-0 flex-col gap-1 overflow-y-auto border-r border-hairline bg-surface p-3 md:flex ${collapsed ? 'sb-collapsed w-16' : 'w-60'}`}>
+      <button type="button" className="btn btn-quiet mb-1 !min-h-8 self-end !px-2" aria-label={collapsed ? 'Expand the menu' : 'Collapse the menu'} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? '›' : '‹'}</button>
       <nav aria-label="Main" className="flex flex-1 flex-col gap-4">
         {ws === 'crm' && <CrmSections />}
         {ws === 'engineering' && <EngineeringSections />}
         <ul className="mt-auto">
           <li>
-            <a className="nav-link" href="#/settings" aria-current={page === 'settings' || page === 'admin' ? 'page' : undefined}><Icon name="settings" />Settings</a>
+            <a className="nav-link" aria-label="Settings" href="#/settings" aria-current={page === 'settings' || page === 'admin' ? 'page' : undefined}><Icon name="settings" /><span className="sb-label">Settings</span></a>
           </li>
         </ul>
       </nav>
