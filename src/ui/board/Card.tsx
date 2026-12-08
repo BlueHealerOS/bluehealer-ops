@@ -35,7 +35,7 @@ export interface CardProps {
 }
 
 /** Status chip colours, as in the design: plain for Not started, blue, amber and green for the rest. */
-const STATUS_CHIP: Record<string, string> = {
+export const STATUS_CHIP: Record<string, string> = {
   'Not started': '',
   'In progress': '!bg-[#dcebf8] !text-primary-strong !ring-primary-soft',
   Waiting: '!bg-[#fdf0dc] !text-[#8a4d0f] !ring-[#f4cf9b]',
