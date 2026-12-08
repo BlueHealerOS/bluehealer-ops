@@ -194,5 +194,7 @@ test.describe('engineering shell, home and trace', () => {
     await expect(page.getByRole('button', { name: 'Expand the menu' })).toBeVisible();
     // Today's plan is available outside the Tasks workspace
     await expect(page.getByRole('button', { name: /Open Today's plan/ })).toBeVisible();
+    // leave the page so no request is pending when the browser context closes (CI teardown timeout)
+    await page.goto('about:blank');
   });
 });
