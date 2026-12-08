@@ -35,9 +35,10 @@ export function ReviewPage({ session, bundle }: { session: Session; bundle: Bund
   const model = useModel(session, bundle, choice);
   const steps = stepFiles(bundle);
   const [selected, setSelected] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ placement: Placement | null; title: string; text: string } | null>(null);
+  const [draft, setDraft] = useState<{ placement: Placement | null; title: string; text: string; traceId: string } | null>(null);
   const [formError, setFormError] = useState<{ message: string; changed: boolean } | null>(null);
 
+  const requirements = bundle.trace.filter((t) => ['design_input', 'design_output', 'constraint', 'risk'].includes(t.type));
   const pins = useMemo(() => bundle.reviews
     .filter((r) => r.anchor.type === 'model' && r.anchor.point && (models.length < 2 || r.anchor.file === model.path) && r.status !== 'resolved' && r.status !== 'wont_fix')
     .map((r) => ({ id: r.id, title: r.title, point: r.anchor.point!, camera: r.anchor.camera ?? null, status: r.status })), [bundle.reviews, models.length, model.path]);
@@ -48,7 +49,7 @@ export function ReviewPage({ session, bundle }: { session: Session; bundle: Bund
     const p = draft.placement;
     const r = await createReview(fs, {
       title: draft.title.trim(), text: draft.text.trim(),
-      anchor: { type: 'model', file: model.path, part: p?.part ?? null, point: p?.point ?? null, camera: p?.camera ?? null, trace_id: null },
+      anchor: { type: 'model', file: model.path, part: p?.part ?? null, point: p?.point ?? null, camera: p?.camera ?? null, trace_id: draft.traceId || null },
     });
     if (!r.ok) { setFormError({ message: r.message, changed: r.reason === 'changed' }); return; }
     setFormError(null); setDraft(null); setSelected(r.item.id); await session.reload();
@@ -70,7 +71,7 @@ export function ReviewPage({ session, bundle }: { session: Session; bundle: Bund
         {model.bytes && (
           <Suspense fallback={<p role="status" className="text-sm text-ink-muted">Loading the 3D view...</p>}>
             <ModelViewer glb={model.bytes} pins={pins} selectedId={selected}
-              onPlace={(placement) => { setDraft({ placement, title: '', text: '' }); setFormError(null); }}
+              onPlace={(placement) => { setDraft({ placement, title: '', text: '', traceId: '' }); setFormError(null); }}
               onSelectPin={(id) => setSelected(id)} />
           </Suspense>
         )}
@@ -83,13 +84,19 @@ export function ReviewPage({ session, bundle }: { session: Session; bundle: Bund
               {draft.placement && <p className="text-xs text-ink-muted">Pin at {draft.placement.point.join(', ')} mm. The camera view is saved with it.</p>}
               <label className="block text-sm font-medium" htmlFor="new-title">Title</label>
               <input id="new-title" className="input" required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} autoFocus />
+              {requirements.length > 0 && (<>
+                <label className="block text-sm font-medium" htmlFor="new-req">Related requirement <span className="font-normal text-ink-muted">(optional)</span></label>
+                <select id="new-req" className="input" value={draft.traceId} onChange={(e) => setDraft({ ...draft, traceId: e.target.value })}>
+                  <option value="">None, a general note</option>
+                  {requirements.map((t) => <option key={t.id} value={t.id}>{t.id}: {t.title.slice(0, 60)}</option>)}
+                </select></>)}
               <label className="block text-sm font-medium" htmlFor="new-text">Comment</label>
               <textarea id="new-text" className="input" rows={3} required value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
               {formError && <p role="alert" className="text-sm text-danger">{formError.message}{formError.changed && <> <button type="button" className="underline" onClick={() => { setFormError(null); setDraft(null); void session.reload(); }}>Reload</button></>}</p>}
               <div className="flex gap-2"><button className="btn btn-primary" type="submit" disabled={!fs.writable}>Save item</button><button type="button" className="btn" onClick={() => setDraft(null)}>Cancel</button></div>
             </form>
           ) : (
-            <button className="btn w-full" disabled={!fs.writable || !model.path} onClick={() => setDraft({ placement: null, title: '', text: '' })}>Add item without a pin</button>
+            <button className="btn w-full" disabled={!fs.writable || !model.path} onClick={() => setDraft({ placement: null, title: '', text: '', traceId: '' })}>Add item without a pin</button>
           )}
         </ReviewQueue>
       </div>
