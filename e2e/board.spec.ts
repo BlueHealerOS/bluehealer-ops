@@ -40,7 +40,6 @@ test.describe('the board', () => {
     await expect(cards(page, 'This week').getByRole('article', { name: 'Waiting on fictional vendor' })).toContainText('Waiting on Example Vendor');
     await expect(cards(page, 'Backlog').getByRole('article', { name: 'Choose fictional supplier' })).toContainText('Decision');
     await expect(cards(page, 'Backlog').getByRole('article', { name: 'Restricted fictional item' }).getByLabel('Restricted', { exact: true })).toBeVisible();
-    await expect(column(page, 'This week')).toContainText('3 of 7 for you'); // a soft target, an indicator
   });
 
   test('sort and filter: by status and owner, kept in the URL, cleared with one button', async ({ page }) => {

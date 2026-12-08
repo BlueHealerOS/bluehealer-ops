@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../src/domain/types';
-import { archivedDone, boardColumns, checklistProgress, chipsFromQuery, chipsToQuery, columnOf, needsAttention, parseChecklist, boardGroups, groupColumns, statusLabelOf, statusForColumn, thisWeekLoad, THIS_WEEK_TARGET, viewFromQuery, viewToQuery } from '../src/domain/board';
+import { archivedDone, boardColumns, checklistProgress, chipsFromQuery, chipsToQuery, columnOf, needsAttention, parseChecklist, boardGroups, groupColumns, statusLabelOf, statusForColumn, viewFromQuery, viewToQuery } from '../src/domain/board';
 
 const today = '2026-12-01';
 const t = (id: number, o: Partial<Task>): Task => ({ id, Title: `Card ${id}`, Status: 'Backlog', ...o }) as Task;
@@ -76,13 +76,7 @@ describe('needs attention', () => {
   });
 });
 
-describe('load and archive', () => {
-  it('counts This week cards for one founder against the target of 7', () => {
-    const cards = [t(1, { Status: 'This week', Owner: 'Santiago' }), t(2, { Status: 'This week', Owner: 'Jay' }), t(3, { Status: 'This week', Owner: 'Both' }), t(4, { Status: 'Next', ThisWeek: true, Owner: 'Santiago' }), t(5, { Status: 'Backlog', Owner: 'Santiago' })];
-    expect(thisWeekLoad(cards, 'Santiago')).toBe(3);
-    expect(thisWeekLoad(cards, 'Jay')).toBe(2);
-    expect(THIS_WEEK_TARGET).toBe(7);
-  });
+describe('archive', () => {
   it('lists Done cards older than the window, newest first', () => {
     const done = [t(1, { Status: 'Done', CompletedAt: '2026-10-01T00:00:00Z' }), t(2, { Status: 'Done', CompletedAt: '2026-11-01T00:00:00Z' }), t(3, { Status: 'Done', CompletedAt: '2026-11-30T00:00:00Z' })];
     expect(archivedDone(done, today).map((x) => x.id)).toEqual([2, 1]);

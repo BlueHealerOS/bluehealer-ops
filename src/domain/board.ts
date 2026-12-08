@@ -7,8 +7,6 @@ import { addDays } from './time';
 export const BOARD_COLUMNS = ['Backlog', 'This week', 'Next week', 'Sometime', 'Done'] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
-/** This week shows its count against 7 per founder as an indicator, not a limit (decision D7 of the v2 plan). */
-export const THIS_WEEK_TARGET = 7;
 /** The Done column is titled "Done this week": it shows what was closed in the last 7 days; older cards are in the archive. */
 export const DONE_WINDOW_DAYS = 7;
 export const columnTitle = (c: BoardColumn) => (c === 'Done' ? 'Done this week' : c);
@@ -189,11 +187,6 @@ export function boardGroups<T extends Task>(tasks: readonly T[], o: BoardOptions
 export function archivedDone<T extends Task>(done: readonly T[], today: string): T[] {
   const cutoff = addDays(today, -DONE_WINDOW_DAYS);
   return done.filter((t) => t.Status === 'Done' && (!t.CompletedAt || t.CompletedAt.slice(0, 10) < cutoff)).sort((a, b) => (b.CompletedAt ?? '').localeCompare(a.CompletedAt ?? ''));
-}
-
-/** Cards in This week for one founder (cards owned by Both count for each), for the indicator against 7. */
-export function thisWeekLoad(tasks: readonly Task[], founder: 'Santiago' | 'Jay'): number {
-  return tasks.filter((t) => horizonOf(t) === 'This week' && isOpen(t) && (t.Owner === founder || t.Owner === 'Both')).length;
 }
 
 /** Checklist progress for the card face, for example 2 of 5. Checklist is stored as JSON text: [{"text": "...", "done": true}]. */

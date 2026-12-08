@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useOps } from '../ctx';
 import { useItems, useNow, useWorkstreams, type TaskItem, type Workstream } from '../data';
 import { useToast } from '../toast';
-import { archivedDone, boardColumns, boardGroups, CHIPS, statusForColumn, type HorizonColumn, groupColumns, isFiltered, NO_WORKSTREAM, statusForLabel, horizonOf, type BoardGroup, type StatusLabel, SORTS, STATUS_LABELS, viewFromQuery, viewToQuery, type BoardView as View, THIS_WEEK_TARGET, thisWeekLoad, type BoardColumn, type ChipKey } from '../../domain/board';
+import { archivedDone, boardColumns, boardGroups, CHIPS, statusForColumn, type HorizonColumn, groupColumns, isFiltered, NO_WORKSTREAM, statusForLabel, horizonOf, type BoardGroup, type StatusLabel, SORTS, STATUS_LABELS, viewFromQuery, viewToQuery, type BoardView as View, type BoardColumn, type ChipKey } from '../../domain/board';
 import { etToday } from '../../domain/time';
 import type { Task } from '../../domain/types';
 import { Empty, Loading } from '../parts';
@@ -81,7 +81,7 @@ const GROUP_PATH: Record<BoardGroup, string> = { horizon: 'board', status: 'stat
 
 /** The board. `group` chooses its columns: the horizon columns, the status labels, or one column per workstream. */
 export function BoardView({ tasks, group = 'horizon' }: { tasks: TaskItem[]; group?: BoardGroup }) {
-  const { founder, search, openTask } = useOps();
+  const { search, openTask } = useOps();
   const board = useBoard();
   const toast = useToast();
   const today = etToday(useNow());
@@ -95,7 +95,6 @@ export function BoardView({ tasks, group = 'horizon' }: { tasks: TaskItem[]; gro
   const order = useMemo(() => defs.map((d) => d.key), [defs]);
   const labelOf = (key: string) => defs.find((d) => d.key === key)?.label ?? key;
   const columns = useMemo(() => boardGroups(tasks, { today, chips, search, sort: view.sort, owner: view.owner, workstream: view.workstream, status: view.status }, group, workstreams), [tasks, today, query, search, group, workstreams]); // eslint-disable-line react-hooks/exhaustive-deps
-  const load = thisWeekLoad(tasks, founder);
   const triage = useTriageOpen();
   const addFromTriage = useIntakeToTask();
   const [dropOver, setDropOver] = useState<string>();
@@ -156,7 +155,6 @@ export function BoardView({ tasks, group = 'horizon' }: { tasks: TaskItem[]; gro
               className={`rounded-card p-2 ${dropOver === col ? 'bg-primary-soft/30 ring-2 ring-primary' : 'bg-canvas'} ${group === 'workstream' ? 'w-72 shrink-0' : 'min-w-[17rem] md:min-w-0'}`}>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
                 <h2 className="!font-sans text-sm !font-semibold">{label} <span className="font-normal text-ink-muted">{(columns[col] ?? []).length}</span></h2>
-                {group === 'horizon' && col === 'This week' && <span className="text-xs text-ink-muted" title="A soft target, not a limit">{load} of {THIS_WEEK_TARGET} for you</span>}
                 {(col === 'Done' || col === 'Completed') && <a href="#/tasks/archive" className="text-xs text-primary-strong underline">Archive</a>}
               </div>
               <DragColumn name={col} label={`${label} cards`} className="min-h-12 space-y-2">
