@@ -1,3 +1,4 @@
+import { TasksSubbar } from './shell/TasksSubbar';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useOps } from './ctx';
@@ -49,6 +50,7 @@ export function MeetingsPage() {
   void founder;
   return (
     <section aria-labelledby="mt-h" className="space-y-4">
+      <TasksSubbar />
       <h1 id="mt-h" className="text-[1.75rem] md:text-display">Meetings</h1>
       <div className="card space-y-2">
         <h2 className="font-semibold">From your Outlook calendar (next 14 days)</h2>

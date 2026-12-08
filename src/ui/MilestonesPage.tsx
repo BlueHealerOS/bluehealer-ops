@@ -1,3 +1,4 @@
+import { TasksSubbar } from './shell/TasksSubbar';
 import { useState } from 'react';
 import { useOps } from './ctx';
 import { useAllTasksForProgress, useItems, useNow, useWrite } from './data';
@@ -27,6 +28,7 @@ export function MilestonesPage() {
 
   return (
     <section aria-labelledby="ms-h" className="space-y-4">
+      <TasksSubbar />
       <div className="flex items-center justify-between">
         <h1 id="ms-h" className="text-[1.75rem] md:text-display">Milestones</h1>
         <button className="btn btn-primary" onClick={() => setEditing('new')}>New milestone</button>
@@ -93,7 +95,7 @@ function Timeline({ ms, today, range }: { ms: MilestoneFull[]; today: string; ra
   const months: string[] = [];
   for (let d = start.slice(0, 7) + '-01'; d <= end; d = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 1)).toISOString().slice(0, 10)) months.push(d);
   return (
-    <div className="card overflow-x-auto">
+    <div className="card overflow-x-auto" role="region" aria-label="Milestone timeline" tabIndex={0}>
       <svg role="img" aria-label={`Timeline of ${dated.length} milestones with baseline and target dates`} viewBox={`0 0 800 ${40 + dated.length * 28}`} className="min-w-[640px]">
         {months.map((d) => <g key={d}><line x1={x(d)} x2={x(d)} y1={20} y2={30 + dated.length * 28} stroke="#cbd5e1" /><text x={x(d) + 3} y={14} fontSize="10" fill="#475569">{d.slice(0, 7)}</text></g>)}
         <line x1={x(today)} x2={x(today)} y1={20} y2={30 + dated.length * 28} stroke="#1d4ed8" strokeDasharray="4 3" />
@@ -128,7 +130,7 @@ function Gantt({ ms, tasks, today, range }: { ms: MilestoneFull[]; tasks: Parame
   const months: string[] = [];
   for (let d = start.slice(0, 7) + '-01'; d <= end; d = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 1)).toISOString().slice(0, 10)) months.push(d);
   return (
-    <div className="card overflow-x-auto">
+    <div className="card overflow-x-auto" role="region" aria-label="Milestone Gantt chart" tabIndex={0}>
       <svg role="img" aria-label={`Gantt chart of ${bars.length} milestones from start to target date`} viewBox={`0 0 ${X0 + W + 10} ${H}`} className="min-w-[720px]">
         {months.map((d) => <g key={d}><line x1={x(d)} x2={x(d)} y1={20} y2={H - 6} stroke="#cbd5e1" /><text x={x(d) + 3} y={14} fontSize="10" fill="#475569">{d.slice(0, 7)}</text></g>)}
         {today >= start && today <= end && <line x1={x(today)} x2={x(today)} y1={20} y2={H - 6} stroke="#1d4ed8" strokeDasharray="4 3" />}

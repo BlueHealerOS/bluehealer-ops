@@ -48,7 +48,7 @@ test.describe('CRM import columns, tags and current location (D35, fixture mode,
     await dlg.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('BlueHealer team: left out of Today and reminders')).toBeVisible();
     await page.goto(`${FIXTURE}/today`);
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Due' })).not.toContainText('Emery Fixture');
     await page.goto(`${FIXTURE}/people`);
     await page.getByLabel('Tag', { exact: true }).selectOption('BlueHealer team');

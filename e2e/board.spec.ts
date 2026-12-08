@@ -40,7 +40,6 @@ test.describe('the board', () => {
     await expect(cards(page, 'This week').getByRole('article', { name: 'Waiting on fictional vendor' })).toContainText('Waiting on Example Vendor');
     await expect(cards(page, 'Backlog').getByRole('article', { name: 'Choose fictional supplier' })).toContainText('Decision');
     await expect(cards(page, 'Backlog').getByRole('article', { name: 'Restricted fictional item' }).getByLabel('Restricted', { exact: true })).toBeVisible();
-    await expect(column(page, 'This week')).toContainText('3 of 7 for you'); // a soft target, an indicator
   });
 
   test('sort and filter: by status and owner, kept in the URL, cleared with one button', async ({ page }) => {
@@ -161,6 +160,23 @@ test.describe('board by status and by workstream', () => {
   });
 });
 
+test('a column collapses to a strip and expands again', async ({ page }) => {
+  await open(page);
+  await expect(cards(page, 'Backlog')).toBeVisible();
+  await column(page, 'Backlog').getByRole('button', { name: 'Collapse Backlog' }).click();
+  await expect(cards(page, 'Backlog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Expand Backlog' }).click();
+  await expect(cards(page, 'Backlog')).toBeVisible();
+});
+
+test('every card shows its status as a label, and the board counts its cards', async ({ page }) => {
+  await open(page);
+  await expect(cards(page, 'Backlog').getByRole('article', { name: 'Send fictional follow-up' })).toContainText('Not started');
+  await expect(cards(page, 'This week').getByRole('article', { name: 'Draft fictional protocol' })).toContainText('In progress');
+  await expect(page.getByRole('group', { name: 'Sort and filter' })).toContainText(/\d+ cards/);
+  await expect(page.locator('main')).not.toContainText('for you'); // no limit note on This week
+});
+
 test.describe('dragging from triage', () => {
   const seedIntake = (b: Board, title: string) => b.env.fake.seed('Intake', { Title: title, Raw: `${title} details`, RawSource: 'quick add', TriageState: 'New', ReceivedAt: new Date().toISOString(), Sensitivity: 'normal' });
   const made = (b: Board, title: string) => b.env.fake.state.lists.find((l) => l.displayName === 'Tasks')!.items.find((i) => i.fields.Title === title);
@@ -170,7 +186,6 @@ test.describe('dragging from triage', () => {
     const b = await open(page);
     seedIntake(b, 'Fictional idea from triage');
     await page.reload();
-    await page.getByRole('button', { name: /^Open Intake triage/ }).click();
     const rail = page.getByRole('complementary', { name: 'Intake triage' });
     await expect(rail).toContainText('Fictional idea from triage');
     await rail.locator('li[draggable="true"]').first().dragTo(column(page, 'Next week'));
@@ -188,8 +203,6 @@ test.describe('dragging from triage', () => {
     const b = await open(page);
     seedIntake(b, 'Fictional call to plan');
     await page.reload();
-    await page.getByRole('button', { name: /^Open Intake triage/ }).click();
-    await page.getByRole('button', { name: /^Open Today's plan/ }).click();
     await page.getByRole('complementary', { name: 'Intake triage' }).locator('li[draggable="true"]').first().dragTo(page.getByRole('complementary', { name: "Today's plan" }));
     await expect.poll(() => made(b, 'Fictional call to plan')?.fields.TodayDate).toBeTruthy();
     expect(made(b, 'Fictional call to plan')!.fields).toMatchObject({ Horizon: 'This week', Status: 'This week' });
@@ -210,7 +223,6 @@ test.describe('quick notes', () => {
     const row = rows.find((r) => r.fields.RequestType === 'Failure')!;
     expect(row.fields).toMatchObject({ Labels: 'monitoring', RawSource: 'app request', TriageState: 'New', Raw: 'Weekly sync did not run' });
     await expect(page.getByRole('button', { name: 'Quick notes, 1 failure to monitor' })).toBeVisible();
-    await page.getByRole('button', { name: /^Open Intake triage/ }).click();
     const rail = page.getByRole('complementary', { name: 'Intake triage' });
     await expect(rail).toContainText('1 failure to monitor');
     await rail.getByRole('button', { name: /Add fix to Backlog/ }).click();

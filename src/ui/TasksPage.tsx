@@ -69,7 +69,7 @@ export function TasksPage() {
       )}
       {view === 'today' && (
         <div className="mb-3 flex items-center justify-between text-sm">
-          <p>Capped at {settings.todayCap} tasks. Pinned tasks come first, then priority and due date.</p>
+          <p>Pinned tasks come first, then priority and due date.</p>
           <label className="flex items-center gap-2"><input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /> Show everyone</label>
         </div>
       )}

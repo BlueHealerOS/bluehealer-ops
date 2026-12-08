@@ -31,16 +31,29 @@ test.describe('desktop shell', () => {
     await expect(page.getByRole('menuitem', { name: 'Overdue' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0); // no sidebar in Tasks
-    // side rails start collapsed, open on demand and remember their state
-    await expect(page.getByRole('complementary', { name: 'Intake triage' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Open Intake triage' }).click();
-    await expect(page.getByRole('complementary', { name: 'Intake triage' })).toBeVisible();
-    await page.getByRole('button', { name: "Open Today's plan" }).click();
-    await expect(page.getByRole('complementary', { name: "Today's plan" })).toBeVisible();
-    await page.reload();
-    await expect(page.getByRole('complementary', { name: 'Intake triage' })).toBeVisible();
+    // side rails are open by default, collapse to a slim strip and remember their state
+    await expect(page.getByRole('complementary', { name: 'Intake triage', exact: true })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: "Today's plan", exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Collapse Intake triage' }).click();
-    await expect(page.getByRole('complementary', { name: 'Intake triage' })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: 'Intake triage', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Expand Intake triage/ })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('complementary', { name: 'Intake triage', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Expand Intake triage/ }).click();
+    await expect(page.getByRole('complementary', { name: 'Intake triage', exact: true })).toBeVisible();
+  });
+
+  test('the logo carries the workspace name and is the menu; Milestones keeps the bottom tabs', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setup(page);
+    await page.goto('./#/tasks/milestones');
+    const menu = page.getByRole('banner').getByRole('button', { name: /workspaces/i });
+    await expect(menu.getByRole('img', { name: 'BlueHealer' })).toBeVisible();
+    await expect(menu).toContainText('Task manager');
+    await expect(page.getByRole('banner')).not.toContainText('ORTHOVASCULAR'); // the tagline is not in the logo
+    await expect(page.getByRole('navigation', { name: 'Task layouts' }).getByRole('link', { name: 'Milestones' })).toHaveAttribute('aria-current', 'page');
+    await page.goto('./#/tasks/triage');
+    await expect(page.getByRole('navigation', { name: 'Task layouts' })).toBeVisible();
   });
 
   test('top bar has one workspace menu; the sidebar follows the workspace; no Quick add button', async ({ page }) => {
@@ -49,7 +62,7 @@ test.describe('desktop shell', () => {
     await page.goto('./#/tasks/today');
     await expect(page.getByRole('button', { name: 'Quick add' })).toHaveCount(0);
     const menu = page.getByRole('banner').getByRole('button', { name: /workspaces/i });
-    await expect(menu).toContainText('Tasks');
+    await expect(menu).toContainText('Task manager');
     await menu.click();
     for (const name of ['Tasks', 'Engineering', 'CRM', 'Milestones', 'Triage', 'Meetings', 'Settings']) await expect(page.getByRole('menuitem', { name })).toBeVisible();
     await page.keyboard.press('Escape');

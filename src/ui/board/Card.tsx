@@ -34,29 +34,43 @@ export interface CardProps {
   onRetry: () => void;
 }
 
+/** Status chip colours, as in the design: plain for Not started, blue, amber and green for the rest. */
+const STATUS_CHIP: Record<string, string> = {
+  'Not started': '',
+  'In progress': '!bg-[#dcebf8] !text-primary-strong !ring-primary-soft',
+  Waiting: '!bg-[#fdf0dc] !text-[#8a4d0f] !ring-[#f4cf9b]',
+  Completed: '!bg-[#e1f3e8] !text-[#1e6b42] !ring-[#a8d8bb]',
+};
+const small = { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': true } as const;
+
 /** A card on the board. The face shows what a founder needs at a glance (docs/PLAN-v2.md section 3); the rest is in the drawer. */
 export function Card({ task: t, today, workstream, slot, status, currentColumn, targets, comments, onOpen, onDone, onMove, onRetry }: CardProps) {
   const progress = checklistProgress(t.Checklist);
   const strip = workstream?.color && SAFE_COLOUR.test(workstream.color) ? workstream.color : undefined;
+  const done = t.Status === 'Done';
+  const label = statusLabelOf(t);
+  const allDone = progress !== undefined && progress.done === progress.total;
   return (
-    <article aria-label={t.Title} data-card-id={t.id} className={`card !p-2 border-l-4 ${slot.dragging ? 'border-dashed border-primary bg-primary-soft/20' : 'border-l-hairline'}`} style={strip && !slot.dragging ? { borderLeftColor: strip } : undefined}>
-      <div className="flex items-start gap-1">
-        {slot.handle}
-        <button type="button" className="min-w-0 flex-1 break-words text-left text-sm font-medium" onClick={onOpen}>{t.Title}</button>
-        {t.Status !== 'Done' && (
-          <button type="button" className="btn btn-quiet !min-h-7 !min-w-7 !p-1" aria-label={`Mark "${t.Title}" done`} title="Mark done" onClick={onDone}><Icon name="check" className="h-4 w-4" /></button>
-        )}
-        <MoveMenu title={t.Title} current={currentColumn} targets={targets} onMove={onMove} />
+    <article aria-label={t.Title} data-card-id={t.id} className={`card group relative !p-2 border-l-4 ${slot.dragging ? 'border-dashed border-primary bg-primary-soft/20' : 'border-l-hairline'}`} style={strip && !slot.dragging ? { borderLeftColor: strip } : undefined}>
+      <div className="flex items-start gap-2">
+        {done
+          ? <span aria-hidden="true" className="mt-px inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 border-[#2f8f5b] bg-[#2f8f5b] text-white"><Icon name="check" className="h-3 w-3" /></span>
+          : <button type="button" className="group/done mt-px inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 border-[#8b8b90] bg-surface p-0 text-transparent hover:border-[#2f8f5b] hover:text-[#2f8f5b]" aria-label={`Mark "${t.Title}" done`} title="Mark done" onClick={onDone}><Icon name="check" className="h-3 w-3" /></button>}
+        <button type="button" className="min-w-0 flex-1 break-words text-left text-sm font-medium leading-normal" onClick={onOpen}>{t.Title}</button>
+        {/* Drag handle and Move menu stay available to the keyboard and to a hover. */}
+        <span className="absolute right-1 top-1 flex items-start rounded-control bg-surface opacity-0 shadow-float transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+          {slot.handle}
+          <MoveMenu title={t.Title} current={currentColumn} targets={targets} onMove={onMove} />
+        </span>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+      <div className="mt-1.5 flex flex-wrap items-center gap-1 pl-[30px] text-xs [&_.chip]:max-w-full [&_.chip]:truncate">
+        <span className={`chip ${STATUS_CHIP[label] ?? ''}`}>{label === 'Waiting' ? `Waiting${t.WaitingOn ? ` on ${t.WaitingOn}` : ''}` : label}</span>
         {t.Kind === 'Decision' && <span className="chip">Decision</span>}
         {workstream && <span className="chip">{workstream.name}</span>}
-        {t.DueDate && <span className="chip">{dueText(t.DueDate, today)}</span>}
-        {progress && <span className="chip" role="img" aria-label={`Checklist ${progress.done} of ${progress.total}`}>{progress.done}/{progress.total}</span>}
-        {comments ? <span className="chip" role="img" aria-label={`${comments} ${comments === 1 ? 'comment' : 'comments'}`}>{comments} {comments === 1 ? 'comment' : 'comments'}</span> : null}
-        {t.Status === 'Waiting' && <span className="chip">Waiting{t.WaitingOn ? ` on ${t.WaitingOn}` : ''}</span>}
-        {t.Status === 'In progress' && <span className="chip">{statusLabelOf(t)}</span>}
+        {t.DueDate && !done && <span className="chip">{dueText(t.DueDate, today)}</span>}
         {t.Sensitivity === 'restricted' && <span className="chip" role="img" aria-label="Restricted"><Icon name="lock" className="h-3 w-3" /></span>}
+        {comments ? <span className="chip gap-1" role="img" aria-label={`${comments} ${comments === 1 ? 'comment' : 'comments'}`}><svg {...small}><path d="M4 5h16v11H9l-5 4z" /></svg>{comments}</span> : null}
+        {progress && <span className={`chip gap-1 ${allDone ? '!bg-[#2f8f5b] !text-white !ring-[#2f8f5b]' : ''}`} role="img" aria-label={`Checklist ${progress.done} of ${progress.total}`}><svg {...small}><rect x="4" y="4" width="16" height="16" rx="2" /><path d="m8 12 3 3 5-6" /></svg>{progress.done}/{progress.total}</span>}
         <span role="img" aria-label={`Owner: ${t.Owner ?? 'none'}`} className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-soft/40 px-1 text-[10px] font-semibold text-primary-strong">{initials(t.Owner)}</span>
       </div>
       {status && (status.state === 'failed'

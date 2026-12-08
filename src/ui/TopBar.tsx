@@ -7,25 +7,28 @@ import { MORE_ITEMS, WORKSPACES, activeWorkspace } from './nav';
 
 const MENU_ITEMS = [...WORKSPACES.map(([, label, href]) => [href, label] as const), ...MORE_ITEMS] as const;
 import { useHashRoute } from './router';
-import lockup from '../assets/brand/lockup-dark.svg';
+import wordmark from '../assets/brand/wordmark-notag-dark.svg';
 import marque from '../assets/brand/marque.svg';
 
 export const TOPBAR_H = 57;
-
-const tabClass = 'relative inline-flex min-h-10 items-center rounded-control px-3 text-sm font-medium text-ink-muted hover:bg-primary-soft/20 hover:text-ink aria-[current=page]:bg-primary-soft/35 aria-[current=page]:text-primary-strong';
 
 export function TopBar() {
   const { search, setSearch } = useOps();
   const { segments } = useHashRoute();
   const ws = activeWorkspace(segments);
+  const wsName = ws === 'tasks' ? 'Task manager' : WORKSPACES.find(([k]) => k === ws)?.[1] ?? 'Workspace';
   return (
     <header className="sticky top-0 z-20 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)]">
       <div className="flex flex-nowrap items-center gap-2 px-3 py-2 md:px-6">
-        <a href="#/tasks/today" className="hidden shrink-0 rounded-control px-1 md:block" aria-label="BlueHealer Ops, go to Today"><img src={lockup} alt="BlueHealer" className="h-7 w-auto" /></a>
-        <a href="#/tasks/today" className="shrink-0 md:hidden" aria-label="BlueHealer Ops, go to Today"><img src={marque} alt="" className="h-8 w-8" /></a>
-        <div className="hidden md:ml-3 md:block">
-          <MenuButton label={`${WORKSPACES.find(([k]) => k === ws)?.[1] ?? 'Workspace'} workspaces`} items={MENU_ITEMS} className={`${tabClass} gap-1 !text-ink`}>{WORKSPACES.find(([k]) => k === ws)?.[1] ?? 'Workspace'}<Icon name="more" className="h-4 w-4" /></MenuButton>
+        {/* One control: the logo with the workspace name under it opens the workspace menu. */}
+        <div className="hidden shrink-0 md:block">
+          <MenuButton label={`${wsName} workspaces`} items={MENU_ITEMS} className="flex items-center gap-2.5 rounded-control px-2 py-0.5 hover:bg-primary-soft/20">
+            <img src={marque} alt="" className="h-7 w-7" />
+            <span className="text-left leading-none"><img src={wordmark} alt="BlueHealer" className="h-[1.1rem] w-auto" /><span className="mt-1 block text-xs text-ink-muted">{wsName}</span></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="text-ink-muted"><path d="m6 9 6 6 6-6" /></svg>
+          </MenuButton>
         </div>
+        <a href="#/tasks/today" className="shrink-0 md:hidden" aria-label="BlueHealer Ops, go to Today"><img src={marque} alt="" className="h-8 w-8" /></a>
         <div className="relative min-w-0 flex-1 md:ml-3 md:max-w-xs">
           <label className="sr-only" htmlFor="global-search">Search tasks</label>
           <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
