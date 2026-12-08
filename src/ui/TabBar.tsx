@@ -16,7 +16,7 @@ export function TabBar() {
   return (
     <nav aria-label="Mobile" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-hairline bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
       {link('tasks', '#/tasks/today', 'Tasks', 'today')}
-      {link('engineering', '#/engineering/review', 'Engineering', 'view')}
+      {link('engineering', '#/engineering/home', 'Engineering', 'view')}
       <button key="add" className="flex flex-col items-center justify-center gap-0.5 py-1.5 text-xs font-semibold text-primary-strong" onClick={quickAdd}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white"><Icon name="add" /></span>Add
       </button>

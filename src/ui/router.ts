@@ -18,7 +18,7 @@ const LEGACY: Record<string, string> = {
   '/crm/investors': '/crm/people?relationship=investor',
   '/crm/overdue': '/crm/today',
   '/crm/due': '/crm/today',
-  '/engineering': '/engineering/review',
+  '/engineering': '/engineering/home',
 };
 
 /** Returns the new hash for an old route, or null when the route is already current. Query strings are kept. */

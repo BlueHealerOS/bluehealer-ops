@@ -1,6 +1,8 @@
 import { lazy, Suspense, useRef } from 'react';
 import { useEngineering } from './session';
 import { ReviewPage } from './ReviewPage';
+import { HomePage } from './HomePage';
+import { TracePage } from './TracePage';
 import { useHashRoute } from '../ui/router';
 import { ENGINEERING_SECTIONS } from '../ui/nav';
 
@@ -9,7 +11,8 @@ const TraceGraph = lazy(() => import('./TraceGraph'));
 export function EngineeringPage() {
   const s = useEngineering();
   const { segments } = useHashRoute();
-  const section = segments[1] === 'graph' ? 'graph' : 'review';
+  const section = (['home', 'trace', 'graph', 'review'] as const).find((k) => k === segments[1]) ?? 'home';
+  const TITLE = { home: 'Home', trace: 'Trace', graph: 'Trace graph', review: 'Review' } as const;
   const fallback = useRef<HTMLInputElement>(null);
 
   const cloud = s.source === 'cloud';
@@ -49,7 +52,7 @@ export function EngineeringPage() {
     <section aria-labelledby="eng-h" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 id="eng-h" className="text-[1.75rem] md:text-display">{section === 'graph' ? 'Trace graph' : 'Review'}</h1>
+          <h1 id="eng-h" className="text-[1.75rem] md:text-display">{TITLE[section]}</h1>
           {s.bundle && <p className="text-sm text-ink-muted">{s.bundle.manifest.title} <span className="chip ml-1" data-testid="eng-source">Source: {cloud ? 'Company library' : 'Local folder'}</span><span className="chip ml-1">{s.bundle.manifest.classification === 'private' ? 'Private' : 'Public fixture'}</span>{s.fs && !s.fs.writable && <span className="chip ml-1">Read-only</span>}</p>}
         </div>
         {picker}
@@ -81,9 +84,10 @@ export function EngineeringPage() {
         <details className="card text-sm" open><summary className="cursor-pointer font-semibold">{s.bundle.problems.length} file{s.bundle.problems.length === 1 ? '' : 's'} could not be used</summary>
           <ul className="mt-1 list-disc pl-5">{s.bundle.problems.map((p) => <li key={p}>{p}</li>)}</ul></details>
       )}
-      {s.bundle && s.fs && (section === 'review'
-        ? <ReviewPage session={s} bundle={s.bundle} />
-        : <Suspense fallback={<p role="status" className="text-sm text-ink-muted">Loading the graph...</p>}><TraceGraph bundle={s.bundle} /></Suspense>)}
+      {s.bundle && s.fs && section === 'home' && <HomePage bundle={s.bundle} />}
+      {s.bundle && s.fs && section === 'trace' && <TracePage session={s} bundle={s.bundle} />}
+      {s.bundle && s.fs && section === 'review' && <ReviewPage session={s} bundle={s.bundle} />}
+      {s.bundle && s.fs && section === 'graph' && <Suspense fallback={<p role="status" className="text-sm text-ink-muted">Loading the graph...</p>}><TraceGraph bundle={s.bundle} /></Suspense>}
     </section>
   );
 }
