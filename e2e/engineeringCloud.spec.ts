@@ -50,6 +50,17 @@ test.describe('engineering workspace, cloud source', () => {
     expect([...hosts].filter((h) => !h.startsWith('localhost')).sort()).toEqual(['graph.microsoft.com']);
   });
 
+  test('Compare reads a second bundle from the library and counts what differs', async ({ page }) => {
+    await library(page);
+    await page.goto('./#/engineering/compare');
+    await expect(page.getByLabel('Bundle')).toHaveValue('slice-test');
+    await page.getByLabel(/Compare .* with an earlier bundle/).selectOption('zz-second');
+    await expect(page.getByText('to re-check', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Compare view' })).toBeVisible();
+    await page.getByRole('button', { name: 'Gaps', exact: true }).click();
+    await expect(page.getByText('(new)').first()).toBeVisible(); // slice-test has 19 gaps; the earlier bundle has none
+  });
+
   test('a bundle with several GLB files offers a picker, and a STEP-only bundle explains what is needed', async ({ page }) => {
     const { drive } = await library(page);
     const manifest = JSON.parse(Buffer.from(readTree().find((f) => f.path === 'manifest.json')!.b64, 'base64').toString('utf8'));
