@@ -14,7 +14,7 @@ test('a contact candidate becomes an outreach task, and closing it offers a pref
   await expect(card).toContainText('Avery Placeholder');
   await expect(card).not.toContainText('avery.placeholder@example.com'); // the address is not shown on the card
   await card.getByRole('button', { name: 'Accept as outreach task' }).click();
-  await expect(page.getByText('Nothing to triage')).toBeVisible();
+  await expect(page.locator('main').getByText('Nothing to triage')).toBeVisible();
 
   const tasks = env.fake.state.lists.find((l) => l.displayName === 'Tasks')!.items;
   expect(tasks).toHaveLength(1);
