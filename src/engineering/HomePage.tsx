@@ -1,6 +1,5 @@
 import type { Bundle } from './types';
-import { GAP_TEXT, countsOf, isActiveReview } from './status';
-import { TYPE_LABEL } from './TraceGraph';
+import { GAP_TEXT, TYPE_LABEL, countsOf, isActiveReview } from './status';
 
 const Kpi = ({ n, label, tone }: { n: number; label: string; tone?: 'danger' | 'warn' }) => (
   <div className="card"><div className={`text-[1.75rem] font-semibold leading-none ${tone === 'danger' && n > 0 ? 'text-danger' : ''}`}>{n}</div><div className="mt-1 text-sm text-ink-muted">{label}</div></div>

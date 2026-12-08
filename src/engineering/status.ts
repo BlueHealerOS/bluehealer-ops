@@ -1,4 +1,4 @@
-import type { Bundle, Graph, TraceItem } from './types';
+import type { Bundle, Graph, TraceItem, TraceType } from './types';
 
 /** Evidence, not opinion: an item is a gap when the graph says so, a draft when it is not approved, otherwise ok. */
 export type Evidence = 'gap' | 'attention' | 'ok';
@@ -39,3 +39,7 @@ export function countsOf(bundle: Bundle): Counts {
     parts: bundle.trace.filter((t) => t.type === 'part').length,
   };
 }
+
+export const TYPE_LABEL: Record<TraceType, string> = {
+  user_need: 'User need', design_input: 'Design input', design_output: 'Design output', verification: 'Verification', validation: 'Validation', risk: 'Risk', risk_control: 'Risk control', assumption: 'Assumption', glossary: 'Glossary term', part: 'Part', constraint: 'Constraint',
+};
