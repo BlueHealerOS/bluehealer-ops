@@ -7,7 +7,7 @@ export const QUEUES = [
 ] as const;
 export type QueueKey = (typeof QUEUES)[number][0];
 
-export const LAYOUTS = [['board', 'Board', 'board'], ['today', 'Today', 'today'], ['list', 'Task List', 'list'], ['milestones', 'Milestones', 'milestones'], ['calendar', 'Calendar', 'calendar']] as const;
+export const LAYOUTS = [['board', 'Board', 'board'], ['status', 'Status', 'waiting'], ['workstreams', 'Workstreams', 'view'], ['list', 'Task List', 'list'], ['milestones', 'Milestones', 'milestones'], ['calendar', 'Calendar', 'calendar']] as const;
 
 /** Sections of the Tasks workspace beyond the queues. Routes live under #/tasks/. */
 export const SECTIONS = [
@@ -42,7 +42,7 @@ export const activeWorkspace = (segments: string[]): Workspace | null => {
 /** Workspace whose sections the sidebar shows. */
 export const sidebarWorkspace = (segments: string[]): Workspace => activeWorkspace(segments) ?? 'tasks';
 
-export const queueLabel = (key: string) => (key === 'board' ? 'Board' : key === 'archive' ? 'Archive' : QUEUES.find((q) => q[0] === key)?.[1]);
+export const queueLabel = (key: string) => (key === 'board' ? 'Board' : key === 'status' ? 'Board by status' : key === 'workstreams' ? 'Board by workstream' : key === 'archive' ? 'Archive' : QUEUES.find((q) => q[0] === key)?.[1]);
 
 /** Display labels for stored values. Stored data keeps its original value; only the UI wording changes. */
 export const statusLabel = (s: string | undefined) => (s === 'Proposed' ? 'Suggested' : s ?? '');

@@ -22,8 +22,8 @@ test.describe('desktop shell', () => {
     await setup(page);
     await page.goto('./#/tasks/today');
     const layouts = page.getByRole('navigation', { name: 'Task layouts' });
-    for (const name of ['Board', 'Today', 'Task List', 'Milestones', 'Calendar']) await expect(layouts.getByRole('link', { name })).toBeVisible();
-    await expect(layouts.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+    for (const name of ['Board', 'Status', 'Workstreams', 'Task List', 'Milestones', 'Calendar']) await expect(layouts.getByRole('link', { name })).toBeVisible();
+    await expect(layouts.getByRole('link', { name: 'Board', exact: true })).toHaveCount(1);
     const box = (await layouts.boundingBox())!;
     expect(box.y).toBeGreaterThan(900 - 120); // floats at the bottom
     expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(120); // and near the centre
@@ -136,7 +136,7 @@ test.describe('desktop shell', () => {
     const links = page.locator('nav[aria-label="Task layouts"] a');
     await expect(links.first()).toBeVisible();
     const total = await links.count();
-    expect(total).toBeGreaterThanOrEqual(5);
+    expect(total).toBeGreaterThanOrEqual(6);
     const seen = new Set<string>();
     for (let i = 0; i < total; i++) {
       await links.nth(i).focus();

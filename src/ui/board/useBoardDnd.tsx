@@ -10,32 +10,36 @@ import {
 } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { BOARD_COLUMNS, type BoardColumn } from '../../domain/board';
 import type { TaskItem } from '../data';
 
-type Ids = Record<BoardColumn, number[]>;
-const fromColumns = (c: Record<BoardColumn, TaskItem[]>): Ids => Object.fromEntries(BOARD_COLUMNS.map((k) => [k, c[k].map((t) => t.id)])) as Ids;
-const colId = (c: BoardColumn) => `col:${c}`;
-const isCol = (id: string): id is `col:${BoardColumn}` => id.startsWith('col:');
+// Columns are named by a string so the same board can be grouped by column, by status or by workstream.
+type Ids = Record<string, number[]>;
+const fromColumns = (order: readonly string[], c: Record<string, TaskItem[]>): Ids => Object.fromEntries(order.map((k) => [k, (c[k] ?? []).map((t) => t.id)]));
+const colId = (c: string) => `col:${c}`;
+const isCol = (id: string): boolean => id.startsWith('col:');
 
 interface Ctx { ids: Ids; byId: Map<number, TaskItem>; dragging: boolean }
 const DndCtx = createContext<Ctx | null>(null);
 
 export interface BoardDndProps {
-  columns: Record<BoardColumn, TaskItem[]>;
+  /** Column keys, in the order they are shown. */
+  order: readonly string[];
+  columns: Record<string, TaskItem[]>;
+  /** Words for a column key when it is announced. */
+  columnLabel?: (key: string) => string;
   /** A card was dropped. `index` is its place among the cards of that column. */
-  onMove: (task: TaskItem, to: BoardColumn, index: number, columnCards: readonly TaskItem[]) => void;
+  onMove: (task: TaskItem, to: string, index: number, columnCards: readonly TaskItem[]) => void;
   /** Words for a card when it is announced. */
   label?: (t: TaskItem) => string;
   children: ReactNode;
 }
 
-export function BoardDnd({ columns, onMove, label = (t) => t.Title, children }: BoardDndProps) {
+export function BoardDnd({ order, columns, columnLabel = (k) => k, onMove, label = (t) => t.Title, children }: BoardDndProps) {
   const [dragIds, setDragIds] = useState<Ids | null>(null); // the order while a card is being dragged
   const [atStart, setAtStart] = useState<Ids | null>(null);
   const [active, setActive] = useState<number | null>(null);
-  const byId = useMemo(() => new Map(BOARD_COLUMNS.flatMap((c) => columns[c]).map((t) => [t.id, t])), [columns]);
-  const ids = dragIds ?? fromColumns(columns);
+  const byId = useMemo(() => new Map(order.flatMap((c) => columns[c] ?? []).map((t) => [t.id, t])), [order, columns]);
+  const ids = dragIds ?? fromColumns(order, columns);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -43,7 +47,7 @@ export function BoardDnd({ columns, onMove, label = (t) => t.Title, children }: 
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const columnOf = (id: string, from: Ids): BoardColumn | undefined => (isCol(id) ? (id.slice(4) as BoardColumn) : BOARD_COLUMNS.find((c) => from[c].includes(Number(id))));
+  const columnOf = (id: string, from: Ids): string | undefined => (isCol(id) ? id.slice(4) : order.find((c) => from[c]?.includes(Number(id))));
   const title = (id: string | number) => { const t = byId.get(Number(id)); return t ? label(t) : String(id); };
 
   function start(e: DragStartEvent) {
@@ -58,10 +62,10 @@ export function BoardDnd({ columns, onMove, label = (t) => t.Title, children }: 
       const now = cur ?? ids;
       const from = columnOf(String(a), now), to = columnOf(o, now);
       if (!from || !to || from === to) return now;
-      const target = now[to];
+      const target = now[to] ?? [];
       const overIndex = isCol(o) ? -1 : target.indexOf(Number(o));
       const index = overIndex >= 0 ? overIndex : target.length;
-      return { ...now, [from]: now[from].filter((x) => x !== a), [to]: [...target.slice(0, index), a, ...target.slice(index)] };
+      return { ...now, [from]: (now[from] ?? []).filter((x) => x !== a), [to]: [...target.slice(0, index), a, ...target.slice(index)] };
     });
   }
   function end(e: DragEndEvent) {
@@ -70,18 +74,20 @@ export function BoardDnd({ columns, onMove, label = (t) => t.Title, children }: 
     const o = e.over ? String(e.over.id) : undefined;
     const col = columnOf(String(a), final);
     if (o && col && !isCol(o) && columnOf(o, final) === col) {
-      const from = final[col].indexOf(a), to = final[col].indexOf(Number(o));
-      if (from !== to && to >= 0) final = { ...final, [col]: arrayMove(final[col], from, to) };
+      const inCol = final[col] ?? [];
+      const from = inCol.indexOf(a), to = inCol.indexOf(Number(o));
+      if (from !== to && to >= 0) final = { ...final, [col]: arrayMove(inCol, from, to) };
     }
     const target = columnOf(String(a), final);
     const task = byId.get(a);
     setActive(null);
     setAtStart(null);
     if (o && task && target) {
-      const index = final[target].indexOf(a);
-      const cards = final[target].map((id) => byId.get(id)).filter((t): t is TaskItem => !!t);
+      const inTarget = final[target] ?? [];
+      const index = inTarget.indexOf(a);
+      const cards = inTarget.map((id) => byId.get(id)).filter((t): t is TaskItem => !!t);
       const startCol = atStart ? columnOf(String(a), atStart) : undefined;
-      const unchanged = startCol === target && atStart![target].indexOf(a) === index;
+      const unchanged = startCol === target && (atStart![target] ?? []).indexOf(a) === index;
       if (!unchanged) onMove(task, target, index, cards);
     }
     setDragIds(null); // from here the order comes from the data again, which the move has already updated
@@ -100,9 +106,9 @@ export function BoardDnd({ columns, onMove, label = (t) => t.Title, children }: 
       if (!o) return `${title(a.id)} is not over a column.`;
       if (String(o.id) === String(a.id)) return undefined;
       const c = columnOf(String(o.id), dragIds ?? ids);
-      return `${title(a.id)} is over ${c ?? 'a column'}.`;
+      return `${title(a.id)} is over ${c ? columnLabel(c) : 'a column'}.`;
     },
-    onDragEnd: ({ active: a, over: o }) => (o ? `Dropped ${title(a.id)} in ${columnOf(String(a.id), dragIds ?? ids) ?? 'a column'}.` : `Dropped ${title(a.id)}.`),
+    onDragEnd: ({ active: a, over: o }) => (o ? `Dropped ${title(a.id)} in ${(() => { const c = columnOf(String(a.id), dragIds ?? ids); return c ? columnLabel(c) : 'a column'; })()}.` : `Dropped ${title(a.id)}.`),
     onDragCancel: ({ active: a }) => `Moving ${title(a.id)} was cancelled.`,
   };
 
@@ -126,10 +132,10 @@ const useDnd = () => {
 export interface DragSlot { handle: ReactNode; dragging: boolean }
 
 /** One column: a drop target holding a sortable list. The cards are shown in the order of the drag in progress. */
-export function DragColumn({ name, children, className, label }: { name: BoardColumn; label: string; className?: string; children: (task: TaskItem, slot: DragSlot) => ReactNode }) {
+export function DragColumn({ name, children, className, label }: { name: string; label: string; className?: string; children: (task: TaskItem, slot: DragSlot) => ReactNode }) {
   const { ids, byId } = useDnd();
   const { setNodeRef } = useDroppable({ id: colId(name) });
-  const list = ids[name];
+  const list = ids[name] ?? [];
   return (
     <SortableContext items={list} strategy={verticalListSortingStrategy}>
       <ul ref={setNodeRef} aria-label={label} className={className}>
