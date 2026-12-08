@@ -11,6 +11,8 @@ import { Empty, Loading } from './parts';
 import { queueLabel, statusLabel } from './nav';
 import { TasksSubbar } from './shell/TasksSubbar';
 import { ArchiveView, BoardView } from './board/BoardView';
+import { STATUS_CHIP } from './board/Card';
+import { horizonOf, statusLabelOf } from '../domain/board';
 
 const FACETS: { key: FacetKey; label: string; options: readonly string[] }[] = [
   { key: 'owner', label: 'Owner', options: C.OWNERS }, { key: 'status', label: 'Status', options: C.TASK_STATUS },
@@ -117,12 +119,13 @@ function Chips({ t, today }: { t: TaskItem; today: string }) {
   const overdue = t.DueDate !== undefined && t.DueDate < today && t.Status !== 'Done';
   return (
     <div className="mt-1 flex flex-wrap gap-1 text-xs">
-      <span className="chip">{statusLabel(t.Status)}</span>
+      <span className={`chip ${STATUS_CHIP[statusLabelOf(t)] ?? ''}`}>{statusLabelOf(t)}</span>
+      {t.Status !== 'Done' && <span className="chip">{horizonOf(t)}</span>}
       {t.Priority && <span className="chip">{t.Priority}</span>}
       {t.Owner && <span className="chip">{t.Owner}</span>}
       {t.DueDate && <span className={`chip ${overdue ? 'bg-danger-soft text-danger' : ''}`}>{overdue ? 'Overdue ' : 'Due '}{t.DueDate}</span>}
       {t.Status === 'Waiting' && t.WaitingOn && <span className="chip">Waiting on {t.WaitingOn}</span>}
-      {t.Sensitivity === 'restricted' && <span className="chip bg-amber-100 text-amber-900">Restricted</span>}
+      {t.Sensitivity === 'restricted' && <span className="chip" role="img" aria-label="Restricted"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg></span>}
     </div>
   );
 }

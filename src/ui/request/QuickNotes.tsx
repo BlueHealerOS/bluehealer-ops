@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { APP_VERSION } from '../../appVersion';
 import { useOps } from '../ctx';
-import { Icon } from '../icons';
 import { useTriageOpen } from '../shell/SideRails';
 
 export const NOTE_KINDS = ['Note', 'Idea', 'Failure'] as const;
@@ -62,13 +61,13 @@ export function QuickNotes() {
     <div className="fixed bottom-20 right-4 z-30 md:bottom-5">
       {open && (
         <div role="dialog" aria-label="Quick notes" className="mb-2 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-hairline bg-surface p-3 shadow-float">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="!font-sans text-sm !font-semibold">Quick notes</h2>
+          <div className="mb-2 flex items-start justify-between">
+            <div><h2 className="!font-sans text-[0.9375rem] !font-semibold">Quick notes</h2><p className="text-xs text-ink-muted">Everything lands in Intake triage. Failures stay there until fixed.</p></div>
             <button type="button" className="btn btn-quiet !min-h-8 !px-2" aria-label="Close quick notes" onClick={() => setOpen(false)}>×</button>
           </div>
           <div role="radiogroup" aria-label="Kind of note" className="mb-2 flex gap-1.5">
             {NOTE_KINDS.map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={kind === k} className={`chip cursor-pointer !px-3 !py-1 !text-sm ${kind === k ? 'chip-on' : ''}`} onClick={() => setKind(k)}>{k}</button>
+              <button key={k} type="button" role="radio" aria-checked={kind === k} className={`chip cursor-pointer !px-3 !py-1 !text-sm ${k === 'Idea' ? '!bg-[#e1f3e8] !text-[#1e6b42] !ring-[#a8d8bb]' : k === 'Failure' ? '!bg-danger-soft !text-danger !ring-[#f3b9b3]' : ''} ${kind === k ? '!outline-2 !outline-primary outline' : ''}`} onClick={() => setKind(k)}>{k}</button>
             ))}
           </div>
           <label className="sr-only" htmlFor="quick-note">Quick note</label>
@@ -82,8 +81,8 @@ export function QuickNotes() {
         </div>
       )}
       <div className="flex justify-end">
-        <button type="button" className="btn btn-primary relative !rounded-full !px-4 shadow-float" aria-expanded={open} aria-haspopup="dialog" aria-label={failures ? `Quick notes, ${failures} ${failures === 1 ? 'failure' : 'failures'} to monitor` : 'Quick notes'} onClick={() => setOpen((o) => !o)}>
-          <Icon name="add" className="h-4 w-4" />Quick notes
+        <button type="button" className="btn btn-primary relative !h-14 !min-h-14 !w-14 !rounded-full !p-0 shadow-float" aria-expanded={open} aria-haspopup="dialog" aria-label={failures ? `Quick notes, ${failures} ${failures === 1 ? 'failure' : 'failures'} to monitor` : 'Quick notes'} onClick={() => setOpen((o) => !o)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
           {failures > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold text-white">{failures}</span>}
         </button>
       </div>
