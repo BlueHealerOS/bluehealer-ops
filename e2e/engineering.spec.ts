@@ -188,7 +188,7 @@ test.describe('engineering shell, home and trace', () => {
     await expect(page.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
     await expect(page.locator('.sb-collapsed .sb-label').first()).toBeHidden();
     // Today's plan is available outside the Tasks workspace
-    await expect(page.getByRole('button', { name: /Open Today's plan/ })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: "Today's plan", exact: true })).toBeVisible();
     // the choice is remembered in this browser (a reload in CI drops the mocked session, so check the store)
     await expect(page.getByRole('button', { name: 'Expand the menu' })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('ops.sidebar'))).toBe('1');
