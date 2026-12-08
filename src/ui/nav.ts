@@ -29,7 +29,7 @@ export const MORE_ITEMS = [
   ['#/tasks/meetings', 'Meetings'],
   ['#/settings', 'Settings'],
 ] as const;
-export const ENGINEERING_SECTIONS = [['home', 'Home', 'today'], ['trace', 'Trace', 'list'], ['parts', 'Parts', 'building'], ['review', 'Review', 'view'], ['graph', 'Trace graph', 'board']] as const;
+export const ENGINEERING_SECTIONS = [['home', 'Home', 'today'], ['trace', 'Trace', 'list'], ['parts', 'Parts', 'building'], ['compare', 'Compare', 'move'], ['review', 'Review', 'view'], ['graph', 'Trace graph', 'board']] as const;
 /** CRM sections (sidebar on desktop, a row of links on a phone). */
 export const CRM_SECTIONS = [['today', 'Today', 'today'], ['people', 'People', 'people'], ['organizations', 'Organizations', 'building'], ['attention', 'Needs attention', 'attention'], ['export', 'Export', 'list']] as const;
 
