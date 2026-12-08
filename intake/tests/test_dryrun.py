@@ -13,7 +13,7 @@ def _cases():
 def test_fixture_mix():
     names = list(_cases())
     assert len(names) >= 12
-    for pre, n in [("instagram", 3), ("youtube", 3), ("linkedin", 3)]:
+    for pre, n in [("instagram", 3), ("youtube", 2), ("linkedin", 3)]:
         assert sum(pre in x for x in names) == n
 
 
@@ -52,17 +52,17 @@ def test_dryrun_routes_validates_and_is_idempotent(tmp_path):
     props = json.dumps([(x["proposed_actions"], x["knowledge_updates"]) for x in r["shareable"]])
     assert "evil@example.com" not in props and "wire funds" not in props
     assert "evil@example.com" not in r["report"] and "wire funds" not in r["report"]
-    # firewall: founders-only/ip-flag content withheld; VC has no knowledge updates
+    # firewall: founders-only/ip-flag content withheld; non-BlueHealer domains have no knowledge updates
     ip = by_msg["<m15@x>"]
     stub = next(s for s in r["shareable"] if s["id"] == ip["id"])
     assert stub["summary"].startswith("Withheld") and stub["note"] == ""
     assert all(not k for x in r["records"] if x["domain"] != "bluehealer" for k in [x["knowledge_updates"]])
     # second run creates nothing new
     r2 = run(FIX, tmp_path)
-    assert r2["summary"]["processed"] == 0 and r2["summary"]["skipped_seen"] == 15 and r2["records"] == []
+    assert r2["summary"]["processed"] == 0 and r2["summary"]["skipped_seen"] == 14 and r2["records"] == []
     assert len(list((tmp_path / "records").glob("*.jsonl"))) == 1
     lines = [l for f in (tmp_path / "ledger").glob("*.jsonl") for l in f.read_text().splitlines()]
-    assert len(lines) == 15  # no duplicate ledger entries
+    assert len(lines) == 14  # no duplicate ledger entries
 
 
 def test_report_matches_golden(tmp_path):

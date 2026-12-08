@@ -19,7 +19,7 @@ export interface Funnel {
   /** Median days since received over open rows, or null when there are none. */
   medianAgeDays: number | null;
   open: number;
-  /** Rows received in the week, by domain. Vector Control and JHU rows hold no content. */
+  /** Rows received in the week, by domain. JHU rows hold no content. */
   inByDomain: Record<string, number>;
 }
 

@@ -46,9 +46,9 @@ describe('planIngest: creating rows', () => {
     expect(p.creates[0]).not.toHaveProperty('Raw');
   });
   it('keeps a stub free of content: only domain, date and the handle', () => {
-    const p = plan(file({ proposalId: 's1', domain: 'Vector Control', date: '2026-12-01', handle: 'item-7' }));
+    const p = plan(file({ proposalId: 's1', domain: 'JHU', date: '2026-12-01', handle: 'item-7' }));
     expect(p.creates[0]).toEqual({
-      Title: 'Vector Control item', Domain: 'Vector Control', RawSource: 'routine find', Source: 'agent', ReceivedAt: '2026-12-01T12:00:00.000Z', TriageState: 'Proposed',
+      Title: 'JHU item', Domain: 'JHU', RawSource: 'routine find', Source: 'agent', ReceivedAt: '2026-12-01T12:00:00.000Z', TriageState: 'Proposed',
       ProposalId: 's1', ProposalFile: 'proposals-a.json', StateChangedAt: NOW, Sensitivity: 'normal', Rationale: 'Handle item-7',
     });
   });

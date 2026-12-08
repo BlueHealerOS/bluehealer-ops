@@ -8,7 +8,7 @@ Code and documentation for the BlueHealer operations web app (tasks, CRM, milest
 ## Public repository rules
 1. Code only. No records, exports, contacts, meeting content, screenshots with data, `.env` files or credentials. Data lives in the founders-only Microsoft Lists, never here.
 2. Fixtures are fictional. Run `npm run check:fixtures` before every commit; CI also scans for secrets and personal data and fails on findings.
-3. No founders-only BlueHealer content and no Vector Control or JHU content. Link or describe generically; do not copy.
+3. No founders-only BlueHealer content and no JHU or other-organisation content. Link or describe generically; do not copy.
 4. Tenant and client identifiers in `config/tenant.json` are identifiers, not secrets. No client secrets, tokens or keys, ever.
 5. Do not name private repositories, private file paths or internal decision text in code, comments, commits or pull requests. Refer to "the owner's private EA registry" when a pointer is needed.
 6. No content from another organisation is copied into this repository.
