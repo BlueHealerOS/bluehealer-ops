@@ -56,8 +56,8 @@ export const MANUAL_PROPOSED_TYPE = ['task', 'CRM interaction', 'intel', 'applic
 /** Adds the two types that only a routine proposal can carry: a possible new contact, and a task that looks done. */
 export const PROPOSED_TYPE = [...MANUAL_PROPOSED_TYPE, 'CRM candidate', 'looks done'] as const;
 export const CATEGORY = ['application', 'contact', 'tool or plugin', 'task', 'not yet accounted for'] as const;
-/** `personal` is deliberately not a value: personal items never enter the app. Other track and JHU items are stubs only. */
-export const INTAKE_DOMAIN = ['BlueHealer', 'Other track', 'JHU'] as const;
+/** `personal` is deliberately not a value: personal items never enter the app. Vector Control and JHU items are stubs only. */
+export const INTAKE_DOMAIN = ['BlueHealer', 'Vector Control', 'JHU'] as const;
 export const CONFIDENCE_LEVELS = ['low', 'medium', 'high'] as const;
 export const MEETING_KIND = ['Monday check-in', 'Wednesday vendor review', 'Friday checkout', 'ad hoc'] as const;
 export const LABEL_FACET = ['Track', 'Context', 'Effort', 'Relationship type', 'Tag', 'Workstream'] as const;

@@ -15,7 +15,7 @@ F5 is not a Power Automate flow. It runs inside the app, in the signed-in founde
 
 ## What it leaves out
 - Items for the personal domain are counted and discarded.
-- Other track and JHU items arrive as stubs (domain, date, handle) and show as one line with Park or Reject only.
+- Vector Control and JHU items arrive as stubs (domain, date, handle) and show as one line with Park or Reject only.
 - A proposal whose key matches a row that was rejected, parked, accepted or converted is not created again. An open duplicate is not created twice.
 - A CRM candidate is stored and shown. Accepting it creates an outreach task (Kind Outreach, with the name and organization domain, never the address). Closing that task offers a prefilled, unsaved person form; the contact is logged when a founder saves it. Nothing is sent.
 

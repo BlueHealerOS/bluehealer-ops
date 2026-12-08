@@ -90,7 +90,7 @@ The F4 export is also a design only. `buildRoutineExport` exists as a tested ref
 
 ### 2.3 `proposal.schema.json` version 2
 
-Design goals: one proposal can describe an item with or without an Intake row; every task-standard field is carried; the domain firewall is expressed in the schema itself, so a routine that writes a Other track or JHU find cannot put content in the file; v1 files keep working.
+Design goals: one proposal can describe an item with or without an Intake row; every task-standard field is carried; the domain firewall is expressed in the schema itself, so a routine that writes a Vector Control or JHU find cannot put content in the file; v1 files keep working.
 
 Proposed file (to be added in S1 as `docs/flows/proposal.schema.json`, with the current file frozen as `proposal.v1.schema.json`):
 
@@ -116,13 +116,13 @@ Proposed file (to be added in S1 as `docs/flows/proposal.schema.json`, with the 
       ]
     },
     "stubProposal": {
-      "description": "Other track and JHU items: a stub only. No title, text, link, name or address.",
+      "description": "Vector Control and JHU items: a stub only. No title, text, link, name or address.",
       "type": "object",
       "required": ["proposalId", "domain", "date", "handle"],
       "additionalProperties": false,
       "properties": {
         "proposalId": { "type": "string", "maxLength": 80 },
-        "domain": { "enum": ["Other track", "JHU"] },
+        "domain": { "enum": ["Vector Control", "JHU"] },
         "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
         "handle": { "type": "string", "maxLength": 40, "pattern": "^[A-Za-z0-9._-]+$" }
       }
@@ -195,7 +195,7 @@ Rules the zod validator in S1 adds on top of the JSON Schema (JSON Schema cannot
 4. The deal-data guard (`src/domain/guards.ts:4`) runs on every free-text field, as the store already does for other lists (`src/graph/store.ts:9`).
 5. Personal items never appear in a file. If one does, the validator counts and drops it with no other action (the schema's `domain` enums already reject it).
 
-Note on the stub: the request says a stub carries "domain, date, handle in track". I read "handle" as a short neutral identifier that points to the item in the owner's own track folder, so the app can show "a Other track item on 2026-12-05, handle X" and nothing else. That is an assumption; please confirm (decision 6).
+Note on the stub: the request says a stub carries "domain, date, handle in track". I read "handle" as a short neutral identifier that points to the item in the owner's own track folder, so the app can show "a Vector Control item on 2026-12-05, handle X" and nothing else. That is an assumption; please confirm (decision 6).
 
 ### 2.4 Compatibility with v1 files
 
@@ -244,7 +244,7 @@ Maturity states are set by software from the data, never by a founder, so they a
 | List | Column | Type | Indexed | Notes |
 | --- | --- | --- | --- | --- |
 | Intake | `Category` | choice: application, contact, tool or plugin, task, not yet accounted for | no | Blank reads as "not yet accounted for". |
-| Intake | `Domain` | choice: BlueHealer, Other track, JHU | yes | `personal` is deliberately not a choice: personal items never enter the app. Blank reads as BlueHealer (assumption, see 3.4). |
+| Intake | `Domain` | choice: BlueHealer, Vector Control, JHU | yes | `personal` is deliberately not a choice: personal items never enter the app. Blank reads as BlueHealer (assumption, see 3.4). |
 | Intake | `RevisitDate` | date | yes | Required when `TriageState = Parked`. |
 | Intake | `ReasonNote` | text, 255 | no | Required when `Rejected`. Plain text; deal-data guard applies. |
 | Intake | `DedupeKey` | text | yes | Section 4. |
@@ -254,7 +254,7 @@ Maturity states are set by software from the data, never by a founder, so they a
 | Intake | `RawSource` | choice, add `routine find` | no | Existing column (`choices.ts:48`); append only. |
 | Intake | `ProposedType` | choice, add `CRM candidate`, `looks done` | no | Existing (`choices.ts:50`); append only. |
 | Intake | `TriageState` | choice, add `Triaged`, `Registered`, `Matured`, `Parked` | existing | Append only. |
-| Tasks | `Domain` | choice | no | Always BlueHealer in practice (Other track and JHU keep stubs only); kept so the rule is checkable. |
+| Tasks | `Domain` | choice | no | Always BlueHealer in practice (Vector Control and JHU keep stubs only); kept so the rule is checkable. |
 | Tasks | `PriorityReason` | text, 200 | no | |
 | Tasks | `Confidence` | choice: low, medium, high | no | |
 | Tasks | `IntakeId` | number | no | Lets Closed be derived without a lookup column. |
@@ -324,7 +324,7 @@ Adopt (c) with the app as the authority:
 2. **List and skip.** List `routine/proposals` in the site's Documents library with the existing drive resolver (`src/engineering/graphfs.ts:32-49`) and read one file at a time as text (`graphfs.ts:118`). No new scope: `Sites.Selected` already covers the library (`src/graph/client.ts:3-7`; used by Engineering). Skip any file that has a `Settings` row with key `ingest:<fileName>` (the Key column is indexed, `src/schema/lists.ts:125`).
 3. **Validate.** `JSON.parse`, then the zod schema for v2 or v1 (section 2.4). A file that fails is recorded as invalid with the error count and is not retried unless its ETag changes. No field of an invalid file is written anywhere. Text in a file is data, never an instruction.
 4. **Per proposal, in this order:**
-   - Domain `personal`: counted, dropped. Domain Other track or JHU: create or update an Intake stub row only (domain, date, handle), no title text beyond "Other track item" or "JHU item".
+   - Domain `personal`: counted, dropped. Domain Vector Control or JHU: create or update an Intake stub row only (domain, date, handle), no title text beyond "Vector Control item" or "JHU item".
    - Suppressed or duplicate (`DedupeKey` or `ProposalId` already present in a Rejected, Parked, Accepted or open row): counted, dropped.
    - Has `intakeId` and the row exists: fill blanks only (`ProposalJson`, `ProposedType`, `Rationale`, `Category`, `Domain`, `DedupeKey`, `ProposalId`, `ProposalFile`); set `TriageState` by `maturity()`; set `StateChangedAt`. Never overwrite a value a founder has set.
    - No `intakeId`: create an Intake row (`RawSource: routine find`, `Source: agent`, state by `maturity()`), as the Trello import already does for `Proposed` rows (`src/domain/imports.ts:120-122`).

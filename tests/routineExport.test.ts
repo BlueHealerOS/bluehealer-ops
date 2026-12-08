@@ -57,7 +57,7 @@ describe('routine export v2', () => {
   it('exports open BlueHealer rows with category and domain, and never rows of another domain', () => {
     const e = build({ tasks: [], intake: [
       row({ id: 1, TriageState: 'New', Raw: 'a' }), row({ id: 2, TriageState: 'Triaged', Category: 'contact', Domain: 'BlueHealer' }), row({ id: 3, TriageState: 'Registered', Category: 'task' }),
-      row({ id: 4, TriageState: 'Proposed' }), row({ id: 5, TriageState: 'Proposed', Domain: 'JHU' }), row({ id: 6, TriageState: 'New', Domain: 'Other track', Title: 'SECRET stub' }),
+      row({ id: 4, TriageState: 'Proposed' }), row({ id: 5, TriageState: 'Proposed', Domain: 'JHU' }), row({ id: 6, TriageState: 'New', Domain: 'Vector Control', Title: 'SECRET stub' }),
     ] });
     expect(e.intake.map((i) => [i.id, i.state, i.category, i.domain])).toEqual([[1, 'New', 'not yet accounted for', 'BlueHealer'], [2, 'Triaged', 'contact', 'BlueHealer'], [3, 'Registered', 'task', 'BlueHealer']]);
     expect(JSON.stringify(e)).not.toContain('SECRET');

@@ -10,7 +10,7 @@ import { VERBS } from './quickAdd';
 export const PROPOSAL_TYPES = PROPOSED_TYPE;
 export const CATEGORIES = CATEGORY;
 /** Domains that carry full content (BlueHealer) and domains that carry a stub only. `personal` is not a value: such items never enter the app. */
-export const STUB_DOMAINS = ['Other track', 'JHU'] as const;
+export const STUB_DOMAINS = ['Vector Control', 'JHU'] as const;
 export const CONFIDENCE = CONFIDENCE_LEVELS;
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;

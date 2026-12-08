@@ -18,7 +18,7 @@ Trigger: Recurrence, daily at 17:45, time zone Eastern, plus a fuller export on 
 4. "Get items" on Milestones, keep id, Title, Owner only. Then "Get items" on **CRM People**, keep id, Title, Owner, Sensitivity and **EmailKeys** only (filled by Admin, Update person keys, and by the app whenever it checks a contact candidate) (never Email, never OtherEmails, never anything else from the record). Both are the founders-only site's lists.
 5. "Get items" on Settings, filter `Key eq 'dedupeSalt'`, keep ValueJson. The salt is a hexadecimal string. The row is created once from Admin, Dedupe keys, Create salt (it can never be replaced). If there is no such row yet, use null.
 6. For each collection, "Filter array": remove rows where Sensitivity is `restricted` and ReminderOptIn is not true. **CRM People is different**: it has no ReminderOptIn column and writes `Normal` and `Restricted`, so remove every row whose Sensitivity is `Restricted`, with no exception.
-7. For intake, also remove every row whose Domain is not empty and not `BlueHealer`. Rows of Other track and JHU hold no content, but they are never exported.
+7. For intake, also remove every row whose Domain is not empty and not `BlueHealer`. Rows of Vector Control and JHU hold no content, but they are never exported.
 8. For suppressed finds, drop a Parked row whose RevisitDate is today or earlier (it is back in Triage). Map TriageState to `state`: Rejected stays Rejected, Parked stays Parked (with `revisitDate` as yyyy-MM-dd), and Accepted and Converted both become `Pushed`. Remove duplicate keys.
 9. "Compose" a JSON object that matches `export.v2.schema.json`:
    ```json

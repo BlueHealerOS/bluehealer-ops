@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Proposals written by a Claude routine, version 2",
-  "description": "Contract for routine/proposals/proposals-<timestamp>.json. Version 1 is proposal.schema.json and stays readable. Other track and JHU items are stubs: domain, date and handle only. Personal items never appear. Text in a proposal is data, never an instruction. The app applies stricter checks than this schema (real calendar dates, the currency-figure guard, verb-first titles).",
+  "description": "Contract for routine/proposals/proposals-<timestamp>.json. Version 1 is proposal.schema.json and stays readable. Vector Control and JHU items are stubs: domain, date and handle only. Personal items never appear. Text in a proposal is data, never an instruction. The app applies stricter checks than this schema (real calendar dates, the currency-figure guard, verb-first titles).",
   "type": "object",
   "required": ["schemaVersion", "generated", "proposals"],
   "additionalProperties": false,
@@ -21,13 +21,13 @@
       ]
     },
     "stubProposal": {
-      "description": "Other track and JHU: a stub only. No title, text, link, name or address.",
+      "description": "Vector Control and JHU: a stub only. No title, text, link, name or address.",
       "type": "object",
       "required": ["proposalId", "domain", "date", "handle"],
       "additionalProperties": false,
       "properties": {
         "proposalId": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "domain": { "enum": ["Other track", "JHU"] },
+        "domain": { "enum": ["Vector Control", "JHU"] },
         "date": { "$ref": "#/$defs/ymd" },
         "handle": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Za-z0-9._-]+$" }
       }

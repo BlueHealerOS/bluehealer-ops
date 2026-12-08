@@ -33,7 +33,7 @@ const STUB = { proposalId: 'run-1#s1', domain: 'JHU', date: '2026-12-03', handle
 describe('proposal contract v2: accepted items', () => {
   it.each([
     ['a complete task', COMPLETE], ['a minimal task', full()], ['a CRM candidate', CANDIDATE], ['a looks-done find', LOOKS_DONE],
-    ['a Other track stub', { ...STUB, domain: 'Other track' }], ['a JHU stub', STUB],
+    ['a Vector Control stub', { ...STUB, domain: 'Vector Control' }], ['a JHU stub', STUB],
   ])('%s passes both the JSON Schema and the app', (_n, p) => {
     expect(v2Schema(file2(p)), JSON.stringify(v2Schema.errors)).toBe(true);
     const r = parse(file2(p));
