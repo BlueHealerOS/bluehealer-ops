@@ -1,3 +1,4 @@
+import { TasksSubbar } from './shell/TasksSubbar';
 import { useEffect, useRef, useState } from 'react';
 import { useOps } from './ctx';
 import { useItems, useLookup, useNow, useWrite } from './data';
@@ -63,6 +64,7 @@ export function TriagePage() {
   const items = (q.data ?? []).filter((i) => isTriageOpen(i, today)).sort((a, b) => (b.ReceivedAt ?? '').localeCompare(a.ReceivedAt ?? ''));
   return (
     <section aria-labelledby="tri-h" className="space-y-3">
+      <TasksSubbar />
       <h1 id="tri-h" className="text-[1.75rem] md:text-display">Triage</h1>
       <p className="text-sm text-ink-muted">Accept, edit then accept, change the type, or reject. Nothing becomes active without your action.</p>
       <FunnelStrip />

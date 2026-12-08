@@ -77,8 +77,8 @@ test.describe('tasks', () => {
     await page.goto('./#/tasks/list');
     await page.getByText('Filters').click();
     await page.getByRole('group', { name: 'Priority' }).getByText('P0', { exact: true }).click();
-    await expect(page.getByText('Prepare benchtop summary')).toBeVisible();
-    await expect(page.getByText('Send fictional follow-up')).toHaveCount(0);
+    await expect(page.locator('main').getByText('Prepare benchtop summary')).toBeVisible();
+    await expect(page.locator('main').getByText('Send fictional follow-up')).toHaveCount(0);
     expect(page.url()).toContain('priority=P0');
     expect(page.url()).not.toContain('benchtop');
   });

@@ -10,7 +10,7 @@ test('a contact candidate becomes an outreach task, and closing it offers a pref
   const intakeId = env.fake.seed('Intake', { Title: 'Possible new contact', RawSource: 'routine find', TriageState: 'Proposed', ProposedType: 'CRM candidate', ProposalJson: JSON.stringify(proposal), ReceivedAt: new Date().toISOString(), Sensitivity: 'normal' });
 
   await page.goto('./#/triage');
-  const card = page.getByRole('listitem').filter({ hasText: 'Possible new contact' });
+  const card = page.locator('main').getByRole('listitem').filter({ hasText: 'Possible new contact' });
   await expect(card).toContainText('Avery Placeholder');
   await expect(card).not.toContainText('avery.placeholder@example.com'); // the address is not shown on the card
   await card.getByRole('button', { name: 'Accept as outreach task' }).click();
