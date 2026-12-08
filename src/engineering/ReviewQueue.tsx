@@ -50,7 +50,7 @@ export function ReviewQueue({ items, fs, selectedId, onSelect, reload, children 
                 <input type="checkbox" className="mt-1 h-5 w-5" checked={it.checked} disabled={!fs.writable} aria-label={`Seen: ${it.id} ${it.title}`}
                   onChange={(e) => void run(setChecked(fs, it, e.target.checked))} />
                 <button className="min-w-0 flex-1 text-left" aria-expanded={open} onClick={() => onSelect(it.id)}>
-                  <span className="block text-xs text-ink-muted">{it.id}{it.anchor.part ? ` on ${it.anchor.part}` : it.anchor.trace_id ? ` on ${it.anchor.trace_id}` : ''}</span>
+                  <span className="block text-xs text-ink-muted">{it.id}{it.anchor.part ? ` on ${it.anchor.part}` : ''}{it.anchor.trace_id ? `${it.anchor.part ? ' · ' : ' on '}${it.anchor.trace_id}` : ''}</span>
                   <span className="block text-sm font-semibold">{it.title}</span>
                 </button>
                 <span className={CHIP[it.status]}>{STATUS_LABEL[it.status]}</span>

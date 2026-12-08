@@ -51,3 +51,14 @@ describe('review writes follow the rev rule', () => {
     expect(nextId([])).toBe('R-0001');
   });
 });
+
+describe('a model pin can name the requirement it is about', () => {
+  it('saves trace_id on a model anchor and reads it back', async () => {
+    const fs = fixtureFS();
+    const r = await createReview(fs, { title: 'Pin on a requirement', text: 'Check this.', anchor: { type: 'model', file: 'models/bracket.glb', part: 'bracket-arm', point: [1, 2, 3], camera: null, trace_id: 'DEMO-DI-001' } });
+    expect(r.ok).toBe(true);
+    const b = await loadBundle(fs);
+    expect(b.problems).toEqual([]);
+    expect(b.reviews.find((x) => x.title === 'Pin on a requirement')?.anchor.trace_id).toBe('DEMO-DI-001');
+  });
+});

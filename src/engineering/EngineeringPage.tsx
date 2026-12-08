@@ -3,6 +3,7 @@ import { useEngineering } from './session';
 import { ReviewPage } from './ReviewPage';
 import { HomePage } from './HomePage';
 import { TracePage } from './TracePage';
+import { PartsPage } from './PartsPage';
 import { useHashRoute } from '../ui/router';
 import { ENGINEERING_SECTIONS } from '../ui/nav';
 
@@ -11,8 +12,8 @@ const TraceGraph = lazy(() => import('./TraceGraph'));
 export function EngineeringPage() {
   const s = useEngineering();
   const { segments } = useHashRoute();
-  const section = (['home', 'trace', 'graph', 'review'] as const).find((k) => k === segments[1]) ?? 'home';
-  const TITLE = { home: 'Home', trace: 'Trace', graph: 'Trace graph', review: 'Review' } as const;
+  const section = (['home', 'trace', 'parts', 'graph', 'review'] as const).find((k) => k === segments[1]) ?? 'home';
+  const TITLE = { home: 'Home', trace: 'Trace', parts: 'Parts', graph: 'Trace graph', review: 'Review' } as const;
   const fallback = useRef<HTMLInputElement>(null);
 
   const cloud = s.source === 'cloud';
@@ -86,6 +87,7 @@ export function EngineeringPage() {
       )}
       {s.bundle && s.fs && section === 'home' && <HomePage bundle={s.bundle} />}
       {s.bundle && s.fs && section === 'trace' && <TracePage session={s} bundle={s.bundle} />}
+      {s.bundle && s.fs && section === 'parts' && <PartsPage bundle={s.bundle} />}
       {s.bundle && s.fs && section === 'review' && <ReviewPage session={s} bundle={s.bundle} />}
       {s.bundle && s.fs && section === 'graph' && <Suspense fallback={<p role="status" className="text-sm text-ink-muted">Loading the graph...</p>}><TraceGraph bundle={s.bundle} /></Suspense>}
     </section>

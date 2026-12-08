@@ -179,6 +179,9 @@ test.describe('engineering shell, home and trace', () => {
     await page.getByRole('button', { name: 'Open bundle folder' }).click();
     await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
     await expect(page.getByText('trace items,')).toBeVisible();
+    await page.getByRole('link', { name: 'Parts', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Parts', exact: false }).first()).toBeVisible();
+    await expect(page.getByText('This bundle has no part items.')).toBeVisible();
     await page.getByRole('link', { name: 'Trace', exact: true }).click();
     await expect(page).toHaveURL(/#\/engineering\/trace$/);
     await page.locator('ul a[href*="item="]').first().click();
