@@ -2,7 +2,7 @@
 import re
 from .canonicalize_url import canonicalize, source_type
 
-SUBJECT = re.compile(r"^\s*(?:(?:fw|fwd|re)\s*:\s*)*(?:\[INTAKE\]\s*)?(?:\[(BH|VC|JHU|ME|EA|OPSCALING|APPLICATION|AUTO)\s*\]\s*)?(?:\[(?:BH|VC|JHU|ME|EA|OPSCALING|APPLICATION|AUTO)\s*\]\s*)*(.*)$", re.I | re.S)
+SUBJECT = re.compile(r"^\s*(?:(?:fw|fwd|re)\s*:\s*)*(?:\[INTAKE\]\s*)?(?:\[(BH|JHU|ME|EA|OPSCALING|APPLICATION|AUTO)\s*\]\s*)?(?:\[(?:BH|JHU|ME|EA|OPSCALING|APPLICATION|AUTO)\s*\]\s*)*(.*)$", re.I | re.S)
 KEYS = ("URL", "TEXT", "NOTE", "DOMAIN", "SUBMITTER", "TIMESTAMP")
 URL_RE = re.compile(r"https?://[^\s<>\"']+")
 
@@ -28,7 +28,7 @@ def parse(msg: dict) -> dict:
     blk = parse_body(msg.get("body", ""))
     if tag is None and blk.get("DOMAIN"):
         d = blk["DOMAIN"].upper()
-        tag = d if d in ("BH", "VC", "JHU", "ME", "EA", "OPSCALING", "APPLICATION", "AUTO") else None
+        tag = d if d in ("BH", "JHU", "ME", "EA", "OPSCALING", "APPLICATION", "AUTO") else None
     url = blk.get("URL") or None
     if not url:
         m = URL_RE.search(msg.get("body", ""))
