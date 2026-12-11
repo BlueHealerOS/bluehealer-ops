@@ -7,7 +7,7 @@ import { etToday } from '../domain/time';
 import { isTriageOpen } from '../domain/lifecycle';
 import type { IntakeItem } from '../domain/types';
 import { Icon } from './icons';
-import { CRM_SECTIONS, ENGINEERING_SECTIONS, TRIAGE_OPEN_FILTER, sidebarWorkspace } from './nav';
+import { COMPANY_SECTIONS, CRM_SECTIONS, ENGINEERING_SECTIONS, TRIAGE_OPEN_FILTER, sidebarWorkspace } from './nav';
 import { useHashRoute } from './router';
 import { TOPBAR_H } from './TopBar';
 import { useEngineering } from '../engineering/session';
@@ -47,6 +47,22 @@ function CrmSections() {
           <li key={k}><a className="nav-link" aria-label={label} href={`#/crm/${k}`} aria-current={segments[0] === 'crm' && tab === k ? 'page' : undefined}><Icon name={icon} /><span className="sb-label">{label}</span></a></li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function CompanySections() {
+  const { segments } = useHashRoute();
+  const section = segments[1] ?? 'home';
+  return (
+    <div>
+      <h2 className={`${SH} sb-hide`}>Company</h2>
+      <ul className="space-y-0.5">
+        {COMPANY_SECTIONS.map(([k, label, icon]) => (
+          <li key={k}><a className="nav-link" aria-label={label} href={`#/company/${k}`} aria-current={segments[0] === 'company' && section === k ? 'page' : undefined}><Icon name={icon} /><span className="sb-label">{label}</span></a></li>
+        ))}
+      </ul>
+      <p className="sb-hide mt-3 px-3 text-xs text-ink-muted">Read only. Sample data.</p>
     </div>
   );
 }
@@ -92,6 +108,7 @@ export function Sidebar() {
       <nav aria-label="Main" className="flex flex-1 flex-col gap-4">
         {ws === 'crm' && <CrmSections />}
         {ws === 'engineering' && <EngineeringSections />}
+        {ws === 'company' && <CompanySections />}
         <ul className="mt-auto">
           <li>
             <a className="nav-link" aria-label="Settings" href="#/settings" aria-current={page === 'settings' || page === 'admin' ? 'page' : undefined}><Icon name="settings" /><span className="sb-label">Settings</span></a>

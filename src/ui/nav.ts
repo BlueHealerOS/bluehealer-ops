@@ -1,4 +1,5 @@
 import type { Task } from '../domain/types';
+import { companyEnabled } from '../company/flag';
 
 /** Queues are filtered work lists (sidebar). Layouts are ways to see all open tasks (segmented control). */
 export const QUEUES = [
@@ -16,11 +17,13 @@ export const SECTIONS = [
   ['tasks/meetings', 'Meetings', 'meetings', 'meetings'],
 ] as const;
 
-export type Workspace = 'tasks' | 'engineering' | 'crm';
+export type Workspace = 'tasks' | 'engineering' | 'crm' | 'company';
 export const WORKSPACES: readonly (readonly [Workspace, string, string])[] = [
   ['tasks', 'Tasks', '#/tasks/today'],
   ['engineering', 'Engineering', '#/engineering/home'],
   ['crm', 'CRM', '#/crm/today'],
+  // Behind a build flag, off by default (VITE_COMPANY_VIEW=1).
+  ...(companyEnabled ? [['company', 'Company', '#/company/home'] as const] : []),
 ];
 /** The first entry of the workspace menu: the Home page (summary of everything that needs a founder). */
 export const HOME_ITEM = ['#/home', 'Home'] as const;
@@ -35,10 +38,13 @@ export const ENGINEERING_SECTIONS = [['home', 'Home', 'today'], ['trace', 'Trace
 /** CRM sections (sidebar on desktop, a row of links on a phone). */
 export const CRM_SECTIONS = [['today', 'Today', 'today'], ['people', 'People', 'people'], ['organizations', 'Organizations', 'building'], ['attention', 'Needs attention', 'attention'], ['export', 'Export', 'list']] as const;
 
+/** Company sections (sidebar on desktop). Read-only; sample data until a source is chosen. */
+export const COMPANY_SECTIONS = [['home', 'Home', 'today'], ['current', 'Domain CURRENT', 'list'], ['commissions', 'Commissions', 'building']] as const;
+
 /** Workspace whose tab is highlighted. Settings and Admin belong to none. */
 export const activeWorkspace = (segments: string[]): Workspace | null => {
   const a = segments[0] ?? 'tasks';
-  if (a === 'engineering' || a === 'crm') return a;
+  if (a === 'engineering' || a === 'crm' || (a === 'company' && companyEnabled)) return a;
   return a === 'tasks' ? 'tasks' : null;
 };
 /** Workspace whose sections the sidebar shows. */
