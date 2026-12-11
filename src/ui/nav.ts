@@ -7,7 +7,7 @@ export const QUEUES = [
 ] as const;
 export type QueueKey = (typeof QUEUES)[number][0];
 
-export const LAYOUTS = [['board', 'Board', 'board'], ['status', 'Status', 'waiting'], ['workstreams', 'Workstreams', 'view'], ['list', 'Task List', 'list'], ['milestones', 'Milestones', 'milestones'], ['calendar', 'Calendar', 'calendar']] as const;
+export const LAYOUTS = [['board', 'Board', 'board'], ['status', 'Status', 'waiting'], ['workstreams', 'Workstreams', 'view'], ['list', 'List', 'list'], ['milestones', 'Milestones', 'milestones'], ['calendar', 'Calendar', 'calendar']] as const;
 
 /** Sections of the Tasks workspace beyond the queues. Routes live under #/tasks/. */
 export const SECTIONS = [
@@ -22,6 +22,8 @@ export const WORKSPACES: readonly (readonly [Workspace, string, string])[] = [
   ['engineering', 'Engineering', '#/engineering/home'],
   ['crm', 'CRM', '#/crm/today'],
 ];
+/** The first entry of the workspace menu: the Home page (summary of everything that needs a founder). */
+export const HOME_ITEM = ['#/home', 'Home'] as const;
 /** The More menu: sections that are not workspaces of their own. */
 export const MORE_ITEMS = [
   ['#/tasks/milestones', 'Milestones'],
