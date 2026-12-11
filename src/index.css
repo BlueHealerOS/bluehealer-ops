@@ -23,9 +23,11 @@ h1, h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.
 .kbd { @apply rounded border border-hairline bg-canvas px-1.5 text-xs text-ink-muted; font-family: var(--font-sans); }
 
 /* Segmented control (layouts) */
-.seg { @apply inline-flex rounded-control border border-hairline bg-surface p-0.5; }
+.seg { @apply inline-flex flex-wrap rounded-control border border-hairline bg-surface p-0.5; }
 .seg a { @apply inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-sm font-medium text-ink-muted hover:text-ink; min-height: 36px; }
 .seg a[aria-current="page"] { @apply bg-primary-strong text-white; }
+.seg button { @apply inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-sm font-medium text-ink-muted hover:text-ink; min-height: 36px; }
+.seg button[aria-pressed="true"] { @apply bg-primary-strong text-white hover:text-white; }
 
 /* Sidebar and tab bar links */
 .nav-link { @apply flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium text-ink hover:bg-primary-soft/20; min-height: 40px; }
