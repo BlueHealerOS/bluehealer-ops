@@ -22,14 +22,12 @@ test.describe('desktop shell', () => {
     await setup(page);
     await page.goto('./#/tasks/today');
     const layouts = page.getByRole('navigation', { name: 'Task layouts' });
-    for (const name of ['Board', 'Status', 'Workstreams', 'Task List', 'Milestones', 'Calendar']) await expect(layouts.getByRole('link', { name })).toBeVisible();
+    for (const name of ['Board', 'Status', 'Workstreams', 'List', 'Milestones', 'Calendar']) await expect(layouts.getByRole('link', { name })).toBeVisible();
     await expect(layouts.getByRole('link', { name: 'Board', exact: true })).toHaveCount(1);
     const box = (await layouts.boundingBox())!;
     expect(box.y).toBeGreaterThan(900 - 120); // floats at the bottom
     expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(120); // and near the centre
-    await page.getByRole('button', { name: 'Views' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Overdue' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Views' })).toHaveCount(0); // saved views are not a second menu
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0); // no sidebar in Tasks
     // side rails are open by default, collapse to a slim strip and remember their state
     await expect(page.getByRole('complementary', { name: 'Intake triage', exact: true })).toBeVisible();
@@ -49,7 +47,7 @@ test.describe('desktop shell', () => {
     await page.goto('./#/tasks/milestones');
     const menu = page.getByRole('banner').getByRole('button', { name: /workspaces/i });
     await expect(menu.getByRole('img', { name: 'BlueHealer' })).toBeVisible();
-    await expect(menu).toContainText('Task manager');
+    await expect(menu).toContainText('Task Manager');
     await expect(page.getByRole('banner')).not.toContainText('ORTHOVASCULAR'); // the tagline is not in the logo
     await expect(page.getByRole('navigation', { name: 'Task layouts' }).getByRole('link', { name: 'Milestones' })).toHaveAttribute('aria-current', 'page');
     await page.goto('./#/tasks/triage');
@@ -62,9 +60,9 @@ test.describe('desktop shell', () => {
     await page.goto('./#/tasks/today');
     await expect(page.getByRole('button', { name: 'Quick add' })).toHaveCount(0);
     const menu = page.getByRole('banner').getByRole('button', { name: /workspaces/i });
-    await expect(menu).toContainText('Task manager');
+    await expect(menu).toContainText('Task Manager');
     await menu.click();
-    for (const name of ['Tasks', 'Engineering', 'CRM', 'Milestones', 'Triage', 'Meetings', 'Settings']) await expect(page.getByRole('menuitem', { name })).toBeVisible();
+    for (const name of ['Home', 'Tasks', 'Engineering', 'CRM', 'Milestones', 'Triage', 'Meetings', 'Settings']) await expect(page.getByRole('menuitem', { name })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(menu).toBeFocused();
@@ -78,6 +76,21 @@ test.describe('desktop shell', () => {
     await page.getByRole('menuitem', { name: 'Engineering' }).click();
     await expect(page).toHaveURL(/#\/engineering\/home$/);
     for (const name of ['Home', 'Trace', 'Parts', 'Compare', 'Review', 'Trace graph']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  });
+
+  test('Home shows the summary tiles and is reached from the workspace menu', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setup(page);
+    await page.goto('./#/tasks/board');
+    await page.getByRole('banner').getByRole('button', { name: /workspaces/i }).click();
+    await page.getByRole('menuitem', { name: 'Home', exact: true }).click();
+    await expect(page).toHaveURL(/#\/home$/);
+    await expect(page.getByRole('heading', { name: 'Hello, Santiago' })).toBeVisible();
+    for (const name of ["Today's plan", 'Overdue tasks', 'Intake to triage', 'Milestones at risk']) await expect(page.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
+    await expect(page.getByRole('banner')).toContainText('Home');
+    await expect(page.getByRole('button', { name: /^Quick notes/ })).toBeVisible(); // on every screen, not only Tasks
+    await page.goto('./#/crm/today');
+    await expect(page.getByRole('button', { name: /^Quick notes/ })).toBeVisible();
   });
 
   test('every earlier route redirects to its place in the workspaces', async ({ page }) => {

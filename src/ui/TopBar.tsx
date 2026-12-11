@@ -3,9 +3,9 @@ import { AvatarMenu } from './AvatarMenu';
 import { Icon } from './icons';
 import { MenuButton } from './MenuButton';
 import { NotificationBell } from './Notifications';
-import { MORE_ITEMS, WORKSPACES, activeWorkspace } from './nav';
+import { HOME_ITEM, MORE_ITEMS, WORKSPACES, activeWorkspace } from './nav';
 
-const MENU_ITEMS = [...WORKSPACES.map(([, label, href]) => [href, label] as const), ...MORE_ITEMS] as const;
+const MENU_ITEMS = [HOME_ITEM, ...WORKSPACES.map(([, label, href]) => [href, label] as const), ...MORE_ITEMS] as const;
 import { useHashRoute } from './router';
 import wordmark from '../assets/brand/wordmark-notag-dark.svg';
 import marque from '../assets/brand/marque.svg';
@@ -16,7 +16,7 @@ export function TopBar() {
   const { search, setSearch } = useOps();
   const { segments } = useHashRoute();
   const ws = activeWorkspace(segments);
-  const wsName = ws === 'tasks' ? 'Task manager' : WORKSPACES.find(([k]) => k === ws)?.[1] ?? 'Workspace';
+  const wsName = segments[0] === 'home' ? 'Home' : ws === 'tasks' ? 'Task Manager' : WORKSPACES.find(([k]) => k === ws)?.[1] ?? 'Workspace';
   return (
     <header className="sticky top-0 z-20 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)]">
       <div className="flex flex-nowrap items-center gap-2 px-3 py-2 md:px-6">

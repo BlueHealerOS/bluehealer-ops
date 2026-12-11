@@ -13,6 +13,7 @@ import { SettingsPage } from './ui/SettingsPage';
 import { AdminPage } from './ui/AdminPage';
 import { MilestonesPage } from './ui/MilestonesPage';
 import { CrmWorkspace } from './crm/ui/CrmWorkspace';
+import { HomePage } from './ui/HomePage';
 import { TriagePage } from './ui/TriagePage';
 import { MeetingsPage } from './ui/MeetingsPage';
 import { TaskDrawer } from './ui/TaskDrawer';
@@ -101,7 +102,7 @@ function Authed({ store, account, signOut }: { store: OpsStore; account: Account
       <BoardRoot>
       <EngineeringProvider active={page === 'engineering'}>
         <Shell>
-          {page === 'dev' && GraphSpikePage ? <Suspense fallback={null}><GraphSpikePage /></Suspense> : page === 'settings' ? <SettingsPage /> : page === 'admin' ? <AdminPage /> : page === 'engineering' ? <EngineeringPage /> : page === 'crm' ? <CrmWorkspace />
+          {page === 'dev' && GraphSpikePage ? <Suspense fallback={null}><GraphSpikePage /></Suspense> : page === 'home' ? <HomePage /> : page === 'settings' ? <SettingsPage /> : page === 'admin' ? <AdminPage /> : page === 'engineering' ? <EngineeringPage /> : page === 'crm' ? <CrmWorkspace />
             : page === 'tasks' && view === 'milestones' ? <MilestonesPage /> : page === 'tasks' && view === 'triage' ? <TriagePage /> : page === 'tasks' && view === 'meetings' ? <MeetingsPage /> : <TasksPage />}
         </Shell>
       </EngineeringProvider>

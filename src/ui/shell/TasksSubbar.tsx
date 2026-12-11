@@ -1,12 +1,6 @@
-import { DEFAULT_VIEWS } from '../../domain/filters';
 import { Icon } from '../icons';
-import { MenuButton } from '../MenuButton';
-import { LAYOUTS, QUEUES } from '../nav';
+import { LAYOUTS } from '../nav';
 import { useHashRoute } from '../router';
-
-/** Saved views that duplicate a layout or queue are not listed twice. */
-const LISTED = new Set([...LAYOUTS.map((l) => `/tasks/${l[0]}`), ...QUEUES.map((q) => `/tasks/${q[0]}`)]);
-const SAVED = DEFAULT_VIEWS.filter((v) => !LISTED.has(v.path)).map((v) => [`#${v.path}`, v.name] as const);
 
 /**
  * The view tabs of Tasks, floating at the bottom centre (docs/PLAN-v2.md section 3). Triage and Meetings moved to the side rail and the workspace menu.
@@ -24,7 +18,6 @@ export function TasksSubbar() {
           <a key={k} href={`#/tasks/${k}`} aria-current={section(k)}><Icon name={icon} className="h-4 w-4" />{label}</a>
         ))}
       </nav>
-      <MenuButton label="Views" items={SAVED} className="btn" up><Icon name="view" className="h-4 w-4" />Views</MenuButton>
     </div>
   );
 }
