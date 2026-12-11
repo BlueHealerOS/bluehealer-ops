@@ -5,7 +5,7 @@ import { TYPE_LABEL } from './status';
 
 const COLUMN: Record<TraceType, number> = { user_need: 0, design_input: 1, design_output: 2, verification: 3, validation: 3, risk: 3, risk_control: 3, assumption: 4, glossary: 5, part: 2, constraint: 3 };
 const COLUMN_LABEL = ['User needs', 'Design inputs', 'Design outputs', 'Verification', 'Assumptions', 'Glossary'];
-const GAP_LABEL = { no_verification: 'No verification', no_design_output: 'No design output', no_design_input: 'No design input', part_unmapped: 'Part not linked to a design output', constraint_unmapped: 'Constraint not linked to a design input', constraint_violated: 'Constraint violated (register)' } as const;
+const GAP_LABEL = { no_verification: 'No verification', no_design_output: 'No design output', no_design_input: 'No design input', part_unmapped: 'Part not linked to a design output', constraint_unmapped: 'Constraint not linked to a design input', constraint_violated: 'Constraint violated (register)', hazard_unestimated: 'Hazard has no severity or probability' } as const;
 const token = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
 /** Everything upstream and downstream of one item, following the links of the graph. */

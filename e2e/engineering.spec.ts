@@ -199,3 +199,44 @@ test.describe('engineering shell, home and trace', () => {
     await page.goto('about:blank');
   });
 });
+
+test.describe('engineering risk page', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('the matrix counts hazards on the plan scale, a cell filters, a hazard shows what bears on it', async ({ page }) => {
+    await setup(page);
+    await localSource(page);
+    await page.goto('./#/engineering/home');
+    const tree = readTree();
+    const text = (path: string) => Buffer.from(tree.find((f) => f.path === path)!.b64, 'base64').toString('utf8');
+    const g = JSON.parse(text('graph.json'));
+    const md = (id: string, extra: string, links = '') => `---\nid: ${id}\ntype: risk\ntitle: ${id} title\nlinks: [${links}]\nstatus: draft\n${extra}---\nFictional hazard.\n`;
+    const est = (s: string, p: string) => `severity: '${s}'\nprobability: '${p}'\nattribution: 'Device/Procedure'\n`;
+    const extra: Record<string, string> = {
+      'trace/demo-h-m1.md': md('DEMO-H-M1', est('Catastrophic', 'Occasional'), 'DEMO-DI-001'),
+      'trace/demo-h-t1.md': md('DEMO-H-T1', est('Critical', 'Remote')),
+      'trace/demo-h-s1.md': md('DEMO-H-S1', est('Minor', 'Improbable')),
+      'trace/demo-h-u1.md': md('DEMO-H-U1', ''),
+    };
+    for (const id of ['DEMO-H-M1', 'DEMO-H-T1', 'DEMO-H-S1', 'DEMO-H-U1']) g.nodes.push({ id, type: 'risk', title: id + ' title', file: `trace/${id.toLowerCase()}.md` });
+    const files = tree.filter((f) => f.path !== 'graph.json').concat([{ path: 'graph.json', b64: Buffer.from(JSON.stringify(g)).toString('base64') }],
+      Object.entries(extra).map(([path, t]) => ({ path, b64: Buffer.from(t).toString('base64') })));
+    await installFolder(page, files);
+    await page.getByRole('button', { name: 'Open bundle folder' }).click();
+    await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+    await page.getByRole('link', { name: 'Risk', exact: true }).click();
+    await expect(page).toHaveURL(/#\/engineering\/risk$/);
+    await expect(page.getByRole('heading', { name: 'Risk matrix' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Catastrophic, Occasional: 1 hazards, Unacceptable' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Critical, Remote: 1 hazards, ALARP' })).toBeEnabled();
+    await expect(page.getByText('1 not estimated')).toBeVisible();
+    await page.getByRole('button', { name: 'Catastrophic, Occasional: 1 hazards, Unacceptable' }).click();
+    await expect(page.getByRole('link', { name: /DEMO-H-M1/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /DEMO-H-T1/ })).toHaveCount(0);
+    await page.getByRole('link', { name: /DEMO-H-M1/ }).click();
+    await expect(page.getByRole('heading', { name: /DEMO-H-M1: / })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Design inputs it cites' })).toBeVisible();
+    await expect(page.getByText('No risk control is linked yet.')).toBeVisible();
+    await page.goto('about:blank');
+  });
+});

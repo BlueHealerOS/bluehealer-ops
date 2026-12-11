@@ -5,7 +5,7 @@ export type Evidence = 'gap' | 'attention' | 'ok';
 
 export const GAP_TEXT: Record<Graph['gaps'][number]['reason'], string> = {
   no_verification: 'No verification', no_design_output: 'No design output', no_design_input: 'No design input',
-  part_unmapped: 'Part not linked to a design output', constraint_unmapped: 'Constraint not linked to a design input', constraint_violated: 'Constraint violated in the register',
+  part_unmapped: 'Part not linked to a design output', constraint_unmapped: 'Constraint not linked to a design input', constraint_violated: 'Constraint violated in the register', hazard_unestimated: 'Hazard has no severity or probability',
 };
 
 export function gapMap(bundle: Bundle): Map<string, Graph['gaps'][number]['reason']> {

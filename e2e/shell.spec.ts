@@ -75,7 +75,7 @@ test.describe('desktop shell', () => {
     await menu.click();
     await page.getByRole('menuitem', { name: 'Engineering' }).click();
     await expect(page).toHaveURL(/#\/engineering\/home$/);
-    for (const name of ['Home', 'Trace', 'Parts', 'Compare', 'Review', 'Trace graph']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+    for (const name of ['Home', 'Trace', 'Parts', 'Risk', 'Compare', 'Review', 'Trace graph']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   });
 
   test('Home shows the summary tiles and is reached from the workspace menu', async ({ page }) => {

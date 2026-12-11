@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "graph/0.3",
+  "$id": "graph/0.4",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -89,7 +89,8 @@
               "no_design_input",
               "part_unmapped",
               "constraint_unmapped",
-              "constraint_violated"
+              "constraint_violated",
+              "hazard_unestimated"
             ]
           }
         }
