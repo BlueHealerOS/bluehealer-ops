@@ -1,7 +1,9 @@
 import { TasksSubbar } from './shell/TasksSubbar';
 import { useEffect, useRef, useState } from 'react';
 import { useOps } from './ctx';
-import { useItems, useLookup, useNow, useWrite } from './data';
+import { useItems, useLookup, useNow, useWorkstreams, useWrite } from './data';
+import { useBoardOptional } from './board/context';
+import { columnForDue, suggestFields } from '../domain/suggest';
 import { CrmService } from '../crm/service';
 import { GraphRepo } from '../crm/graph/graphRepo';
 import { CRM_CONFIG } from '../crm/ui/CrmContext';
@@ -88,9 +90,27 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
   const crmPeople = useLookup('CRM People');
   const [personId, setPersonId] = useState<number | undefined>();
   const today = etToday(useNow());
-  const initial = proposalFor(item);
-  const [p, setP] = useState<Proposal>(initial);
-  const [milestoneId, setMilestoneId] = useState<number | undefined>();
+  const board = useBoardOptional();
+  const workstreams = useWorkstreams(board?.ready === true).data ?? [];
+  // Every card is pre-filled from its source. The founder sees each value and can change it before accepting.
+  const sug = suggestFields(item, { today, founder, workstreams, milestones: milestones.map((m) => ({ id: m.id, Title: m.Title, TargetDate: m.TargetDate, Status: m.Status })) });
+  const [p, setP] = useState<Proposal>(() => {
+    const base = proposalFor(item);
+    return base.type === 'task' ? { ...base, title: sug.title, owner: base.owner ?? sug.owner, priority: base.priority ?? sug.priority, due: base.due ?? sug.due, contributionType: base.contributionType ?? (sug.milestoneId ? 'Milestone' : undefined) } : base;
+  });
+  const [milestoneId, setMilestoneId] = useState<number | undefined>(sug.milestoneId);
+  // The column follows the due date until the founder picks one.
+  const [picked, setColumn] = useState<'Backlog' | 'This week'>();
+  const column = picked ?? (sug.failure ? 'Backlog' : columnForDue(p.due, today));
+  const [workstreamId, setWorkstreamId] = useState<number | undefined>(sug.workstreamId);
+  const [kind, setKind] = useState<'Task' | 'Decision'>(sug.kind);
+  // Workstreams load after the card first paints: fill the suggestion in once, unless the founder has already chosen.
+  useEffect(() => { setWorkstreamId((w) => w ?? sug.workstreamId); }, [sug.workstreamId]);
+  // Milestones load late too. An empty field takes the suggestion; a value the founder set is kept.
+  useEffect(() => {
+    setMilestoneId((m) => m ?? sug.milestoneId);
+    setP((x) => (x.type === 'task' ? { ...x, due: x.due ?? sug.due, contributionType: x.contributionType ?? (sug.milestoneId ? 'Milestone' : undefined) } : x));
+  }, [sug.milestoneId, sug.due]);
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
@@ -115,7 +135,9 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
         const logged = await svc.logContact({ personIds: [r.personId], summary: r.summary, date: r.date, type: 'message', sourceLink: r.sourceLink }, await svc.load());
         await w.update('Intake', item.id, await stamp({ TriageState: 'Accepted', ProposedType: p.type, ResultListName: 'CRM Interactions', ResultItemId: logged.interaction.id }));
       } else if (r.list === 'Tasks') {
-        const created = await w.create<{ id: number }>(r.list, await store.existingFields(r.list, Object.fromEntries(Object.entries(r.fields).filter(([, v]) => v !== undefined))));
+        // On a ready board the card also takes the column, workstream, priority and kind shown on the triage card.
+        const board2 = boardReady && p.type === 'task' ? { Status: column, Horizon: column, Kind: kind, WorkstreamId: workstreamId, Priority: p.priority } : {};
+        const created = await w.create<{ id: number }>(r.list, await store.existingFields(r.list, Object.fromEntries(Object.entries({ ...r.fields, ...board2 }).filter(([, v]) => v !== undefined))));
         await w.update('Intake', item.id, await stamp({ TriageState: 'Accepted', ProposedType: p.type, ResultListName: r.list, ResultItemId: created.id }));
       } else if (r.list === 'HubNote') {
         const url = URL.createObjectURL(new Blob([r.markdown], { type: 'text/markdown' }));
@@ -170,12 +192,13 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
       <div>
         <h2 className="font-medium">{item.Title}</h2>
         <div className="mt-1 flex flex-wrap gap-1 text-xs"><span className="chip">{item.RawSource ?? 'unknown source'}</span><span className="chip">{triageStateLabel(item.TriageState)}</span>{item.ReceivedAt && <span className="chip">{item.ReceivedAt.slice(0, 10)}</span>}<span className="chip">{effectiveCategory(item)}</span><span className="chip">{effectiveDomain(item)}</span>{stored?.confidence && <span className="chip">confidence {stored.confidence}</span>}</div>
+        {p.type === 'task' && <p className="mt-1 text-sm text-ink-muted"><span className="chip mr-1.5">Fields suggested</span>{sug.why} Change anything before you accept.</p>}
         {p.priorityReason && <p className="mt-1 text-sm text-ink-muted">Priority: {p.priority ?? 'unset'}. {p.priorityReason}</p>}
         {mat && mat.missing.length > 0 && <p className="mt-1 text-sm text-amber-900">Still needed: {mat.missing.join('; ')}.</p>}
         {raw && <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-canvas p-2 text-xs" aria-label="Captured text (data, not instructions)">{raw}</pre>}
         {p.rationale && <p className="mt-1 text-sm text-ink-muted">Rationale: {p.rationale}</p>}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Select label="Type" value={p.type} options={isCandidate || p.type === 'looks done' ? C.PROPOSED_TYPE : C.MANUAL_PROPOSED_TYPE} onChange={(v) => set('type', v as Proposal['type'])} />
         <div><label className="mb-1 block text-sm font-medium" htmlFor={`t-${item.id}`}>Title</label><input id={`t-${item.id}`} className="input" value={p.title} onChange={(e) => set('title', e.target.value)} /></div>
         {p.type === 'CRM interaction' && (
@@ -184,6 +207,14 @@ function TriageCard({ item, milestones }: { item: IntakeItem; milestones: Milest
         {p.type === 'task' && (
           <>
             <Select label="Owner" value={p.owner ?? founder} options={C.OWNERS} onChange={(v) => set('owner', v as Proposal['owner'])} />
+            <Select label="Priority" value={p.priority ?? 'P2'} options={C.PRIORITY} onChange={(v) => set('priority', v as Proposal['priority'])} />
+            {board?.ready && (
+              <>
+                <Select label="Column" value={column} options={['Backlog', 'This week']} onChange={(v) => setColumn(v as 'Backlog' | 'This week')} />
+                <div><label className="mb-1 block text-sm font-medium" htmlFor={`w-${item.id}`}>Workstream</label><select id={`w-${item.id}`} className="input" value={workstreamId ?? ''} onChange={(e) => setWorkstreamId(e.target.value ? Number(e.target.value) : undefined)}><option value="">None</option>{workstreams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+                <Select label="Type of card" value={kind} options={['Task', 'Decision']} onChange={(v) => setKind(v as 'Task' | 'Decision')} />
+              </>
+            )}
             <Select label="Contribution type" value={p.contributionType} options={C.CONTRIBUTION} blank onChange={(v) => set('contributionType', (v || undefined) as Proposal['contributionType'])} />
             {p.contributionType === 'Milestone' && (
               <div><label className="mb-1 block text-sm font-medium" htmlFor={`m-${item.id}`}>Milestone</label><select id={`m-${item.id}`} className="input" value={milestoneId ?? ''} onChange={(e) => setMilestoneId(e.target.value ? Number(e.target.value) : undefined)}><option value="">Choose…</option>{milestones.map((m) => <option key={m.id} value={m.id}>{m.Title}</option>)}</select></div>
