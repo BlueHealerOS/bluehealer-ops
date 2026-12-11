@@ -1,6 +1,7 @@
 import { useOps } from './ctx';
 import { useSaveSetting, useSettings } from './data';
 import { TRACKS } from '../schema/choices';
+import { founderFromAccount } from '../auth/founder';
 
 export function SettingsPage() {
   const { founder, setFounder, account, signOut } = useOps();
@@ -14,10 +15,12 @@ export function SettingsPage() {
       </nav>
       <div className="card space-y-2">
         <h2>You</h2>
-        <p className="text-sm">Signed in as {account.name}. Choose which founder you are, so My Today and reminders match your work. This is remembered on this device only.</p>
-        <div className="flex gap-2">
-          {(['Santiago', 'Jay'] as const).map((f) => <button key={f} className={`btn ${founder === f ? 'btn-primary' : ''}`} aria-pressed={founder === f} onClick={() => setFounder(f)}>{f}</button>)}
-        </div>
+        <p className="text-sm">Signed in as {account.name}. Your work is shown as {founder}'s, so My Today and reminders match it. This follows your sign-in.</p>
+        {!founderFromAccount(account) && (
+          <div className="flex gap-2" role="group" aria-label="Founder for this account">
+            {(['Santiago', 'Jay'] as const).map((f) => <button key={f} className={`btn ${founder === f ? 'btn-primary' : ''}`} aria-pressed={founder === f} onClick={() => setFounder(f)}>{f}</button>)}
+          </div>
+        )}
       </div>
       <div className="card space-y-2">
         <h2>Today</h2>

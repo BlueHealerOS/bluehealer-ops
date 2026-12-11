@@ -27,6 +27,7 @@ import { QuickAdd } from './ui/QuickAdd';
 import { useHashRoute } from './ui/router';
 import { clearCache, clearIfSignedOut, indexedDbCacheStore } from './data/cache';
 import type { Founder } from './domain/types';
+import { founderFromAccount } from './auth/founder';
 
 type Phase = { kind: 'loading' } | { kind: 'signedOut' } | { kind: 'checking' } | { kind: 'denied' } | { kind: 'error'; message: string } | { kind: 'ready' };
 
@@ -77,7 +78,9 @@ export default function App() {
 }
 
 function Authed({ store, account, signOut }: { store: OpsStore; account: Account; signOut: () => Promise<void> }) {
-  const [founder, setFounderState] = useState<Founder | null>(readFounder);
+  const [chosen, setFounderState] = useState<Founder | null>(readFounder);
+  // The signed-in account decides who the founder is. The remembered choice is only a fallback for an account that matches neither founder.
+  const founder = founderFromAccount(account) ?? chosen;
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<number | 'new' | null>(null);
