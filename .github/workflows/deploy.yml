@@ -1,6 +1,9 @@
 name: Deploy to GitHub Pages
+# Deploys only after the CI workflow concluded success for a push to main (audit finding: deploy was not gated on CI).
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
 permissions:
   contents: read
@@ -11,9 +14,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
