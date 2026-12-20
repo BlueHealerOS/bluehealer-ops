@@ -127,6 +127,18 @@ export const LISTS: ListDef[] = [
   { name: 'Meetings', description: 'Meeting agendas and links to notes.', columns: [
     ch('MeetingKind', C.MEETING_KIND), dt('Start', true), t('CalendarEventId'), url('NoteLink'), note('AgendaJson'), bool('ActionsCreated'), ...common(),
   ] },
+  { name: 'TractionClaims', description: 'One row per traction claim made outside the company. Evidence is linked, never copied. No amounts or terms; IP rows are pointers only.', columns: [
+    ch('Area', C.TRACTION_AREAS, { indexed: true }), note('Statement', 500),
+    ch('Status', C.TRACTION_STATUS, { indexed: true, default: 'Claimed' }),
+    url('EvidenceLink'), date('EvidenceDate'), ch('OwnerDesk', C.TRACTION_OWNER_DESKS, { indexed: true }),
+    date('LastVerifiedDate', true), ch('VerifiedBy', C.CLOSED_BY), date('StatementChangedDate'),
+    note('WhereUsed', 500), bool('InUse', true), t('Milestone'), date('TargetDate', true), note('Note', 1000),
+    ...sensitivityOnly(), t('HubPath'),
+  ] },
+  { name: 'TractionHistory', description: 'Every status or statement change of a traction claim, with date and author. Rows are never deleted.', columns: [
+    num('ClaimId', { indexed: true }), ch('FromStatus', C.TRACTION_STATUS), ch('ToStatus', C.TRACTION_STATUS),
+    ch('ChangedBy', C.CLOSED_BY), date('ChangedOn', true), note('Reason', 500), ...sensitivityOnly(),
+  ] },
   { name: 'Labels', description: 'Editable facet values.', columns: [
     ch('Facet', C.LABEL_FACET, { indexed: true }), t('Value'), t('Color'), num('SortOrder'), bool('Active'), ...sensitivityOnly(),
   ] },

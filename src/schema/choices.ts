@@ -63,3 +63,8 @@ export const MEETING_KIND = ['Monday check-in', 'Wednesday vendor review', 'Frid
 export const LABEL_FACET = ['Track', 'Context', 'Effort', 'Relationship type', 'Tag', 'Workstream'] as const;
 export const SETTING_SCOPE = ['global', 'Santiago', 'Jay'] as const;
 export const REMINDER_CHANNEL = ['app', 'digest'] as const;
+
+// Traction tracker: one row per claim the company makes outside. Statuses follow the baseline requirements (Verified, Claimed, Planned, Stale, Retired).
+export const TRACTION_AREAS = ['Product', 'Design controls', 'Regulatory', 'Intellectual property', 'Clinical champions', 'Customer discovery', 'Non-dilutive funding', 'Fundraising', 'Partners and vendors', 'Reimbursement', 'Grants in progress', 'Recognition', 'Team'] as const;
+export const TRACTION_STATUS = ['Claimed', 'Verified', 'Planned', 'Stale', 'Retired'] as const;
+export const TRACTION_OWNER_DESKS = ['Lead', 'Engineering', 'Regulatory', 'Commercial', 'Applications', 'Fundraising', 'Research', 'Communications', 'Setup'] as const;
