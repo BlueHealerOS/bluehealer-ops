@@ -18,6 +18,9 @@
         "academic",
         "competitor",
         "government",
+        "patient advocacy",
+        "association",
+        "internal",
         "other"
       ],
       "required": true

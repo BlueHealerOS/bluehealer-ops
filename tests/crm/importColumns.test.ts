@@ -271,7 +271,7 @@ describe('commas in LastContactType labels (point 7)', () => {
     const p = planSheetImport({ orgs: [], people: rows }, { orgs: [{ id: 10, name: 'Example Device Co' }], people: [] }, cfg);
     expect(p.creates.people.map((c) => c.fields.lastContactType)).toEqual([...LAST_CONTACT_TYPES]);
   });
-  it('email statuses are the three allowed values', () => { expect([...EMAIL_STATUSES]).toEqual(['Verified', 'Unverified', 'Role address']); });
+  it('email statuses are the four allowed values', () => { expect([...EMAIL_STATUSES]).toEqual(['Verified', 'Unverified', 'Role address', 'Bounced']); });
 });
 
 describe('identity keys (point 5)', () => {
