@@ -7,7 +7,8 @@ import { dealDataProblem } from '../domain/guards';
 export interface SiteConfig { siteHostname: string; sitePath: string }
 
 /** Text that is raw capture or machine JSON is exempt from the deal-data text guard. */
-const GUARD_EXEMPT = new Set(['Intake.Raw', 'Intake.ProposalJson', 'Settings.ValueJson', 'Tasks.Links', 'Tasks.Checklist']);
+// The two cost lists hold company money figures by design (docs/SPEC.md data rule 3); their basis text may cite the quote it comes from.
+const GUARD_EXEMPT = new Set(['Intake.Raw', 'Intake.ProposalJson', 'Settings.ValueJson', 'Tasks.Links', 'Tasks.Checklist', 'CostEstimates.Basis', 'BurnLines.Basis']);
 
 export class DealDataError extends Error {}
 

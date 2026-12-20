@@ -13,9 +13,13 @@ describe('roadmap tracker schema', () => {
     }
   });
 
-  it('keeps cost estimates out of the app lists', () => {
+  it('keeps money figures in the two restricted cost lists only', () => {
     for (const l of ALL_LISTS.filter((x) => x.name === 'Milestones' || x.name === 'MilestoneHistory')) {
       for (const c of l.columns) expect(/cost|spend|burn|price/i.test(c.name), `${l.name}.${c.name}`).toBe(false);
+    }
+    for (const name of ['CostEstimates', 'BurnLines']) {
+      const l = ALL_LISTS.find((x) => x.name === name)!;
+      expect(l.columns.find((c) => c.name === 'Sensitivity')!.default, name).toBe('restricted');
     }
   });
 
