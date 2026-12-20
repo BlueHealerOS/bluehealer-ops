@@ -127,7 +127,7 @@ Eleven columns were added so the spreadsheet import can carry what the hub notes
 | Tags | multichoice, fill-in values allowed | | Starter value: BlueHealer team. Any other tag of up to 60 characters, without a semicolon or line break, up to 20 per person |
 | NextAction | text | 200 | Deal-data guard applies |
 | NextActionDate | date | | |
-| EmailStatus | choice | | Verified; Unverified; Role address. Blank when there is no email; cleared when the Email is cleared |
+| EmailStatus | choice | | Verified; Unverified; Role address; Bounced. Blank when there is no email; cleared when the Email is cleared |
 | Country | text | 80 | Base country |
 | HubPath | text | 260 | Hub note path, traceability only |
 | CurrentCity | text | 80 | Where the person is now, for travel planning |

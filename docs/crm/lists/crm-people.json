@@ -25,7 +25,9 @@
         "partner",
         "ecosystem",
         "family and friends",
-        "BlueHealer team"
+        "BlueHealer team",
+        "competitor",
+        "media"
       ],
       "required": true
     },
@@ -325,7 +327,8 @@
       "choices": [
         "Verified",
         "Unverified",
-        "Role address"
+        "Role address",
+        "Bounced"
       ]
     },
     {

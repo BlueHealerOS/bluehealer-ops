@@ -166,3 +166,15 @@ describe('sheet import: repeatability and report', () => {
     expect(countSheetPlan(p).people.update).toBe(1);
   });
 });
+
+describe('sheet import: broadened vocabulary', () => {
+  it('accepts the added organization types, relationship types and the Bounced email status', () => {
+    const o = (n: string, t: string): SheetRow => ({ Name: n, OrgType: t, Confirmed: 'Y' });
+    const p = plan(
+      [row({ Key: 'm1', Organization: 'Example Press', RelationshipType: 'media', Email: 'a@example.com', EmailStatus: 'Bounced' }), row({ Key: 'c1', Organization: 'Example Rival', RelationshipType: 'competitor' })],
+      current(), [o('Example Press', 'media or publication'), o('Example Rival', 'competitor'), o('Example Association', 'association or nonprofit'), o('Example Self', 'internal')],
+    );
+    expect(p.creates.orgs).toHaveLength(4);
+    expect(p.rows.filter((r) => r.kind === 'person').map((r) => r.status)).toEqual(['new', 'new']);
+  });
+});

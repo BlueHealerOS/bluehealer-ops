@@ -18,6 +18,9 @@
         "academic",
         "competitor",
         "government",
+        "association or nonprofit",
+        "media or publication",
+        "internal",
         "other"
       ],
       "required": true
