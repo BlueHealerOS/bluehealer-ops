@@ -10,6 +10,7 @@ import { applyProvision, planProvision, type ProvisionPlan } from '../provision/
 import { applyMigrationV2, prepareMigrationV2, restoreMigrationV2, type PreparedMigration } from '../provision/migrateV2';
 import { parseRollbackReport } from '../domain/migrateV2';
 import { useWorkstreams, useWrite } from './data';
+import { planTractionCsvImport } from '../traction/importRunner';
 import { parseHubExport, planHubImport, planCuratedImport, planRoadmapCsvImport, planSheetCsvImport, planTrelloImport, seedMilestones } from './importRunner';
 
 export function AdminPage() {
@@ -162,6 +163,7 @@ function ImportPanel() {
   const [rmMilestones, setRmMilestones] = useState<File>();
   const [rmActivities, setRmActivities] = useState<File>();
   const [rmBurn, setRmBurn] = useState<File>();
+  const [trFile, setTrFile] = useState<File>();
   async function guarded(fn: () => Promise<void>) { setBusy(true); setMsg(undefined); try { await fn(); } catch (e) { setMsg(describeGraphError(e)); } finally { setBusy(false); } }
   const readFile = (f: File | undefined) => f ? f.text() : Promise.reject(new Error('Please choose a file.'));
   return (
@@ -196,6 +198,13 @@ function ImportPanel() {
               <input id="rm-burn-file" type="file" accept=".csv,text/csv" className="input" disabled={busy} onChange={(e) => setRmBurn(e.target.files?.[0])} /></div>
           </div>
           <button className="btn" disabled={busy || !rmMilestones} onClick={() => guarded(async () => { const p = await planRoadmapCsvImport(store, { milestones: await readFile(rmMilestones), activities: rmActivities ? await readFile(rmActivities) : undefined, burn: rmBurn ? await readFile(rmBurn) : undefined }, founder, etToday(new Date())); setTyped(''); setPending({ title: 'Roadmap import dry run', report: p.report, run: p.run }); })}>Run roadmap dry run</button>
+        </div>
+        <div className="sm:col-span-2 space-y-2" role="group" aria-label="Traction import">
+          <p className="font-medium">Traction starting rows (CSV with the TractionClaims columns, from the founders-only folder)</p>
+          <p>Creates Claimed and Planned rows with one history row each. Rows that are Verified in the file are refused: a founder verifies in the Traction workspace. Rows already present, matched by statement, are skipped. Planned rows are linked to a milestone by their gate key when the roadmap has been imported.</p>
+          <div><label htmlFor="tr-file" className="mb-1 block">Starting rows (CSV)</label>
+            <input id="tr-file" type="file" accept=".csv,text/csv" className="input" disabled={busy} onChange={(e) => setTrFile(e.target.files?.[0])} /></div>
+          <button className="btn" disabled={busy || !trFile} onClick={() => guarded(async () => { const p = await planTractionCsvImport(store, await readFile(trFile), founder, etToday(new Date())); setTyped(''); setPending({ title: 'Traction import dry run', report: p.report, run: p.run }); if (p.warnings.length) setMsg(p.warnings.join(' ')); })}>Run traction dry run</button>
         </div>
         <div><label htmlFor="trello-file" className="mb-1 block font-medium">Trello board export (JSON)</label>
           <input id="trello-file" type="file" accept="application/json,.json" className="input" disabled={busy} onChange={(e) => guarded(async () => { const p = await planTrelloImport(store, JSON.parse(await readFile(e.target.files?.[0]))); setPending({ title: 'Trello import dry run', report: p.report, run: p.run }); })} /></div>
