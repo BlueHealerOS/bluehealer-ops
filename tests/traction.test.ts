@@ -18,9 +18,14 @@ describe('traction tracker schema', () => {
 
   it('has every field of requirement 1', () => {
     const names = claims!.columns.map((c) => c.name);
-    for (const n of ['Area', 'Statement', 'Status', 'EvidenceLink', 'EvidenceDate', 'OwnerDesk', 'LastVerifiedDate', 'VerifiedBy', 'WhereUsed', 'Milestone', 'Sensitivity', 'Note']) {
+    for (const n of ['Area', 'Statement', 'Status', 'EvidenceLink', 'EvidenceDate', 'OwnerDesk', 'LastVerifiedDate', 'VerifiedBy', 'WhereUsed', 'MilestoneId', 'Sensitivity', 'Note']) {
       expect(names, n).toContain(n);
     }
+  });
+
+  it('links a claim to a milestone by item ID, not free text', () => {
+    expect(claims!.columns.find((c) => c.name === 'MilestoneId')!.type).toBe('number');
+    expect(claims!.columns.some((c) => c.name === 'Milestone')).toBe(false);
   });
 
   it('defaults a new claim to Claimed, never Verified', () => {
