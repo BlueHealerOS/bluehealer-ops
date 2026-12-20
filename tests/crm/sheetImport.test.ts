@@ -171,8 +171,8 @@ describe('sheet import: broadened vocabulary', () => {
   it('accepts the added organization types, relationship types and the Bounced email status', () => {
     const o = (n: string, t: string): SheetRow => ({ Name: n, OrgType: t, Confirmed: 'Y' });
     const p = plan(
-      [row({ Key: 'm1', Organization: 'Example Press', RelationshipType: 'media', Email: 'a@example.com', EmailStatus: 'Bounced' }), row({ Key: 'c1', Organization: 'Example Rival', RelationshipType: 'competitor' })],
-      current(), [o('Example Press', 'media or publication'), o('Example Rival', 'competitor'), o('Example Association', 'association or nonprofit'), o('Example Self', 'internal')],
+      [row({ Key: 'm1', Organization: 'Example Press', RelationshipType: 'distributor', Email: 'a@example.com', EmailStatus: 'Bounced' }), row({ Key: 'c1', Organization: 'Example Rival', RelationshipType: 'strategic' })],
+      current(), [o('Example Press', 'patient advocacy'), o('Example Rival', 'competitor'), o('Example Association', 'association'), o('Example Self', 'internal')],
     );
     expect(p.creates.orgs).toHaveLength(4);
     expect(p.rows.filter((r) => r.kind === 'person').map((r) => r.status)).toEqual(['new', 'new']);

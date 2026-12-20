@@ -8,9 +8,9 @@ export const CRM_INTERACTIONS = 'CRM Interactions';
 export const CRM_MERGE_LOG = 'CRM Merge Log';
 export type CrmListName = typeof CRM_ORGANIZATIONS | typeof CRM_PEOPLE | typeof CRM_INTERACTIONS | typeof CRM_MERGE_LOG;
 
-export const ORG_TYPES = ['hospital system', 'payer', 'surgeon practice', 'industry', 'vendor', 'investor', 'accelerator or grantor', 'counsel', 'consultant', 'academic', 'competitor', 'government', 'association or nonprofit', 'media or publication', 'internal', 'other'] as const;
+export const ORG_TYPES = ['hospital system', 'payer', 'surgeon practice', 'industry', 'vendor', 'investor', 'accelerator or grantor', 'counsel', 'consultant', 'academic', 'competitor', 'government', 'patient advocacy', 'association', 'internal', 'other'] as const;
 export const REL_TO_BH = ['customer prospect', 'partner', 'vendor', 'investor', 'advisor', 'ecosystem', 'none yet'] as const;
-export const RELATIONSHIP_TYPES = ['investor', 'advisor', 'clinical advisor', 'KOL', 'customer discovery', 'hospital', 'payer', 'vendor', 'counsel', 'consultant', 'partner', 'ecosystem', 'family and friends', 'BlueHealer team', 'competitor', 'media'] as const;
+export const RELATIONSHIP_TYPES = ['investor', 'advisor', 'clinical advisor', 'KOL', 'customer discovery', 'hospital', 'payer', 'vendor', 'counsel', 'consultant', 'partner', 'ecosystem', 'family and friends', 'BlueHealer team', 'strategic', 'distributor'] as const;
 export const OWNERS = ['Santiago', 'Jay'] as const;
 export const STAGES = ['Mapped', 'Targeted', 'Intro pending', 'Active', 'Dormant', 'Closed', 'Do not contact', 'Identified', 'Contacted', 'Meeting held', 'Following up', 'Committed', 'Passed'] as const;
 export const SENSITIVITIES = ['Normal', 'Restricted'] as const;
