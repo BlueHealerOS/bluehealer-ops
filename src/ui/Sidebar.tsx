@@ -7,7 +7,7 @@ import { etToday } from '../domain/time';
 import { isTriageOpen } from '../domain/lifecycle';
 import type { IntakeItem } from '../domain/types';
 import { Icon } from './icons';
-import { COMPANY_SECTIONS, CRM_SECTIONS, ENGINEERING_SECTIONS, TRIAGE_OPEN_FILTER, sidebarWorkspace } from './nav';
+import { COMPANY_SECTIONS, CRM_SECTIONS, ENGINEERING_SECTIONS, TRACTION_SECTIONS, TRIAGE_OPEN_FILTER, sidebarWorkspace } from './nav';
 import { useHashRoute } from './router';
 import { TOPBAR_H } from './TopBar';
 import { useEngineering } from '../engineering/session';
@@ -45,6 +45,21 @@ function CrmSections() {
       <ul className="space-y-0.5">
         {CRM_SECTIONS.map(([k, label, icon]) => (
           <li key={k}><a className="nav-link" aria-label={label} href={`#/crm/${k}`} aria-current={segments[0] === 'crm' && tab === k ? 'page' : undefined}><Icon name={icon} /><span className="sb-label">{label}</span></a></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TractionSections() {
+  const { segments } = useHashRoute();
+  const section = segments[1] ?? 'flagged';
+  return (
+    <div>
+      <h2 className={`${SH} sb-hide`}>Traction</h2>
+      <ul className="space-y-0.5">
+        {TRACTION_SECTIONS.map(([k, label, icon]) => (
+          <li key={k}><a className="nav-link" aria-label={label} href={`#/traction/${k}`} aria-current={segments[0] === 'traction' && section === k ? 'page' : undefined}><Icon name={icon} /><span className="sb-label">{label}</span></a></li>
         ))}
       </ul>
     </div>
@@ -109,6 +124,7 @@ export function Sidebar() {
         {ws === 'crm' && <CrmSections />}
         {ws === 'engineering' && <EngineeringSections />}
         {ws === 'company' && <CompanySections />}
+        {ws === 'traction' && <TractionSections />}
         <ul className="mt-auto">
           <li>
             <a className="nav-link" aria-label="Settings" href="#/settings" aria-current={page === 'settings' || page === 'admin' ? 'page' : undefined}><Icon name="settings" /><span className="sb-label">Settings</span></a>

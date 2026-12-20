@@ -17,11 +17,12 @@ export const SECTIONS = [
   ['tasks/meetings', 'Meetings', 'meetings', 'meetings'],
 ] as const;
 
-export type Workspace = 'tasks' | 'engineering' | 'crm' | 'company';
+export type Workspace = 'tasks' | 'engineering' | 'crm' | 'company' | 'traction';
 export const WORKSPACES: readonly (readonly [Workspace, string, string])[] = [
   ['tasks', 'Tasks', '#/tasks/today'],
   ['engineering', 'Engineering', '#/engineering/home'],
   ['crm', 'CRM', '#/crm/today'],
+  ['traction', 'Traction', '#/traction/flagged'],
   // Behind a build flag, off by default (VITE_COMPANY_VIEW=1).
   ...(companyEnabled ? [['company', 'Company', '#/company/home'] as const] : []),
 ];
@@ -38,13 +39,16 @@ export const ENGINEERING_SECTIONS = [['home', 'Home', 'today'], ['trace', 'Trace
 /** CRM sections (sidebar on desktop, a row of links on a phone). */
 export const CRM_SECTIONS = [['today', 'Today', 'today'], ['people', 'People', 'people'], ['organizations', 'Organizations', 'building'], ['attention', 'Needs attention', 'attention'], ['export', 'Export', 'list']] as const;
 
+/** Traction sections (sidebar on desktop). Claims, their evidence and history live in the TractionClaims and TractionHistory lists. */
+export const TRACTION_SECTIONS = [['flagged', 'Claimed or Stale', 'attention'], ['all', 'All claims', 'list'], ['areas', 'By area', 'building'], ['changed', 'Changed', 'today'], ['planned', 'Planned', 'move'], ['review', 'Weekly review', 'people'], ['export', 'Export', 'list']] as const;
+
 /** Company sections (sidebar on desktop). Read-only; sample data until a source is chosen. */
 export const COMPANY_SECTIONS = [['home', 'Home', 'today'], ['current', 'Domain CURRENT', 'list'], ['commissions', 'Commissions', 'building']] as const;
 
 /** Workspace whose tab is highlighted. Settings and Admin belong to none. */
 export const activeWorkspace = (segments: string[]): Workspace | null => {
   const a = segments[0] ?? 'tasks';
-  if (a === 'engineering' || a === 'crm' || (a === 'company' && companyEnabled)) return a;
+  if (a === 'engineering' || a === 'crm' || a === 'traction' || (a === 'company' && companyEnabled)) return a;
   return a === 'tasks' ? 'tasks' : null;
 };
 /** Workspace whose sections the sidebar shows. */
