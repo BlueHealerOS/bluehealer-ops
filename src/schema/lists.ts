@@ -62,6 +62,16 @@ export const LISTS: ListDef[] = [
     date('ActualStart'), date('ActualFinish', true),
     ch('Wave', C.ROADMAP_WAVE), bool('IsGate', true),
   ] },
+  // Company money figures (docs/SPEC.md data rule 3): typed number columns in thousands of US dollars, restricted by default, so they are never cached on a device and never read by a routine.
+  { name: 'CostEstimates', description: 'Three-point cost estimate of each roadmap milestone, in thousands of US dollars. Restricted by default. No deal terms.', columns: [
+    num('MilestoneId', { indexed: true }), t('ModelId', { indexed: true }), num('CostLowK'), num('CostLikelyK'), num('CostHighK'), note('Basis', 1000),
+    ch('Sensitivity', C.SENSITIVITY, { indexed: true, default: 'restricted' }),
+  ] },
+  { name: 'BurnLines', description: 'Monthly running-cost lines of the roadmap model, in thousands of US dollars, tied to the milestones they run between. Restricted by default. No compensation of named people.', columns: [
+    t('LineId', { indexed: true }), t('Phase', { max: 8 }), t('FromModelId'), ch('FromEdge', C.ROADMAP_EDGE), t('ToModelId'), ch('ToEdge', C.ROADMAP_EDGE),
+    num('MonthlyLowK'), num('MonthlyLikelyK'), num('MonthlyHighK'), note('Basis', 1000),
+    ch('Sensitivity', C.SENSITIVITY, { indexed: true, default: 'restricted' }),
+  ] },
   { name: 'MilestoneHistory', description: 'Every change to a milestone estimate, date or status, with the earlier value, date and author. Rows are never deleted.', columns: [
     num('MilestoneId', { indexed: true }), t('Field', { max: 64 }), t('FromValue', { max: 255 }), t('ToValue', { max: 255 }),
     ch('ChangedBy', C.CLOSED_BY), date('ChangedOn', true), note('Reason', 500), ...sensitivityOnly(),

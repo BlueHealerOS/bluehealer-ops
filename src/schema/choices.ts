@@ -71,3 +71,4 @@ export const TRACTION_OWNER_DESKS = ['Lead', 'Engineering', 'Regulatory', 'Comme
 
 // Roadmap tracker: Detailed milestones are broken into dated tasks; Range milestones stay as three-point ranges until their gate.
 export const ROADMAP_WAVE = ['Detailed', 'Range'] as const;
+export const ROADMAP_EDGE = ['start', 'finish'] as const;

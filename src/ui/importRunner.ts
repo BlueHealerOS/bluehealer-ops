@@ -14,6 +14,8 @@ import { applySheetPlan } from '../crm/import/sheetApply';
 import { rowsFromCsv } from '../crm/import/sheetCsv';
 import { loadCrm } from '../crm/service';
 import { SEED_MILESTONES, FEBRUARY_TARGET } from '../domain/milestones';
+import { depIds, depSpec, planRoadmapImport, readCsv, type Change, type CurrentBurn, type CurrentCost, type CurrentMilestone } from '../domain/roadmapImport';
+import type { Founder } from '../domain/types';
 
 export function parseHubExport(text: string): HubRecord[] {
   const j = JSON.parse(text) as unknown;
@@ -118,4 +120,60 @@ export async function planCuratedImport(store: OpsStore, x: CuratedExport) {
     return `Imported ${res.filter((r) => r.id).length} Intake items and ${sres.filter((r) => r.id).length} staging rows.${failed ? ` ${failed} writes failed; run the dry run again to see what is left.` : ''}`;
   };
   return { report, run };
+}
+
+/**
+ * Roadmap import (milestones-import.csv, plus the model's activities.csv for costs and burn.csv for running costs).
+ * Dry run first. The run creates missing workstreams, creates or updates milestones by ModelId, then writes dependencies with item ids,
+ * then the restricted cost rows. Every change to a model-owned field or a cost is logged in MilestoneHistory with its earlier value.
+ */
+export async function planRoadmapCsvImport(store: OpsStore, files: { milestones: string; activities?: string; burn?: string }, who: Founder, today: string) {
+  const [ms, costs, burn, labels] = await Promise.all([
+    store.items<CurrentMilestone>('Milestones'), files.activities ? store.items<CurrentCost>('CostEstimates') : Promise.resolve([]),
+    files.burn ? store.items<CurrentBurn>('BurnLines') : Promise.resolve([]), store.items<{ Title?: string; Facet?: string; Value?: string; Active?: boolean }>('Labels'),
+  ]);
+  const workstreams = labels.filter((l) => l.Facet === 'Workstream' && l.Active !== false).map((l) => ({ id: l.id, name: l.Value ?? l.Title ?? '' }));
+  const plan = planRoadmapImport({ milestonesCsv: files.milestones, activitiesCsv: files.activities, burnCsv: files.burn, current: { milestones: ms, costs, burn, workstreams } });
+  if (plan.problems.length) throw new Error(`Import blocked. Please fix the file first: ${plan.problems.slice(0, 8).join(' ')}${plan.problems.length > 8 ? ` (${plan.problems.length - 8} more)` : ''}`);
+  const run = async (progress?: (m: string) => void) => {
+    const hist: Record<string, unknown>[] = [];
+    const log = (milestoneId: number, c: Change, restricted = false) => hist.push({ Title: `${c.field} changed`, MilestoneId: milestoneId, Field: c.field, FromValue: c.from.slice(0, 255), ToValue: c.to.slice(0, 255), ChangedBy: who, ChangedOn: today, Reason: 'Roadmap import', Sensitivity: restricted ? 'restricted' : 'normal' });
+    // 1. Workstreams.
+    const wsIds = new Map(workstreams.map((w) => [w.name.toLowerCase(), w.id]));
+    if (plan.workstreamsToCreate.length) {
+      progress?.(`Creating ${plan.workstreamsToCreate.length} workstreams.`);
+      const res = await store.createMany('Labels', plan.workstreamsToCreate.map((n, i) => ({ Title: n, Facet: 'Workstream', Value: n, Color: '#2f80c9', SortOrder: workstreams.length + i + 1, Active: true, Sensitivity: 'normal' })));
+      plan.workstreamsToCreate.forEach((n, i) => { const id = res[i]?.id; if (id) wsIds.set(n.toLowerCase(), id); });
+    }
+    const rows = readCsv(files.milestones);
+    const wsOf = new Map(rows.map((r) => [r.ModelId, wsIds.get((r.Workstream ?? '').toLowerCase())]));
+    // 2. Milestones.
+    const idOf = new Map(ms.filter((m) => m.ModelId).map((m) => [m.ModelId!, m.id]));
+    const creates = plan.milestones.filter((m) => m.id === undefined);
+    progress?.(`Creating ${creates.length} milestones.`);
+    const made = await store.createMany('Milestones', creates.map((m) => ({ ...m.fields, WorkstreamId: m.fields.WorkstreamId ?? wsOf.get(m.modelId) })));
+    creates.forEach((m, i) => { const id = made[i]?.id; if (id) idOf.set(m.modelId, id); });
+    const updates = plan.milestones.filter((m) => m.id !== undefined && Object.keys(m.fields).length);
+    for (const m of plan.milestones) if (m.id !== undefined) for (const c of m.changes) log(m.id, c);
+    if (updates.length) { progress?.(`Updating ${updates.length} milestones.`); await store.updateMany('Milestones', updates.map((m) => ({ id: m.id!, fields: m.fields }))); }
+    // 3. Dependencies, now that every milestone has an item id.
+    const ref = (x: string) => idOf.get(x);
+    const depWrites = plan.milestones.filter((m) => idOf.has(m.modelId) && (m.id === undefined ? m.deps.length : m.changes.some((c) => c.field === 'DependsOn')))
+      .map((m) => ({ id: idOf.get(m.modelId)!, fields: { DependsOnSpec: depSpec(m.deps, ref), DependsOnIds: depIds(m.deps, ref) } }));
+    if (depWrites.length) { progress?.(`Writing ${depWrites.length} dependency sets.`); await store.updateMany('Milestones', depWrites); }
+    // 4. Costs and running costs (restricted).
+    const costCreates = plan.costs.filter((c) => c.id === undefined).map((c) => ({ ...c.fields, MilestoneId: idOf.get(c.key) }));
+    const costUpdates = plan.costs.filter((c) => c.id !== undefined && Object.keys(c.fields).length);
+    for (const c of costUpdates) { const mid = idOf.get(c.key); if (mid) for (const ch of c.changes) if (ch.field !== 'Basis') log(mid, ch, true); }
+    if (costCreates.length) await store.createMany('CostEstimates', costCreates);
+    if (costUpdates.length) await store.updateMany('CostEstimates', costUpdates.map((c) => ({ id: c.id!, fields: { ...c.fields, MilestoneId: idOf.get(c.key) } })));
+    const burnCreates = plan.burn.filter((b) => b.id === undefined).map((b) => b.fields);
+    const burnUpdates = plan.burn.filter((b) => b.id !== undefined && Object.keys(b.fields).length);
+    if (burnCreates.length) await store.createMany('BurnLines', burnCreates);
+    if (burnUpdates.length) await store.updateMany('BurnLines', burnUpdates.map((b) => ({ id: b.id!, fields: b.fields })));
+    if (hist.length) await store.createMany('MilestoneHistory', hist);
+    const failed = made.filter((r) => r.id === null).length;
+    return `Roadmap imported: ${made.length - failed} milestones created, ${updates.length} updated, ${depWrites.length} dependency sets, ${costCreates.length + costUpdates.length} cost rows, ${burnCreates.length + burnUpdates.length} burn lines, ${hist.length} history entries.${failed ? ` ${failed} milestones failed to save; run the dry run again to see what is left.` : ''}`;
+  };
+  return { report: plan.report, run };
 }

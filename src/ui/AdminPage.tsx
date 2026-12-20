@@ -10,7 +10,7 @@ import { applyProvision, planProvision, type ProvisionPlan } from '../provision/
 import { applyMigrationV2, prepareMigrationV2, restoreMigrationV2, type PreparedMigration } from '../provision/migrateV2';
 import { parseRollbackReport } from '../domain/migrateV2';
 import { useWorkstreams, useWrite } from './data';
-import { parseHubExport, planHubImport, planCuratedImport, planSheetCsvImport, planTrelloImport, seedMilestones } from './importRunner';
+import { parseHubExport, planHubImport, planCuratedImport, planRoadmapCsvImport, planSheetCsvImport, planTrelloImport, seedMilestones } from './importRunner';
 
 export function AdminPage() {
   const { store } = useOps();
@@ -159,6 +159,9 @@ function ImportPanel() {
   const [busy, setBusy] = useState(false);
   const [sheetPeople, setSheetPeople] = useState<File>();
   const [sheetOrgs, setSheetOrgs] = useState<File>();
+  const [rmMilestones, setRmMilestones] = useState<File>();
+  const [rmActivities, setRmActivities] = useState<File>();
+  const [rmBurn, setRmBurn] = useState<File>();
   async function guarded(fn: () => Promise<void>) { setBusy(true); setMsg(undefined); try { await fn(); } catch (e) { setMsg(describeGraphError(e)); } finally { setBusy(false); } }
   const readFile = (f: File | undefined) => f ? f.text() : Promise.reject(new Error('Please choose a file.'));
   return (
@@ -180,6 +183,19 @@ function ImportPanel() {
               <input id="sheet-orgs-file" type="file" accept=".csv,text/csv" className="input" disabled={busy} onChange={(e) => setSheetOrgs(e.target.files?.[0])} /></div>
           </div>
           <button className="btn" disabled={busy || !sheetPeople} onClick={() => guarded(async () => { const p = await planSheetCsvImport(new GraphRepo(store), await readFile(sheetPeople), sheetOrgs ? await readFile(sheetOrgs) : undefined); setTyped(''); setPending({ title: 'Sheet import dry run (CRM lists)', report: p.report, run: async () => '', confirm: { hash: p.hash, reportText: p.reportText, run: p.run } }); if (p.warnings.length) setMsg(p.warnings.join(' ')); })}>Run dry run</button>
+        </div>
+        <div className="sm:col-span-2 space-y-2" role="group" aria-label="Roadmap import">
+          <p className="font-medium">Roadmap model (from the founders-only roadmap folder in SharePoint)</p>
+          <p>Creates or updates milestones by model id. Estimates, dependencies, wave, gate and workstream follow the file, and each change is kept in the milestone history. Title, owner, status and dates are filled only when blank. Costs and running costs go to restricted lists.</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div><label htmlFor="rm-ms-file" className="mb-1 block">Milestones (milestones-import.csv)</label>
+              <input id="rm-ms-file" type="file" accept=".csv,text/csv" className="input" disabled={busy} onChange={(e) => setRmMilestones(e.target.files?.[0])} /></div>
+            <div><label htmlFor="rm-act-file" className="mb-1 block">Costs (activities.csv, optional)</label>
+              <input id="rm-act-file" type="file" accept=".csv,text/csv" className="input" disabled={busy} onChange={(e) => setRmActivities(e.target.files?.[0])} /></div>
+            <div><label htmlFor="rm-burn-file" className="mb-1 block">Running costs (burn.csv, optional)</label>
+              <input id="rm-burn-file" type="file" accept=".csv,text/csv" className="input" disabled={busy} onChange={(e) => setRmBurn(e.target.files?.[0])} /></div>
+          </div>
+          <button className="btn" disabled={busy || !rmMilestones} onClick={() => guarded(async () => { const p = await planRoadmapCsvImport(store, { milestones: await readFile(rmMilestones), activities: rmActivities ? await readFile(rmActivities) : undefined, burn: rmBurn ? await readFile(rmBurn) : undefined }, founder, etToday(new Date())); setTyped(''); setPending({ title: 'Roadmap import dry run', report: p.report, run: p.run }); })}>Run roadmap dry run</button>
         </div>
         <div><label htmlFor="trello-file" className="mb-1 block font-medium">Trello board export (JSON)</label>
           <input id="trello-file" type="file" accept="application/json,.json" className="input" disabled={busy} onChange={(e) => guarded(async () => { const p = await planTrelloImport(store, JSON.parse(await readFile(e.target.files?.[0]))); setPending({ title: 'Trello import dry run', report: p.report, run: p.run }); })} /></div>
