@@ -127,12 +127,12 @@ export const LISTS: ListDef[] = [
   { name: 'Meetings', description: 'Meeting agendas and links to notes.', columns: [
     ch('MeetingKind', C.MEETING_KIND), dt('Start', true), t('CalendarEventId'), url('NoteLink'), note('AgendaJson'), bool('ActionsCreated'), ...common(),
   ] },
-  { name: 'TractionClaims', description: 'One row per traction claim made outside the company. Evidence is linked, never copied. No amounts or terms; IP rows are pointers only.', columns: [
+  { name: 'TractionClaims', description: 'One row per traction claim made outside the company. Evidence is linked, never copied. No amounts or terms; IP rows are pointers only. MilestoneId holds the Milestones item ID; on a Planned row the app writes TargetDate from the gate\'s latest P80 and shows it read-only.', columns: [
     ch('Area', C.TRACTION_AREAS, { indexed: true }), note('Statement', 500),
     ch('Status', C.TRACTION_STATUS, { indexed: true, default: 'Claimed' }),
     url('EvidenceLink'), date('EvidenceDate'), ch('OwnerDesk', C.TRACTION_OWNER_DESKS, { indexed: true }),
     date('LastVerifiedDate', true), ch('VerifiedBy', C.CLOSED_BY), date('StatementChangedDate'),
-    note('WhereUsed', 500), bool('InUse', true), t('Milestone'), date('TargetDate', true), note('Note', 1000),
+    note('WhereUsed', 500), bool('InUse', true), num('MilestoneId', { indexed: true }), date('TargetDate', true), note('Note', 1000),
     ...sensitivityOnly(), t('HubPath'),
   ] },
   { name: 'TractionHistory', description: 'Every status or statement change of a traction claim, with date and author. Rows are never deleted.', columns: [
