@@ -68,3 +68,6 @@ export const REMINDER_CHANNEL = ['app', 'digest'] as const;
 export const TRACTION_AREAS = ['Product', 'Design controls', 'Regulatory', 'Intellectual property', 'Clinical champions', 'Customer discovery', 'Non-dilutive funding', 'Fundraising', 'Partners and vendors', 'Reimbursement', 'Grants in progress', 'Recognition', 'Team'] as const;
 export const TRACTION_STATUS = ['Claimed', 'Verified', 'Planned', 'Stale', 'Retired'] as const;
 export const TRACTION_OWNER_DESKS = ['Lead', 'Engineering', 'Regulatory', 'Commercial', 'Applications', 'Fundraising', 'Research', 'Communications', 'Setup'] as const;
+
+// Roadmap tracker: Detailed milestones are broken into dated tasks; Range milestones stay as three-point ranges until their gate.
+export const ROADMAP_WAVE = ['Detailed', 'Range'] as const;
