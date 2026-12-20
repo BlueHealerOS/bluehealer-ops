@@ -15,6 +15,7 @@ import { MilestonesPage } from './ui/MilestonesPage';
 import { CrmWorkspace } from './crm/ui/CrmWorkspace';
 import { HomePage } from './ui/HomePage';
 import { CompanyPage } from './company/CompanyPage';
+import { TractionPage } from './traction/TractionPage';
 import { companyEnabled } from './company/flag';
 import { TriagePage } from './ui/TriagePage';
 import { MeetingsPage } from './ui/MeetingsPage';
@@ -107,7 +108,7 @@ function Authed({ store, account, signOut }: { store: OpsStore; account: Account
       <BoardRoot>
       <EngineeringProvider active={page === 'engineering'}>
         <Shell>
-          {page === 'dev' && GraphSpikePage ? <Suspense fallback={null}><GraphSpikePage /></Suspense> : page === 'home' ? <HomePage /> : page === 'settings' ? <SettingsPage /> : page === 'admin' ? <AdminPage /> : page === 'engineering' ? <EngineeringPage /> : page === 'crm' ? <CrmWorkspace /> : page === 'company' && companyEnabled ? <CompanyPage />
+          {page === 'dev' && GraphSpikePage ? <Suspense fallback={null}><GraphSpikePage /></Suspense> : page === 'home' ? <HomePage /> : page === 'settings' ? <SettingsPage /> : page === 'admin' ? <AdminPage /> : page === 'engineering' ? <EngineeringPage /> : page === 'crm' ? <CrmWorkspace /> : page === 'traction' ? <TractionPage /> : page === 'company' && companyEnabled ? <CompanyPage />
             : page === 'tasks' && view === 'milestones' ? <MilestonesPage /> : page === 'tasks' && view === 'triage' ? <TriagePage /> : page === 'tasks' && view === 'meetings' ? <MeetingsPage /> : <TasksPage />}
         </Shell>
       </EngineeringProvider>

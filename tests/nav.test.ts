@@ -18,3 +18,12 @@ describe('display labels', () => {
     expect(DEFAULT_VIEWS.find((v) => v.path === '/tasks/proposed')?.name).toBe('Suggested');
   });
 });
+
+describe('Traction workspace', () => {
+  it('is in the workspace menu and owns its routes', async () => {
+    const { WORKSPACES, activeWorkspace, TRACTION_SECTIONS } = await import('../src/ui/nav');
+    expect(WORKSPACES.some(([k, , href]) => k === 'traction' && href === '#/traction/flagged')).toBe(true);
+    expect(activeWorkspace(['traction', 'all'])).toBe('traction');
+    expect(TRACTION_SECTIONS.map((s) => s[0])).toEqual(['flagged', 'all', 'areas', 'changed', 'planned', 'review', 'export']);
+  });
+});
