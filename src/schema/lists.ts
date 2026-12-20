@@ -54,6 +54,17 @@ export const LISTS: ListDef[] = [
     ch('Status', C.MILESTONE_STATUS, { indexed: true, default: 'not started' }),
     ids('DependsOnIds'), ch('ApprovalGate', C.APPROVAL_GATE, { default: 'none' }), date('ApprovedDate'),
     note('EvidenceLinks'), ids('ObjectiveIds'), num('WorkstreamId'), ...common(), date('StartDate'), // Gantt bar start; blank reads as four weeks before the target
+    // Roadmap tracker: model fields. Durations only; cost estimates never enter these lists (they stay in a founders-only file).
+    t('ModelId', { indexed: true }), // stable activity id from the roadmap model
+    t('DependsOnSpec', { max: 255 }), // predecessors with type and lag, ";12:FS:0;45:SS:10;" (item ids)
+    num('DurOptDays'), num('DurLikelyDays'), num('DurPessDays'),
+    ch('Certainty', C.CONFIDENCE_LEVELS), note('EstimateBasis', 500),
+    date('ActualStart'), date('ActualFinish', true),
+    ch('Wave', C.ROADMAP_WAVE), bool('IsGate', true),
+  ] },
+  { name: 'MilestoneHistory', description: 'Every change to a milestone estimate, date or status, with the earlier value, date and author. Rows are never deleted.', columns: [
+    num('MilestoneId', { indexed: true }), t('Field', { max: 64 }), t('FromValue', { max: 255 }), t('ToValue', { max: 255 }),
+    ch('ChangedBy', C.CLOSED_BY), date('ChangedOn', true), note('Reason', 500), ...sensitivityOnly(),
   ] },
   { name: 'Objectives', description: 'OKR objectives.', columns: [
     t('Quarter', { indexed: true }), ch('Approver', C.OWNERS), ch('Status', C.OBJECTIVE_STATUS, { default: 'draft' }), ...common(),

@@ -107,6 +107,18 @@ export interface MilestoneFull extends Milestone {
   ApprovedDate?: string;
   EvidenceLinks?: string;
   Track?: string[];
+  /** Roadmap tracker fields. */
+  ModelId?: string;
+  DependsOnSpec?: string;
+  DurOptDays?: number;
+  DurLikelyDays?: number;
+  DurPessDays?: number;
+  Certainty?: V<typeof C.CONFIDENCE_LEVELS>;
+  EstimateBasis?: string;
+  ActualStart?: string;
+  ActualFinish?: string;
+  Wave?: V<typeof C.ROADMAP_WAVE>;
+  IsGate?: boolean;
 }
 export interface PersonFull extends Person {
   OrganizationLookupId?: number;
