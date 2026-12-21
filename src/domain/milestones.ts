@@ -32,7 +32,9 @@ export const SEED_MILESTONES: { Title: string; Owner: 'Santiago' | 'Jay' | 'Both
 // ---- Ranges for the Milestones views (Gantt and Timeline) ----
 export const MS_RANGES = [['thisq', 'This Q'], ['next2', 'Next 2 Qs'], ['next4', 'Next 4 Qs'], ['historical', 'Historical'], ['all', 'All']] as const;
 export type MsRange = (typeof MS_RANGES)[number][0];
-export const MS_VIEWS = [['gantt', 'Gantt'], ['timeline', 'Timeline']] as const;
+export const MS_VIEWS = [['gantt', 'Gantt'], ['timeline', 'Timeline'], ['forecast', 'Forecast'], ['map', 'Dependency map']] as const;
+/** Views drawn from the roadmap network over every milestone; the range filter does not apply. */
+export const NETWORK_VIEWS: readonly MsView[] = ['forecast', 'map'];
 export type MsView = (typeof MS_VIEWS)[number][0];
 /** The default bar length when a milestone has no start date: four weeks before its target. */
 export const DEFAULT_BAR_DAYS = 28;

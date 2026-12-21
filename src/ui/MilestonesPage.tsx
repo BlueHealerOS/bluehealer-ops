@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { useOps } from './ctx';
 import { useAllTasksForProgress, useItems, useNow, useWrite } from './data';
 import type { MilestoneFull } from '../domain/types';
-import { milestonesInRange, MS_RANGES, MS_VIEWS, msBarStart, progress, rangeWindow, slipDays, withBaseline, type MsRange, type MsView } from '../domain/milestones';
+import { milestonesInRange, MS_RANGES, MS_VIEWS, NETWORK_VIEWS, msBarStart, progress, rangeWindow, slipDays, withBaseline, type MsRange, type MsView } from '../domain/milestones';
 import { addDays, diffDays, etToday } from '../domain/time';
 import * as C from '../schema/choices';
 import { Empty, Loading, Select } from './parts';
 import { navigate, useHashRoute } from './router';
+import { RoadmapForecast, RoadmapMap, SnapshotButton } from './RoadmapViews';
 
 const STATUS_COLOR: Record<string, string> = { 'not started': '#64748b', 'on track': '#15803d', 'at risk': '#b45309', late: '#b91c1c', done: '#1d4ed8' };
 
@@ -25,6 +26,7 @@ export function MilestonesPage() {
   const range: MsRange = MS_RANGES.some((r) => r[0] === params.get('range')) ? (params.get('range') as MsRange) : 'all';
   const go = (next: { view?: MsView; range?: MsRange }) => navigate(`/tasks/milestones?view=${next.view ?? view}&range=${next.range ?? range}`);
   const shown = milestonesInRange(ms, range, today);
+  const network = NETWORK_VIEWS.includes(view);
 
   return (
     <section aria-labelledby="ms-h" className="space-y-4">
@@ -40,15 +42,19 @@ export function MilestonesPage() {
           <nav aria-label="Milestone view" className="seg">
             {MS_VIEWS.map(([k, label]) => <a key={k} href={`#/tasks/milestones?view=${k}&range=${range}`} aria-current={view === k ? 'page' : undefined}>{label}</a>)}
           </nav>
-          <div role="group" aria-label="Range" className="flex flex-wrap gap-1.5">
-            {MS_RANGES.map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={range === k} className={`chip cursor-pointer !px-3 !py-1 !text-sm ${range === k ? 'chip-on' : ''}`} onClick={() => go({ range: k })}>{label}</button>
-            ))}
-          </div>
+          {network ? <SnapshotButton ms={ms} today={today} /> : (
+            <div role="group" aria-label="Range" className="flex flex-wrap gap-1.5">
+              {MS_RANGES.map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={range === k} className={`chip cursor-pointer !px-3 !py-1 !text-sm ${range === k ? 'chip-on' : ''}`} onClick={() => go({ range: k })}>{label}</button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      {ms.length > 0 && shown.length === 0 && <Empty>No milestones in this range.</Empty>}
-      {shown.length > 0 && (view === 'gantt' ? <Gantt ms={shown} tasks={tasks} today={today} range={range} /> : <Timeline ms={shown} today={today} range={range} />)}
+      {ms.length > 0 && view === 'forecast' && <RoadmapForecast ms={ms} today={today} onOpen={setEditing} />}
+      {ms.length > 0 && view === 'map' && <RoadmapMap ms={ms} today={today} onOpen={setEditing} />}
+      {!network && ms.length > 0 && shown.length === 0 && <Empty>No milestones in this range.</Empty>}
+      {!network && shown.length > 0 && (view === 'gantt' ? <Gantt ms={shown} tasks={tasks} today={today} range={range} /> : <Timeline ms={shown} today={today} range={range} />)}
       {tracks.map((tr) => (
         <section key={tr} aria-label={tr}>
           <h2 className="mb-1 font-semibold">{tr}</h2>
