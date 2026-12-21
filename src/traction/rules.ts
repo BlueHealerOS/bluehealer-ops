@@ -39,7 +39,7 @@ export function evidenceLinkProblem(link: string | undefined): string | null {
 export function verifyProblem(c: TractionClaim): string | null {
   if (c.Status === 'Retired') return 'A retired row stays retired.';
   if (c.Status === 'Planned') return 'A Planned row turns Verified when its milestone is reached, with evidence.';
-  const link = evidenceLinkProblem(c.EvidenceLink);
+  const link = evidenceLinkProblem(c.EvidenceUrl);
   if (link) return link;
   if (!c.EvidenceDate) return 'Add the date of the evidence first.';
   return null;
@@ -47,7 +47,7 @@ export function verifyProblem(c: TractionClaim): string | null {
 
 /** A stored Verified row must carry evidence, a date and a verifier (acceptance 3). Used to flag rows that were edited outside the app. */
 export const isInvalidVerified = (c: TractionClaim): boolean =>
-  c.Status === 'Verified' && !(c.EvidenceLink && c.EvidenceDate && c.VerifiedBy && c.LastVerifiedDate);
+  c.Status === 'Verified' && !(c.EvidenceUrl && c.EvidenceDate && c.VerifiedBy && c.LastVerifiedDate);
 
 export const flagged = (rows: TractionClaim[], today: string) => rows.filter((c) => c.Status !== 'Retired' && isFlagged(c, today));
 export const changedSince = (rows: TractionClaim[], since: string | undefined) => rows.filter((c) => c.Status !== 'Retired' && (!since || (c._modified ?? '').slice(0, 10) > since));
@@ -80,6 +80,6 @@ const csvCell = (v: unknown) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.te
 /** Verified rows only, restricted rows left out. Built on a founder's request; nothing is exported automatically. */
 export function verifiedCsv(rows: TractionClaim[], today: string): { csv: string; count: number } {
   const keep = rows.filter((c) => effectiveStatus(c, today) === 'Verified' && c.Sensitivity !== 'restricted' && !isInvalidVerified(c));
-  const lines = [CSV_COLUMNS.map(csvCell).join(','), ...keep.map((c) => [claimLabel(c), c.Area, c.Statement, c.EvidenceLink, c.EvidenceDate, c.OwnerDesk, c.LastVerifiedDate, c.VerifiedBy].map(csvCell).join(','))];
+  const lines = [CSV_COLUMNS.map(csvCell).join(','), ...keep.map((c) => [claimLabel(c), c.Area, c.Statement, c.EvidenceUrl, c.EvidenceDate, c.OwnerDesk, c.LastVerifiedDate, c.VerifiedBy].map(csvCell).join(','))];
   return { csv: lines.join('\r\n') + '\r\n', count: keep.length };
 }

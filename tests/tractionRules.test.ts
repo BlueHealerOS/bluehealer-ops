@@ -5,7 +5,7 @@ import type { TractionClaim } from '../src/traction/types';
 const TODAY = '2026-12-20';
 const SP = 'https://bluehealer.sharepoint.com/sites/BlueHealer/Shared%20Documents/doc.pdf';
 const row = (o: Partial<TractionClaim>): TractionClaim => ({ id: 1, Area: 'Product', Statement: 'A fictional claim.', Status: 'Claimed', ...o });
-const verified = (o: Partial<TractionClaim> = {}) => row({ Status: 'Verified', EvidenceLink: SP, EvidenceDate: '2026-12-01', VerifiedBy: 'Santiago', LastVerifiedDate: '2026-12-10', ...o });
+const verified = (o: Partial<TractionClaim> = {}) => row({ Status: 'Verified', EvidenceUrl: SP, EvidenceDate: '2026-12-01', VerifiedBy: 'Santiago', LastVerifiedDate: '2026-12-10', ...o });
 
 describe('traction status rules', () => {
   it('reads Verified as Stale after 90 days without a re-check', () => {
@@ -21,9 +21,9 @@ describe('traction status rules', () => {
   });
   it('refuses to verify without an acceptable evidence link and date', () => {
     expect(verifyProblem(row({}))).toMatch(/evidence link/);
-    expect(verifyProblem(row({ EvidenceLink: SP }))).toMatch(/date/);
-    expect(verifyProblem(row({ EvidenceLink: SP, EvidenceDate: '2026-12-01' }))).toBeNull();
-    expect(verifyProblem(row({ Status: 'Planned', EvidenceLink: SP, EvidenceDate: '2026-12-01' }))).toMatch(/milestone/);
+    expect(verifyProblem(row({ EvidenceUrl: SP }))).toMatch(/date/);
+    expect(verifyProblem(row({ EvidenceUrl: SP, EvidenceDate: '2026-12-01' }))).toBeNull();
+    expect(verifyProblem(row({ Status: 'Planned', EvidenceUrl: SP, EvidenceDate: '2026-12-01' }))).toMatch(/milestone/);
     expect(verifyProblem(row({ Status: 'Retired' }))).toMatch(/retired/);
   });
   it('accepts only the BlueHealer sites and the hub as evidence', () => {
@@ -38,7 +38,7 @@ describe('traction status rules', () => {
   it('marks a stored Verified row without evidence, date or verifier as invalid', () => {
     expect(isInvalidVerified(verified())).toBe(false);
     expect(isInvalidVerified(verified({ VerifiedBy: undefined }))).toBe(true);
-    expect(isInvalidVerified(verified({ EvidenceLink: undefined }))).toBe(true);
+    expect(isInvalidVerified(verified({ EvidenceUrl: undefined }))).toBe(true);
     expect(isInvalidVerified(row({}))).toBe(false);
   });
   it('resets a changed statement to Claimed and clears the verification', () => {

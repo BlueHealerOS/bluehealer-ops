@@ -151,7 +151,7 @@ export const LISTS: ListDef[] = [
   { name: 'TractionClaims', description: 'One row per traction claim made outside the company. Evidence is linked, never copied. No amounts or terms; IP rows are pointers only. MilestoneId holds the Milestones item ID; on a Planned row the app writes TargetDate from the gate\'s latest P80 and shows it read-only.', columns: [
     ch('Area', C.TRACTION_AREAS, { indexed: true }), note('Statement', 500),
     ch('Status', C.TRACTION_STATUS, { indexed: true, default: 'Claimed' }),
-    url('EvidenceLink'), date('EvidenceDate'), ch('OwnerDesk', C.TRACTION_OWNER_DESKS, { indexed: true }),
+    t('EvidenceUrl'), date('EvidenceDate'), ch('OwnerDesk', C.TRACTION_OWNER_DESKS, { indexed: true }),
     date('LastVerifiedDate', true), ch('VerifiedBy', C.CLOSED_BY), date('StatementChangedDate'),
     note('WhereUsed', 500), bool('InUse', true), num('MilestoneId', { indexed: true }), date('TargetDate', true), note('Note', 1000),
     ...sensitivityOnly(), t('HubPath'),
