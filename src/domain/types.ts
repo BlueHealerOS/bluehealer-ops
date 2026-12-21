@@ -107,6 +107,7 @@ export interface MilestoneFull extends Milestone {
   ApprovedDate?: string;
   EvidenceLinks?: string;
   Track?: string[];
+  WorkstreamId?: number;
   /** Roadmap tracker fields. */
   ModelId?: string;
   DependsOnSpec?: string;
