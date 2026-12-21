@@ -9,6 +9,7 @@ import * as C from '../schema/choices';
 import { Empty, Loading, Select } from './parts';
 import { navigate, useHashRoute } from './router';
 import { RoadmapForecast, RoadmapMap, SnapshotButton } from './RoadmapViews';
+import { RoadmapMoved } from './RoadmapMoved';
 
 const STATUS_COLOR: Record<string, string> = { 'not started': '#64748b', 'on track': '#15803d', 'at risk': '#b45309', late: '#b91c1c', done: '#1d4ed8' };
 
@@ -53,6 +54,7 @@ export function MilestonesPage() {
       )}
       {ms.length > 0 && view === 'forecast' && <RoadmapForecast ms={ms} today={today} onOpen={setEditing} />}
       {ms.length > 0 && view === 'map' && <RoadmapMap ms={ms} today={today} onOpen={setEditing} />}
+      {ms.length > 0 && view === 'moved' && <RoadmapMoved ms={ms} today={today} onOpen={setEditing} />}
       {!network && ms.length > 0 && shown.length === 0 && <Empty>No milestones in this range.</Empty>}
       {!network && shown.length > 0 && (view === 'gantt' ? <Gantt ms={shown} tasks={tasks} today={today} range={range} /> : <Timeline ms={shown} today={today} range={range} />)}
       {tracks.map((tr) => (
