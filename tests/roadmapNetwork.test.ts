@@ -39,7 +39,7 @@ describe('planNetwork', () => {
   });
 
   it('uses actual dates and never marks a finished node critical', () => {
-    const net = planNetwork([{ ...ms[0], ActualStart: '2027-01-02', ActualFinish: '2027-01-30' }, ...ms.slice(1)], today);
+    const net = planNetwork([{ ...ms[0]!, ActualStart: '2027-01-02', ActualFinish: '2027-01-30' }, ...ms.slice(1)], today);
     expect(net.nodes.get(1)).toMatchObject({ start: '2027-01-02', finish: '2027-01-30', actual: true, critical: false });
     expect(net.nodes.get(2)!.start).toBe('2027-01-30');
   });
