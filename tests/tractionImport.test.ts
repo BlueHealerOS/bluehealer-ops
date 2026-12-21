@@ -67,13 +67,32 @@ describe('traction import run', () => {
   });
 });
 
+describe('traction import, rows already present without evidence', () => {
+  it('fills blank evidence on a present row and never overwrites set evidence', () => {
+    const line = (st: string) => `,${st},Product,Claimed,Lead,,,${SP},2026-12-01,,,`;
+    const p = planTractionImport(csv(line('Has none.'), line('Has link.'), line('Has both.')), [
+      { id: 5, Statement: 'Has none.' }, { id: 6, Statement: 'Has link.', EvidenceUrl: 'https://x' }, { id: 7, Statement: 'Has both.', EvidenceUrl: 'https://x', EvidenceDate: '2026-01-01' },
+    ], none);
+    expect(p.creates).toHaveLength(0);
+    expect(p.fills).toEqual([{ id: 5, fields: { EvidenceUrl: SP, EvidenceDate: '2026-12-01' } }, { id: 6, fields: { EvidenceDate: '2026-12-01' } }]);
+  });
+  it('writes the evidence on the second run', async () => {
+    const { store } = await provisioned();
+    const first = await planTractionCsvImport(store, csv(`,Plain claim.,Product,Claimed,Lead,,,,,,,`), 'Jay', '2026-12-20');
+    await first.run();
+    const second = await planTractionCsvImport(store, csv(`,Plain claim.,Product,Claimed,Lead,,,${SP},2026-12-01,,,`), 'Jay', '2026-12-20');
+    expect(await second.run()).toMatch(/1 present rows gained their evidence/);
+    expect((await loadClaims(store))[0]).toMatchObject({ EvidenceUrl: SP, EvidenceDate: '2026-12-01' });
+  });
+});
+
 describe('traction import run, when SharePoint refuses a row', () => {
   const csvWithEvidence = csv(`,Plain claim.,Product,Claimed,Lead,,,,,,,`, `,Claim with evidence.,Product,Claimed,Lead,,TRUE,${SP},2026-12-01,,,`);
   it('says why, and keeps the row with its evidence in the note when only the evidence fields fail', async () => {
     const { store } = await provisioned();
     const real = store.createMany.bind(store), realCreate = store.create.bind(store);
-    store.createMany = async (name, partials) => (name === 'TractionClaims' ? partials.map((p) => (p.EvidenceLink ? { id: null, status: 400, error: 'invalidRequest: bad field' } : { id: 1, status: 201 })) : real(name, partials));
-    store.create = (async (name: string, fields: Record<string, unknown>) => { if (name === 'TractionClaims' && fields.EvidenceLink) throw new Error('Field EvidenceLink is not valid'); return realCreate(name, fields); }) as typeof store.create;
+    store.createMany = async (name, partials) => (name === 'TractionClaims' ? partials.map((p) => (p.EvidenceUrl ? { id: null, status: 400, error: 'invalidRequest: bad field' } : { id: 1, status: 201 })) : real(name, partials));
+    store.create = (async (name: string, fields: Record<string, unknown>) => { if (name === 'TractionClaims' && fields.EvidenceUrl) throw new Error('Field EvidenceUrl is not valid'); return realCreate(name, fields); }) as typeof store.create;
     const plan = await planTractionCsvImport(store, csvWithEvidence, 'Santiago', '2026-12-20');
     const out = await plan.run();
     expect(out).toMatch(/1 created without the evidence fields/);

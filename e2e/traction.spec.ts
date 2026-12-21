@@ -9,7 +9,7 @@ test.describe('traction tracker (invented claims, mocked Graph)', () => {
     const { env } = await setup(page, { seed: false });
     const f = env.fake;
     f.seed('TractionClaims', { Title: 'Fictional claim one', Statement: 'Fictional claim one, said in a deck.', Area: 'Customer discovery', Status: 'Claimed', OwnerDesk: 'Commercial', InUse: true, WhereUsed: 'Deck of record', Sensitivity: 'normal' });
-    f.seed('TractionClaims', { Title: 'Fictional claim two', Statement: 'Fictional claim two, with a source.', Area: 'Product', Status: 'Claimed', OwnerDesk: 'Engineering', InUse: true, WhereUsed: 'Data Room', EvidenceLink: { Url: SP, Description: SP }, EvidenceDate: '2026-12-01T12:00:00Z', Sensitivity: 'normal' });
+    f.seed('TractionClaims', { Title: 'Fictional claim two', Statement: 'Fictional claim two, with a source.', Area: 'Product', Status: 'Claimed', OwnerDesk: 'Engineering', InUse: true, WhereUsed: 'Data Room', EvidenceUrl: SP, EvidenceDate: '2026-12-01T12:00:00Z', Sensitivity: 'normal' });
     f.seed('TractionClaims', { Title: 'Fictional unused', Statement: 'Fictional claim not used anywhere.', Area: 'Team', Status: 'Claimed', OwnerDesk: 'Lead', InUse: false, Sensitivity: 'normal' });
 
     await page.goto('./#/traction/flagged');

@@ -71,7 +71,7 @@ function Detail({ claim, today, onDone }: { claim: TractionClaim; today: string;
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
         <dt className="text-ink-muted">Area</dt><dd>{claim.Area}</dd>
         <dt className="text-ink-muted">Owner desk</dt><dd>{claim.OwnerDesk}</dd>
-        <dt className="text-ink-muted">Evidence</dt><dd>{claim.EvidenceLink ? <a className="underline" href={claim.EvidenceLink} target="_blank" rel="noreferrer">Open the source</a> : 'none'}</dd>
+        <dt className="text-ink-muted">Evidence</dt><dd>{claim.EvidenceUrl ? <a className="underline" href={claim.EvidenceUrl} target="_blank" rel="noreferrer">Open the source</a> : 'none'}</dd>
         <dt className="text-ink-muted">Evidence date</dt><dd>{claim.EvidenceDate ?? 'none'}</dd>
         <dt className="text-ink-muted">Verified by</dt><dd>{claim.VerifiedBy ? `${claim.VerifiedBy}, ${claim.LastVerifiedDate}` : 'not verified'}</dd>
         <dt className="text-ink-muted">Where used</dt><dd>{claim.WhereUsed || 'not used'}</dd>

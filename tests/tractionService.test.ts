@@ -23,7 +23,7 @@ describe('traction service', () => {
     const { store } = await provisioned();
     const c = await addClaim(store, { Statement: 'Another fictional claim.', Area: 'Team', OwnerDesk: 'Lead' }, 'Santiago', TODAY);
     await expect(verifyClaim(store, c, 'Santiago', TODAY)).rejects.toBeInstanceOf(TractionError);
-    await store.update('TractionClaims', c.id, { EvidenceLink: SP, EvidenceDate: '2026-12-01' });
+    await store.update('TractionClaims', c.id, { EvidenceUrl: SP, EvidenceDate: '2026-12-01' });
     const fresh = (await loadClaims(store)).find((x) => x.id === c.id)!;
     await verifyClaim(store, fresh, 'Jay', TODAY);
     const after = (await loadClaims(store)).find((x) => x.id === c.id)!;
@@ -34,7 +34,7 @@ describe('traction service', () => {
   it('resets a verified row to Claimed when its statement changes', async () => {
     const { store } = await provisioned();
     const c = await addClaim(store, { Statement: 'Old wording.', Area: 'Team', OwnerDesk: 'Lead' }, 'Santiago', TODAY);
-    await store.update('TractionClaims', c.id, { EvidenceLink: SP, EvidenceDate: '2026-12-01' });
+    await store.update('TractionClaims', c.id, { EvidenceUrl: SP, EvidenceDate: '2026-12-01' });
     await verifyClaim(store, (await loadClaims(store))[0]!, 'Santiago', TODAY);
     await changeStatement(store, (await loadClaims(store))[0]!, 'New wording.', 'Santiago', TODAY);
     const after = (await loadClaims(store))[0]!;

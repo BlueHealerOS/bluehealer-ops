@@ -18,7 +18,7 @@ describe('traction tracker schema', () => {
 
   it('has every field of requirement 1', () => {
     const names = claims!.columns.map((c) => c.name);
-    for (const n of ['Area', 'Statement', 'Status', 'EvidenceLink', 'EvidenceDate', 'OwnerDesk', 'LastVerifiedDate', 'VerifiedBy', 'WhereUsed', 'MilestoneId', 'Sensitivity', 'Note']) {
+    for (const n of ['Area', 'Statement', 'Status', 'EvidenceUrl', 'EvidenceDate', 'OwnerDesk', 'LastVerifiedDate', 'VerifiedBy', 'WhereUsed', 'MilestoneId', 'Sensitivity', 'Note']) {
       expect(names, n).toContain(n);
     }
   });

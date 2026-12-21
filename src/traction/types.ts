@@ -9,7 +9,7 @@ export interface TractionClaim {
   Area?: string;
   Statement?: string;
   Status?: TractionStatus;
-  EvidenceLink?: string;
+  EvidenceUrl?: string;
   EvidenceDate?: string;
   OwnerDesk?: string;
   LastVerifiedDate?: string;
