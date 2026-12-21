@@ -12,6 +12,9 @@ const GUARD_EXEMPT = new Set(['Intake.Raw', 'Intake.ProposalJson', 'Settings.Val
 
 export class DealDataError extends Error {}
 
+/** The message SharePoint gave for a failed item in a batch, so a failed import can say why. */
+const batchError = (body: unknown): string => { const e = (body as { error?: { code?: string; message?: string } } | null)?.error; return e ? `${e.code ?? 'error'}: ${e.message ?? ''}`.slice(0, 300) : 'no message'; };
+
 export class OpsStore {
   private siteIdP?: Promise<string>;
   private listIds?: Promise<Map<string, string>>;
@@ -110,12 +113,12 @@ export class OpsStore {
   }
 
   /** Create many items with $batch (20 per request). Returns one result per input, in order. */
-  async createMany(name: string, partials: Record<string, unknown>[]): Promise<{ id: number | null; status: number }[]> {
+  async createMany(name: string, partials: Record<string, unknown>[]): Promise<{ id: number | null; status: number; error?: string }[]> {
     const def = this.def(name);
     const base = await this.base(name);
     for (const p of partials) this.guard(name, p);
     const res = await this.client.batch(partials.map((p, i) => ({ id: String(i), method: 'POST', url: `${base}/items`, body: { fields: encodeFields(def, p) } })));
-    return res.map((r) => ({ status: r.status, id: r.status < 300 ? Number((r.body as { id: string }).id) : null }));
+    return res.map((r) => ({ status: r.status, id: r.status < 300 ? Number((r.body as { id: string }).id) : null, ...(r.status >= 300 ? { error: batchError(r.body) } : {}) }));
   }
 
   async updateMany(name: string, updates: { id: number; fields: Record<string, unknown> }[]): Promise<number> {

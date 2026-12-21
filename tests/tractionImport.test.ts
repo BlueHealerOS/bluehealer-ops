@@ -66,3 +66,23 @@ describe('traction import run', () => {
     await expect(planTractionCsvImport(store, csv(',Ok.,Team,Claimed,Lead,,,,,,,', ',Bad.,Team,Verified,Lead,,,,,,,'), 'Jay', '2026-12-20')).rejects.toThrow(/Import blocked/);
   });
 });
+
+describe('traction import run, when SharePoint refuses a row', () => {
+  const csvWithEvidence = csv(`,Plain claim.,Product,Claimed,Lead,,,,,,,`, `,Claim with evidence.,Product,Claimed,Lead,,TRUE,${SP},2026-12-01,,,`);
+  it('says why, and keeps the row with its evidence in the note when only the evidence fields fail', async () => {
+    const { store } = await provisioned();
+    const real = store.createMany.bind(store), realCreate = store.create.bind(store);
+    store.createMany = async (name, partials) => (name === 'TractionClaims' ? partials.map((p) => (p.EvidenceLink ? { id: null, status: 400, error: 'invalidRequest: bad field' } : { id: 1, status: 201 })) : real(name, partials));
+    store.create = (async (name: string, fields: Record<string, unknown>) => { if (name === 'TractionClaims' && fields.EvidenceLink) throw new Error('Field EvidenceLink is not valid'); return realCreate(name, fields); }) as typeof store.create;
+    const plan = await planTractionCsvImport(store, csvWithEvidence, 'Santiago', '2026-12-20');
+    const out = await plan.run();
+    expect(out).toMatch(/1 created without the evidence fields/);
+  });
+  it('reports the reason when a row cannot be created at all', async () => {
+    const { store } = await provisioned();
+    store.createMany = async (name, partials) => (name === 'TractionClaims' ? partials.map(() => ({ id: null, status: 400, error: 'x' })) : []);
+    store.create = (async () => { throw new Error('Column Foo does not exist'); }) as typeof store.create;
+    const out = await (await planTractionCsvImport(store, csv(',Plain claim.,Product,Claimed,Lead,,,,,,,'), 'Jay', '2026-12-20')).run();
+    expect(out).toMatch(/1 failed\. Reasons: line 2: Column Foo does not exist/);
+  });
+});
