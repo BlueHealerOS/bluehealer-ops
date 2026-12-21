@@ -14,13 +14,26 @@ export async function planTractionCsvImport(store: OpsStore, csv: string, who: F
   const run = async (progress?: (m: string) => void) => {
     progress?.(`Creating ${plan.creates.length} rows.`);
     const made = await store.createMany('TractionClaims', plan.creates.map((c) => c.fields));
+    // A row that failed in the batch is tried once on its own, so the reason is known and a batch problem does not lose the row.
+    const reasons = new Set<string>();
+    let withoutEvidence = 0;
+    for (let i = 0; i < made.length; i++) {
+      if (made[i]!.id !== null) continue;
+      const c = plan.creates[i]!, why = (e: unknown) => `line ${c.line}: ${(e as Error).message || made[i]!.error || 'failed'}`.slice(0, 300);
+      try { const row = await store.create<{ id: number }>('TractionClaims', c.fields); made[i] = { id: row.id, status: 201 }; continue; } catch (e) { reasons.add(why(e)); }
+      // Last resort for a row with evidence: keep the row and carry the evidence in its note, so a founder can set the evidence fields in Lists. Verifying stays blocked until they do.
+      if (c.fields.EvidenceLink || c.fields.EvidenceDate) {
+        const note = [c.fields.Note, `Evidence to enter: ${c.fields.EvidenceLink ?? 'no link'}${c.fields.EvidenceDate ? ` (${c.fields.EvidenceDate})` : ''}`].filter(Boolean).join(' ');
+        try { const row = await store.create<{ id: number }>('TractionClaims', { ...c.fields, EvidenceLink: undefined, EvidenceDate: undefined, Note: String(note).slice(0, 1000) }); made[i] = { id: row.id, status: 201 }; withoutEvidence++; } catch (e) { reasons.add(why(e)); }
+      }
+    }
     const hist = plan.creates.flatMap((c, i) => {
       const id = made[i]?.id;
       return id ? [{ Title: `T-${id} Imported as ${c.status}`, ClaimId: id, ToStatus: c.status, ChangedBy: who, ChangedOn: today, Reason: 'Imported from the starting-rows file.', Sensitivity: 'normal' }] : [];
     });
     if (hist.length) await store.createMany('TractionHistory', hist);
     const failed = made.filter((r) => r.id === null).length;
-    return `Traction rows imported: ${made.length - failed} created, ${plan.duplicates} skipped as already present${failed ? `, ${failed} failed (run the dry run again to retry them)` : ''}.`;
+    return `Traction rows imported: ${made.length - failed} created, ${plan.duplicates} skipped as already present${withoutEvidence ? `, ${withoutEvidence} created without the evidence fields (set them in Lists; the evidence is in the note)` : ''}${failed ? `, ${failed} failed. Reasons: ${[...reasons].slice(0, 3).join(' | ') || 'none given'}` : ''}.`;
   };
   return { report: plan.report, warnings: plan.unresolvedGates.length ? [`No milestone yet for: ${plan.unresolvedGates.join(', ')}. Those Planned rows are created without a link; import the roadmap first to link them.`] : [], run };
 }
